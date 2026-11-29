@@ -27,7 +27,7 @@ export function C1Home() {
             clearDraft();
             push({ name: 'C2' });
           }}
-          style={{ backgroundColor: '#fff' }}
+          variant="light"
         />
         <Text style={st.heroPrice}>{PRICE_EUR} € la visio · remboursée si vous signez le devis</Text>
       </View>

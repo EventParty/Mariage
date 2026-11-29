@@ -77,12 +77,12 @@ export function Btn({
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'light';
   disabled?: boolean;
   style?: ViewStyle;
 }) {
-  const bg = { primary: C.primary, secondary: C.primarySoft, danger: C.danger, ghost: 'transparent' }[variant];
-  const fg = { primary: '#fff', secondary: C.primary, danger: '#fff', ghost: C.primary }[variant];
+  const bg = { primary: C.primary, secondary: C.primarySoft, danger: C.danger, ghost: 'transparent', light: '#FFFFFF' }[variant];
+  const fg = { primary: '#fff', secondary: C.primary, danger: '#fff', ghost: C.primary, light: C.primary }[variant];
   return (
     <Pressable
       onPress={onPress}
