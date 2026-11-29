@@ -157,7 +157,8 @@ export function Logo() {
   return (
     <Text style={s.logo} accessibilityRole="header" accessibilityLabel="allofix">
       <Text style={{ color: '#1D4ED8' }}>allo</Text>
-      <Text style={{ color: '#EA580C' }}>fix</Text>
+      {/* \u200C (zero-width non-joiner) entre f et i : empêche la ligature « fi » de Plus Jakarta Sans. */}
+      <Text style={{ color: '#EA580C' }}>{'f\u200Cix'}</Text>
     </Text>
   );
 }

@@ -40,7 +40,10 @@ export function C1Home() {
     <Screen title="allofix" titleNode={<Logo />}>
       <View style={st.hero}>
         <Text style={st.heroKicker}>Dépannage en visio</Text>
-        <Text style={st.heroTitle}>Un pro en visio en 10 minutes.</Text>
+        {/* Retour à la ligne explicite pour deux lignes équilibrées ; réduit si l'écran est étroit. */}
+        <Text style={st.heroTitle} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {'Un pro en visio\nen 10 minutes.'}
+        </Text>
         <Text style={st.heroSub}>Vous savez quoi faire, sans payer de déplacement inutile.</Text>
         <Gap h={16} />
         <Btn
@@ -736,7 +739,7 @@ export function C11Rating({ requestId }: { requestId?: string }) {
 const st = StyleSheet.create({
   hero: { backgroundColor: C.primary, borderRadius: 20, padding: 20 },
   heroKicker: { color: '#BFD3FF', fontWeight: '700', textTransform: 'uppercase', fontSize: 12, letterSpacing: 1 },
-  heroTitle: { color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 6, lineHeight: 34 },
+  heroTitle: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 6, lineHeight: 30 },
   heroSub: { color: '#C7D7FF', marginTop: 6, fontSize: 15, lineHeight: 21 },
   heroPrice: { color: '#DCE6FF', fontSize: 12, textAlign: 'center', marginTop: 10 },
   step: { flexDirection: 'row', alignItems: 'center' },
