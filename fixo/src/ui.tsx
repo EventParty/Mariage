@@ -32,8 +32,11 @@ export function Screen({
   scroll = true,
   hideBack,
   priceBanner,
+  titleNode,
 }: {
   title?: string;
+  /** Remplace le titre texte (ex. logo de l'accueil). L'appui long reste actif. */
+  titleNode?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
   scroll?: boolean;
@@ -60,9 +63,11 @@ export function Screen({
           onLongPress={() => setMode(mode === 'client' ? 'expert' : 'client')}
           accessibilityHint="Appui long pour changer de mode"
         >
-          <Text style={s.headerTitle} numberOfLines={1}>
-            {title ?? 'Fixo'}
-          </Text>
+          {titleNode ?? (
+            <Text style={s.headerTitle} numberOfLines={1}>
+              {title ?? 'Fixo'}
+            </Text>
+          )}
         </Pressable>
         <View style={{ width: 70, alignItems: 'flex-end' }}>
           {mode === 'expert' ? <Text style={s.expertTag}>EXPERT</Text> : null}
@@ -147,6 +152,16 @@ export function Badge({ label, tone = 'info' }: { label: string; tone?: 'info' |
   );
 }
 
+/** Logo texte « allofix » (Plus Jakarta Sans 800, chargée dans App.tsx). */
+export function Logo() {
+  return (
+    <Text style={s.logo} accessibilityRole="header" accessibilityLabel="allofix">
+      <Text style={{ color: '#1D4ED8' }}>allo</Text>
+      <Text style={{ color: '#EA580C' }}>fix</Text>
+    </Text>
+  );
+}
+
 export function PriceBanner() {
   return (
     <View style={s.priceBanner}>
@@ -204,6 +219,7 @@ const s = StyleSheet.create({
   },
   back: { color: C.primary, fontSize: 16, fontWeight: '600' },
   headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: C.text },
+  logo: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 26, letterSpacing: -1, textAlign: 'center', includeFontPadding: false },
   expertTag: { fontSize: 11, fontWeight: '800', color: '#fff', backgroundColor: C.dark, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   priceBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 6, backgroundColor: C.primarySoft },
   priceBannerText: { color: C.primary, fontSize: 13, fontWeight: '600', marginLeft: 6 },

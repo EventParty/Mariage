@@ -42,7 +42,8 @@
           "photosPermission": "Fixo accède à vos photos pour joindre des photos de la panne.",
           "cameraPermission": "Fixo utilise la caméra pour photographier la panne."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "extra": {
       "eas": {

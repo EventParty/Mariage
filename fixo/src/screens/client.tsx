@@ -19,7 +19,7 @@ import {
 } from '../data';
 import { mockQuote, mockReport } from '../mockReport';
 import { useRequest, useStore } from '../store';
-import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, Stars, ago, fmtTime } from '../ui';
+import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ago, fmtTime } from '../ui';
 import { VideoCall } from '../VideoCall';
 
 export const statusTone = (st: Request['status']) =>
@@ -37,7 +37,7 @@ export function C1Home() {
   const mine = requests.filter((r) => r.clientName === 'Vous').slice(0, 3);
   const call18 = () => Linking.openURL('tel:18').catch(() => Alert.alert('Appel impossible', 'Composez le 18'));
   return (
-    <Screen title="Fixo">
+    <Screen title="allofix" titleNode={<Logo />}>
       <View style={st.hero}>
         <Text style={st.heroKicker}>Dépannage en visio</Text>
         <Text style={st.heroTitle}>Un pro en visio en 10 minutes.</Text>

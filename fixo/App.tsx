@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
+import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { StoreProvider, useStore } from './src/store';
 import {
   C10Report,
@@ -62,6 +64,9 @@ function Router() {
 }
 
 export default function App() {
+  // Police du logo ; en cas d'erreur de chargement, on affiche l'app avec la police système.
+  const [fontsLoaded, fontError] = useFonts({ PlusJakartaSans_800ExtraBold });
+  if (!fontsLoaded && !fontError) return null;
   return (
     <SafeAreaProvider>
       <StoreProvider>
