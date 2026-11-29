@@ -13,8 +13,10 @@ export function VideoCall({
   onHangUp,
   banner,
   remoteColor = C.accent,
+  remotePhoto,
 }: {
   remoteColor?: string;
+  remotePhoto?: string;
   remoteName: string;
   remoteSubtitle: string;
   defaultFacing: CameraType;
@@ -66,7 +68,7 @@ export function VideoCall({
       </View>
 
       <View style={[s.pip, { top: insets.top + 60 }]}>
-        <Avatar initial={remoteName[0] ?? '?'} size={52} color={remoteColor} />
+        <Avatar initial={remoteName[0] ?? '?'} size={52} color={remoteColor} uri={remotePhoto} />
         <Text style={s.pipName}>{remoteName}</Text>
         <Text style={s.pipSub}>{remoteSubtitle}</Text>
         <Text style={s.sim}>visio simulée</Text>

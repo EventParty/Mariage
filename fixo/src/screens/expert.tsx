@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CONVERSION_TARGET, EXPERT, EXPERT_MONTH, EXPERT_REVIEWS, EXPERT_TODAY_BASE, PRICE_EUR, Urgency, categoryLabel } from '../data';
+import { CONVERSION_TARGET, EXPERT_MONTH, EXPERT_REVIEWS, EXPERT_TODAY_BASE, Urgency, categoryLabel } from '../data';
 import { mockQuote, mockReport } from '../mockReport';
-import { useRequest, useStore } from '../store';
+import { useExpert, useRequest, useStore } from '../store';
 import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, Stars, ago } from '../ui';
 import { VideoCall } from '../VideoCall';
 import { statusTone } from './client';
@@ -14,6 +14,7 @@ const isToday = (t: number) => new Date(t).toDateString() === new Date().toDateS
 const euros = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')}\u00A0€`;
 
 export function E0Dashboard() {
+  const expert = useExpert();
   const { requests, push, expertAvailable, setExpertAvailable } = useStore();
 
   // Activité de la session (demandes passées par la visio) + base fictive.
@@ -27,7 +28,7 @@ export function E0Dashboard() {
   const monthQuotes = EXPERT_MONTH.quotesSent + sessionQuotes.length;
   const monthSigned = EXPERT_MONTH.quotesSigned + sessionSigned.length;
   const conversion = monthVisios ? monthQuotes / monthVisios : 0;
-  const visioRevenue = monthVisios * PRICE_EUR;
+  const visioRevenue = monthVisios * expert.price;
   const worksRevenue = EXPERT_MONTH.worksRevenueHT + sessionSigned.reduce((a, r) => a + (r.quote?.amountHT ?? 0), 0);
 
   const pending = requests.filter((r) => ['payée', 'en attente', 'acceptée'].includes(r.status));
@@ -38,17 +39,21 @@ export function E0Dashboard() {
     .map((r) => ({ stars: r.rating!.stars, comment: r.rating!.comment || 'Sans commentaire', author: r.clientName, ago: ago(r.createdAt) }));
   const reviews = [...sessionReviews, ...EXPERT_REVIEWS].slice(0, 3);
   const avg = [...sessionReviews, ...EXPERT_REVIEWS].reduce((a, r) => a + r.stars, 0) / Math.max(1, sessionReviews.length + EXPERT_REVIEWS.length);
-  const rating = sessionReviews.length ? avg : EXPERT.rating;
+  const rating = sessionReviews.length ? avg : expert.rating;
 
   return (
     <Screen title="Tableau de bord">
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
-        <Avatar initial={EXPERT.name[0]} size={48} />
+      <Pressable onPress={() => push({ name: 'EP' })} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }} accessibilityLabel="Mon profil">
+        <Avatar initial={expert.name[0]} size={48} uri={expert.photoUri} />
         <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={{ fontWeight: '800', fontSize: 18, color: C.text }}>Bonjour {EXPERT.name}</Text>
-          <P muted>{EXPERT.company} · {EXPERT.title}</P>
+          <Text style={{ fontWeight: '800', fontSize: 18, color: C.text }}>Bonjour {expert.name}</Text>
+          <P muted>{expert.company} · {expert.title}</P>
         </View>
-      </View>
+        <View style={s.profileBtn}>
+          <Ionicons name="create-outline" size={16} color={C.primary} />
+          <Text style={{ color: C.primary, fontWeight: '700', marginLeft: 4, fontSize: 13 }}>Profil</Text>
+        </View>
+      </Pressable>
 
       {/* Raccourcis */}
       <Card onPress={() => push({ name: 'E1' })} style={{ backgroundColor: C.primary, borderColor: C.primary }}>
@@ -122,7 +127,7 @@ export function E0Dashboard() {
       <Card>
         <Text style={{ fontWeight: '700', fontSize: 15, color: C.text, marginBottom: 8 }}>Chiffre d’affaires</Text>
         <View style={s.revRow}>
-          <P>Visios ({monthVisios} × {PRICE_EUR} € TTC)</P>
+          <P>Visios ({monthVisios} × {expert.price} € TTC)</P>
           <Text style={s.revValue}>{euros(visioRevenue)}</Text>
         </View>
         <View style={s.revRow}>
@@ -272,6 +277,9 @@ export function E2Detail({ requestId }: { requestId: string }) {
           {r.clientName} · {r.housing}
         </P>
         <P muted>Créneau : {r.slot.kind === 'now' ? 'maintenant' : r.slot.label}</P>
+        {r.contact?.address ? <P muted>📍 {r.contact.address}</P> : null}
+        {r.contact?.phone ? <P muted>📞 {r.contact.phone}</P> : null}
+        {r.contact?.email ? <P muted>✉️ {r.contact.email}</P> : null}
       </Card>
       <Card>
         <H2>Description</H2>
@@ -385,6 +393,7 @@ const s = StyleSheet.create({
   photo: { width: 96, height: 96, borderRadius: 10, marginRight: 8 },
   input: { minHeight: 80, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12, fontSize: 15, textAlignVertical: 'top', color: C.text },
   inputLine: { height: 46, backgroundColor: C.bg, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, marginVertical: 6, color: C.text },
+  profileBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.primarySoft, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   kpiRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
   kpi: { flex: 1, backgroundColor: C.card, borderRadius: 16, padding: 12, marginHorizontal: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   kpiValue: { fontSize: 22, fontWeight: '800', color: C.text, marginTop: 6 },

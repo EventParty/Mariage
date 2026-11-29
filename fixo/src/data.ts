@@ -115,16 +115,50 @@ export type Request = {
   quote?: Quote;
   rating?: { stars: number; comment: string };
   callSeconds?: number;
+  /** Demande du client de cet appareil (historique « Mes demandes »). */
+  mine?: boolean;
+  /** Coordonnées du client au moment de la demande (profil client). */
+  contact?: { email: string; phone: string; address: string };
 };
 
 export const categoryLabel = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
 
-export const EXPERT = {
+export type ExpertProfile = {
+  name: string;
+  company: string;
+  /** Métier et qualifications, ex. « Électricien IRVE Q1/Q2 ». */
+  title: string;
+  bio: string;
+  /** Catégories traitées ; les autres apparaissent « Bientôt » côté client. */
+  categories: CategoryId[];
+  zone: string;
+  /** Prix de la visio, € TTC. */
+  price: number;
+  photoUri?: string;
+  rating: number;
+};
+
+export const EXPERT: ExpertProfile = {
   name: 'Alex',
   company: 'Bornes&Co',
   title: 'Électricien IRVE Q1/Q2',
+  bio: 'Électricien depuis 12 ans, spécialiste des bornes de recharge et de la VMC.',
+  categories: ['elec', 'vmc', 'borne'],
+  zone: 'Lyon et alentours (30 km)',
+  price: 25,
   rating: 4.9,
 };
+
+export type ClientProfile = {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  /** Type de logement, prérempli dans les demandes. */
+  housing?: string;
+};
+
+export const CLIENT: ClientProfile = { name: '', email: '', phone: '', address: '' };
 
 export const SEED_REQUESTS: Request[] = [
   {
@@ -156,6 +190,7 @@ export const SEED_REQUESTS: Request[] = [
   {
     id: 'r-0990',
     clientName: 'Vous',
+    mine: true,
     category: 'elec',
     symptomId: 'diff',
     symptomLabel: 'Le différentiel se déclenche',

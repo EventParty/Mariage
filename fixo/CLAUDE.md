@@ -16,6 +16,7 @@ Prototype cliquable **sans back-end**, Expo SDK 58, TypeScript, compatible Expo 
 - `src/mockReport.ts` : comptes rendus et devis simulés par symptôme.
 - `src/VideoCall.tsx` : visio **simulée** (vraie caméra locale via expo-camera, interlocuteur factice).
 - `src/screens/client.tsx` : C1 à C11 + `PrepCall` (« Préparez votre appel », entre paiement et salle d'attente). `src/screens/expert.tsx` : E0 (tableau de bord, écran d'arrivée du mode expert) puis E1 à E4.
+- Profils (`src/screens/profile.tsx`) : `EP` expert (depuis E0 : nom, entreprise, qualifications, présentation, photo, catégories traitées, zone, tarif) et `CP` client (icône en haut à droite de C1 : nom, e-mail, téléphone, adresse, logement). Stockés dans le store (`expert`, `client`), valeurs initiales `EXPERT` / `CLIENT` dans `data.ts`. Utiliser `useExpert()` plutôt que `EXPERT` dans les écrans. Les demandes du client portent `mine: true` et une copie de ses coordonnées (`contact`).
 - Bascule client / expert : appui long (800 ms) sur le titre du header.
 - `expertAvailable` (store, défaut `EXPERT_AVAILABLE_DEFAULT` dans `data.ts`) : interrupteur sur le tableau de bord E0 ; à `false`, « Maintenant » est grisé en C6 et l'accueil affiche « De retour à … ».
 - Thème (`src/ui.tsx`) : bleu `primary` pour les boutons ; orange `accent` réservé aux éléments humains (avatar, étoiles, étapes). Icônes : `@expo/vector-icons` (Ionicons, JS uniquement).

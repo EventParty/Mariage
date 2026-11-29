@@ -19,6 +19,7 @@ import {
   C9Video,
   PrepCall,
 } from './src/screens/client';
+import { ClientProfileScreen, ExpertProfileScreen } from './src/screens/profile';
 import { E0Dashboard, E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
 
 function Router() {
@@ -54,6 +55,8 @@ function Router() {
           case 'C10': return <C10Report key={route.requestId} requestId={route.requestId} />;
           case 'C11': return <C11Rating key={route.requestId ?? 'h'} requestId={route.requestId} />;
           case 'E0': return <E0Dashboard />;
+          case 'EP': return <ExpertProfileScreen />;
+          case 'CP': return <ClientProfileScreen />;
           case 'E1': return <E1Queue />;
           case 'E2': return <E2Detail requestId={route.requestId} />;
           case 'E3': return <E3Video requestId={route.requestId} />;

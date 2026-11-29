@@ -1,9 +1,8 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { PRICE_EUR } from './data';
-import { useStore } from './store';
+import { useExpert, useStore } from './store';
 
 export const C = {
   bg: '#F5F7FA',
@@ -33,6 +32,7 @@ export function Screen({
   hideBack,
   priceBanner,
   titleNode,
+  right,
 }: {
   title?: string;
   /** Remplace le titre texte (ex. logo de l'accueil). L'appui long reste actif. */
@@ -43,6 +43,8 @@ export function Screen({
   hideBack?: boolean;
   /** Bandeau « Visio 25 € · remboursée si non réglé » sous le header (parcours client). */
   priceBanner?: boolean;
+  /** Élément à droite du header (ex. accès au profil). */
+  right?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const { canGoBack, back, mode, setMode } = useStore();
@@ -70,7 +72,7 @@ export function Screen({
           )}
         </Pressable>
         <View style={{ width: 70, alignItems: 'flex-end' }}>
-          {mode === 'expert' ? <Text style={s.expertTag}>EXPERT</Text> : null}
+          {right ?? (mode === 'expert' ? <Text style={s.expertTag}>EXPERT</Text> : null)}
         </View>
       </View>
       {priceBanner ? <PriceBanner /> : null}
@@ -164,19 +166,21 @@ export function Logo() {
 }
 
 export function PriceBanner() {
+  const expert = useExpert();
   return (
     <View style={s.priceBanner}>
       <Ionicons name="shield-checkmark-outline" size={14} color={C.primary} />
-      <Text style={s.priceBannerText}>Visio {PRICE_EUR} € · remboursée si non réglé</Text>
+      <Text style={s.priceBannerText}>Visio {expert.price} € · remboursée si non réglé</Text>
     </View>
   );
 }
 
-/** Avatar rond avec initiale, fond orange par défaut. */
-export function Avatar({ initial, size = 48, color = C.accent }: { initial: string; size?: number; color?: string }) {
+/** Avatar rond : photo si fournie, sinon initiale sur fond orange (par défaut). */
+export function Avatar({ initial, size = 48, color = C.accent, uri }: { initial: string; size?: number; color?: string; uri?: string }) {
+  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
   return (
     <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }]}>
-      <Text style={[s.avatarText, { fontSize: size * 0.45 }]}>{initial}</Text>
+      <Text style={[s.avatarText, { fontSize: size * 0.45 }]}>{(initial || '?').toUpperCase()}</Text>
     </View>
   );
 }

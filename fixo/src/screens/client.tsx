@@ -6,11 +6,9 @@ import {
   CATEGORIES,
   CategoryId,
   DETAILS,
-  EXPERT,
   HOUSING,
   LATER_SLOTS,
   PREP_CHECKLIST,
-  PRICE_EUR,
   REVIEW,
   Request,
   SYMPTOMS,
@@ -18,7 +16,7 @@ import {
   slotTime,
 } from '../data';
 import { mockQuote, mockReport } from '../mockReport';
-import { useRequest, useStore } from '../store';
+import { useExpert, useRequest, useStore } from '../store';
 import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ago, fmtTime } from '../ui';
 import { VideoCall } from '../VideoCall';
 
@@ -33,11 +31,24 @@ const HOW_IT_WORKS: { icon: React.ComponentProps<typeof Ionicons>['name']; text:
 ];
 
 export function C1Home() {
-  const { push, requests, clearDraft, expertAvailable, setMode } = useStore();
-  const mine = requests.filter((r) => r.clientName === 'Vous').slice(0, 3);
+  const expert = useExpert();
+  const { push, requests, clearDraft, setDraft, expertAvailable, setMode, client } = useStore();
+  const mine = requests.filter((r) => r.mine).slice(0, 3);
   const call18 = () => Linking.openURL('tel:18').catch(() => Alert.alert('Appel impossible', 'Composez le 18'));
   return (
-    <Screen title="allofix" titleNode={<Logo />}>
+    <Screen
+      title="allofix"
+      titleNode={<Logo />}
+      right={
+        <Pressable onPress={() => push({ name: 'CP' })} hitSlop={10} accessibilityLabel="Mon profil">
+          {client.name ? (
+            <Avatar initial={client.name[0]} size={32} color={C.primary} />
+          ) : (
+            <Ionicons name="person-circle-outline" size={30} color={C.primary} />
+          )}
+        </Pressable>
+      }
+    >
       <View style={st.hero}>
         <Text style={st.heroKicker}>Dépannage en visio</Text>
         {/* Retour à la ligne explicite pour deux lignes équilibrées ; réduit si l'écran est étroit. */}
@@ -51,24 +62,25 @@ export function C1Home() {
           variant="light"
           onPress={() => {
             clearDraft();
+            if (client.housing) setDraft({ housing: client.housing });
             push({ name: 'C2' });
           }}
         />
-        <Text style={st.heroPrice}>{PRICE_EUR} € la visio · remboursée si le problème n’est pas réglé</Text>
+        <Text style={st.heroPrice}>{expert.price} € la visio · remboursée si le problème n’est pas réglé</Text>
       </View>
       <Gap />
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Avatar initial={EXPERT.name[0]} size={50} />
+          <Avatar initial={expert.name[0]} size={50} uri={expert.photoUri} />
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={{ fontWeight: '700', fontSize: 16, color: C.text }}>
-              {EXPERT.name} · {EXPERT.company}
+              {expert.name} · {expert.company}
             </Text>
-            <P muted>{EXPERT.title}</P>
+            <P muted>{expert.title}</P>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
               <Ionicons name="star" size={14} color={C.accent} />
-              <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{EXPERT.rating}</Text>
+              <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{expert.rating}</Text>
               <Text style={{ color: C.muted, marginLeft: 6 }}>· Répond en ~5 min</Text>
             </View>
             <View style={{ marginTop: 8 }}>
@@ -155,7 +167,9 @@ export function RequestRow({ r, onPress }: { r: Request; onPress?: () => void })
 
 /* C2 — Catégorie */
 export function C2Category() {
-  const { push, setDraft } = useStore();
+  const { push, setDraft, expert } = useStore();
+  // Une catégorie est ouverte si elle existe ET si l'expert la traite (profil expert).
+  const isOpen = (id: string) => CATEGORIES.some((c) => c.id === id && c.available) && expert.categories.includes(id as CategoryId);
   return (
     <Screen title="Catégorie" priceBanner>
       <H1>Quel est le domaine ?</H1>
@@ -163,16 +177,16 @@ export function C2Category() {
         {CATEGORIES.map((c) => (
           <Pressable
             key={c.id}
-            disabled={!c.available}
+            disabled={!isOpen(c.id)}
             onPress={() => {
               setDraft({ category: c.id as CategoryId });
               push({ name: 'C3' });
             }}
-            style={({ pressed }) => [st.tile, !c.available && { opacity: 0.4 }, pressed && { opacity: 0.8 }]}
+            style={({ pressed }) => [st.tile, !isOpen(c.id) && { opacity: 0.4 }, pressed && { opacity: 0.8 }]}
           >
             <Text style={{ fontSize: 36 }}>{c.emoji}</Text>
             <Text style={st.tileLabel}>{c.label}</Text>
-            {!c.available ? <Badge label="Bientôt" tone="muted" /> : null}
+            {!isOpen(c.id) ? <Badge label="Bientôt" tone="muted" /> : null}
           </Pressable>
         ))}
       </View>
@@ -411,6 +425,7 @@ export function C6Slot() {
 
 /* C7 — Paiement (simulé) */
 export function C7Payment() {
+  const expert = useExpert();
   const { push, draft, commitDraft, patch } = useStore();
   const [card, setCard] = useState('4242 4242 4242 4242');
   const [safety, setSafety] = useState(false);
@@ -436,7 +451,7 @@ export function C7Payment() {
         <>
           <Btn label={Platform.OS === 'ios' ? 'Payer avec Apple Pay' : 'Payer avec Google Pay'} variant="primary" style={{ backgroundColor: '#000' }} disabled={!ok || loading} onPress={pay} />
           <Gap h={10} />
-          <Btn label={loading ? 'Empreinte en cours…' : `Valider l’empreinte de ${PRICE_EUR} €`} disabled={!ok || loading} onPress={pay} />
+          <Btn label={loading ? 'Empreinte en cours…' : `Valider l’empreinte de ${expert.price} €`} disabled={!ok || loading} onPress={pay} />
         </>
       }
     >
@@ -451,8 +466,8 @@ export function C7Payment() {
         </P>
         <View style={st.sep} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <P>Visio 15 min avec {EXPERT.name}</P>
-          <Text style={{ fontWeight: '800', fontSize: 16 }}>{PRICE_EUR},00 € TTC</Text>
+          <P>Visio 15 min avec {expert.name}</P>
+          <Text style={{ fontWeight: '800', fontSize: 16 }}>{expert.price},00 € TTC</Text>
         </View>
       </Card>
       <View style={st.refundCard}>
@@ -535,6 +550,7 @@ export function PrepCall() {
 
 /* C8 — Salle d'attente */
 export function C8Waiting() {
+  const expert = useExpert();
   const { push, activeId, patch } = useStore();
   const r = useRequest(activeId);
   const [eta, setEta] = useState(8);
@@ -552,7 +568,7 @@ export function C8Waiting() {
       hideBack
       footer={
         <Btn
-          label={ready ? `Rejoindre ${EXPERT.name} en visio` : `${EXPERT.name} arrive… (${eta} s)`}
+          label={ready ? `Rejoindre ${expert.name} en visio` : `${expert.name} arrive… (${eta} s)`}
           disabled={!ready}
           onPress={() => {
             if (activeId) patch(activeId, { status: 'en visio' });
@@ -562,11 +578,13 @@ export function C8Waiting() {
       }
     >
       <View style={{ alignItems: 'center', paddingVertical: 16 }}>
-        <Avatar initial={EXPERT.name[0]} size={80} />
+        <Avatar initial={expert.name[0]} size={80} uri={expert.photoUri} />
         <Gap h={10} />
         <H2>
-          {EXPERT.name} · {EXPERT.company}
+          {expert.name} · {expert.company}
         </H2>
+        <P muted>{expert.bio}</P>
+        <Gap h={8} />
         <Badge label={ready ? 'Prêt' : r?.status === 'acceptée' ? 'Demande acceptée' : 'Lecture de votre demande'} tone={ready ? 'ok' : 'info'} />
       </View>
       <Card>
@@ -582,12 +600,14 @@ export function C8Waiting() {
 
 /* C9 — Visio (simulée) */
 export function C9Video() {
+  const expert = useExpert();
   const { reset, activeId, requests, patch } = useStore();
   const r = requests.find((x) => x.id === activeId);
   return (
     <VideoCall
-      remoteName={EXPERT.name}
-      remoteSubtitle={EXPERT.company}
+      remoteName={expert.name}
+      remoteSubtitle={expert.company}
+      remotePhoto={expert.photoUri}
       defaultFacing="back"
       banner="Montrez-moi le tableau, sans l’ouvrir 👍"
       onHangUp={(sec) => {
@@ -602,6 +622,7 @@ export function C9Video() {
 
 /* C10 — Compte rendu */
 export function C10Report({ requestId }: { requestId: string }) {
+  const expert = useExpert();
   const { push, patch, reset } = useStore();
   const r = useRequest(requestId);
   if (!r) return null;
@@ -616,7 +637,7 @@ export function C10Report({ requestId }: { requestId: string }) {
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
                 <Ionicons name="checkmark-circle" size={16} color={C.ok} />
-                <Text style={{ color: C.ok, fontWeight: '700', marginLeft: 6 }}>Votre visio de {PRICE_EUR} € vous sera remboursée</Text>
+                <Text style={{ color: C.ok, fontWeight: '700', marginLeft: 6 }}>Votre visio de {expert.price} € vous sera remboursée</Text>
               </View>
               <Btn label="Demander un devis en un clic" onPress={() => patch(r.id, { status: 'devis demandé', quote: r.quote ?? mockQuote(r.category) })} />
               <Gap h={10} />
@@ -628,7 +649,7 @@ export function C10Report({ requestId }: { requestId: string }) {
                 label="Signer le devis"
                 onPress={() => {
                   patch(r.id, { status: 'devis signé' });
-                  Alert.alert('Devis signé ✅', `Votre visio de ${PRICE_EUR} € vous sera remboursée.`);
+                  Alert.alert('Devis signé ✅', `Votre visio de ${expert.price} € vous sera remboursée.`);
                 }}
               />
               <Gap h={10} />
@@ -679,7 +700,7 @@ export function C10Report({ requestId }: { requestId: string }) {
           <Text style={{ fontWeight: '800', fontSize: 20, marginTop: 6 }}>
             {r.quote.amountHT} € HT · {(r.quote.amountHT * 1.2).toFixed(0)} € TTC
           </Text>
-          <P muted>La visio ({PRICE_EUR} €) est remboursée si vous signez.</P>
+          <P muted>La visio ({expert.price} €) est remboursée si vous signez.</P>
         </Card>
       ) : null}
     </Screen>
@@ -688,17 +709,18 @@ export function C10Report({ requestId }: { requestId: string }) {
 
 /* C11 — Note + historique */
 export function C11Rating({ requestId }: { requestId?: string }) {
+  const expert = useExpert();
   const { patch, requests, push, reset } = useStore();
   const r = requests.find((x) => x.id === requestId);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
-  const mine = requests.filter((x) => x.clientName === 'Vous');
+  const mine = requests.filter((x) => x.mine);
   const canRate = r && !r.rating;
   return (
     <Screen title={canRate ? 'Votre avis' : 'Historique'}>
       {canRate ? (
         <Card>
-          <H2>Comment s’est passée la visio avec {EXPERT.name} ?</H2>
+          <H2>Comment s’est passée la visio avec {expert.name} ?</H2>
           <View style={{ flexDirection: 'row', justifyContent: 'center', marginVertical: 12 }}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable key={n} onPress={() => setStars(n)} hitSlop={6}>
