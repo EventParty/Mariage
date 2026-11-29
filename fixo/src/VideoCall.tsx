@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CameraType, CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, fmtTime } from './ui';
+import { Avatar, C, fmtTime } from './ui';
 
 // Visio SIMULÉE : la caméra locale est réelle (expo-camera, OK dans Expo Go),
 // l'interlocuteur est un placeholder. La vraie visio (Daily / LiveKit) demandera un development build.
@@ -12,7 +12,9 @@ export function VideoCall({
   defaultFacing,
   onHangUp,
   banner,
+  remoteColor = C.accent,
 }: {
+  remoteColor?: string;
   remoteName: string;
   remoteSubtitle: string;
   defaultFacing: CameraType;
@@ -64,7 +66,7 @@ export function VideoCall({
       </View>
 
       <View style={[s.pip, { top: insets.top + 60 }]}>
-        <Text style={{ fontSize: 34 }}>👷</Text>
+        <Avatar initial={remoteName[0] ?? '?'} size={52} color={remoteColor} />
         <Text style={s.pipName}>{remoteName}</Text>
         <Text style={s.pipSub}>{remoteSubtitle}</Text>
         <Text style={s.sim}>visio simulée</Text>

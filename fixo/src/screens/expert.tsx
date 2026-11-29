@@ -1,26 +1,26 @@
 import React, { useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { EXPERT, Urgency, categoryLabel } from '../data';
 import { mockQuote, mockReport } from '../mockReport';
 import { useRequest, useStore } from '../store';
-import { Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, ago } from '../ui';
+import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, ago } from '../ui';
 import { VideoCall } from '../VideoCall';
 import { statusTone } from './client';
 
 /* E1 — File expert */
 export function E1Queue() {
-  const { requests, push } = useStore();
+  const { requests, push, expertAvailable, setExpertAvailable } = useStore();
   const pending = requests.filter((r) => ['payée', 'en attente', 'acceptée'].includes(r.status));
   const done = requests.filter((r) => !['payée', 'en attente', 'acceptée', 'brouillon'].includes(r.status));
   return (
     <Screen title="File des demandes">
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-        <Text style={{ fontSize: 30, marginRight: 10 }}>👷</Text>
-        <View style={{ flex: 1 }}>
+        <Avatar initial={EXPERT.name[0]} size={44} />
+        <View style={{ flex: 1, marginLeft: 10 }}>
           <Text style={{ fontWeight: '800', fontSize: 17 }}>Bonjour {EXPERT.name}</Text>
           <P muted>{pending.length} demande(s) en attente</P>
         </View>
-        <Badge label="En ligne" tone="ok" />
+        <Badge label={expertAvailable ? 'En ligne' : 'Indisponible'} tone={expertAvailable ? 'ok' : 'muted'} />
       </View>
       {pending.length === 0 ? <P muted>Aucune demande pour le moment.</P> : null}
       {pending.map((r) => (
@@ -63,6 +63,15 @@ export function E1Queue() {
           ))}
         </>
       ) : null}
+      <Gap h={24} />
+      {/* Réglage de démo discret : simule l'indisponibilité de l'expert (plan B côté client). */}
+      <View style={s.demoRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: C.muted }}>Disponible pour les visios « maintenant »</Text>
+          <Text style={{ fontSize: 12, color: C.muted }}>Appui long sur le titre pour revenir en mode client.</Text>
+        </View>
+        <Switch value={expertAvailable} onValueChange={setExpertAvailable} />
+      </View>
     </Screen>
   );
 }
@@ -122,7 +131,8 @@ export function E2Detail({ requestId }: { requestId: string }) {
       </Card>
       <Card>
         <H2>Description</H2>
-        <P>{r.description || '—'}</P>
+        {r.details?.length ? <P>{r.details.map((d) => `✓ ${d}`).join('\n')}</P> : null}
+        <P muted={!r.description}>{r.description || 'Pas de précision écrite.'}</P>
       </Card>
       <Card>
         <H2>Photos</H2>
@@ -153,6 +163,7 @@ export function E3Video({ requestId }: { requestId: string }) {
       remoteName={r?.clientName ?? 'Client'}
       remoteSubtitle={r?.symptomLabel ?? ''}
       defaultFacing="front"
+      remoteColor={C.primary}
       banner="Vue client (caméra arrière) — simulée"
       onHangUp={(sec) => {
         patch(requestId, { status: 'terminée', callSeconds: sec });
@@ -230,6 +241,7 @@ const s = StyleSheet.create({
   photo: { width: 96, height: 96, borderRadius: 10, marginRight: 8 },
   input: { minHeight: 80, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12, fontSize: 15, textAlignVertical: 'top', color: C.text },
   inputLine: { height: 46, backgroundColor: C.bg, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, marginVertical: 6, color: C.text },
+  demoRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
   toggleRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, padding: 14, borderRadius: 14, marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   toggle: { width: 50, height: 30, borderRadius: 15, backgroundColor: C.border, padding: 3, justifyContent: 'center' },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff' },

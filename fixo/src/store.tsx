@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { CategoryId, Request, SEED_REQUESTS } from './data';
+import { CategoryId, EXPERT_AVAILABLE_DEFAULT, Request, SEED_REQUESTS } from './data';
 
 export type Route =
   | { name: 'C1' }
@@ -9,6 +9,7 @@ export type Route =
   | { name: 'C5' }
   | { name: 'C6' }
   | { name: 'C7' }
+  | { name: 'PREP' }
   | { name: 'C8' }
   | { name: 'C9' }
   | { name: 'C10'; requestId: string }
@@ -38,6 +39,8 @@ type Store = {
   clearDraft: () => void;
   commitDraft: () => Request;
   activeId?: string;
+  expertAvailable: boolean;
+  setExpertAvailable: (v: boolean) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -48,6 +51,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [requests, setRequests] = useState<Request[]>(SEED_REQUESTS);
   const [draft, setDraftState] = useState<Draft>({});
   const [activeId, setActiveId] = useState<string | undefined>();
+  const [expertAvailable, setExpertAvailable] = useState(EXPERT_AVAILABLE_DEFAULT);
 
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
@@ -86,8 +90,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       symptomId: draft.symptomId ?? 'autre',
       symptomLabel: draft.symptomLabel ?? 'Autre',
       description: draft.description ?? '',
-      housing: draft.housing ?? 'Maison',
+      housing: draft.housing ?? 'Non précisé',
       photos: draft.photos ?? [],
+      details: draft.details ?? [],
       slot: draft.slot ?? { kind: 'now' },
       status: 'payée',
       createdAt: Date.now(),
@@ -114,8 +119,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearDraft,
       commitDraft,
       activeId,
+      expertAvailable,
+      setExpertAvailable,
     }),
-    [mode, setMode, stack, push, back, reset, requests, upsert, patch, draft, setDraft, clearDraft, commitDraft, activeId],
+    [mode, setMode, stack, push, back, reset, requests, upsert, patch, draft, setDraft, clearDraft, commitDraft, activeId, expertAvailable],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

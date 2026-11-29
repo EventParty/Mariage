@@ -1,61 +1,132 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { CATEGORIES, CategoryId, EXPERT, HOUSING, LATER_SLOTS, PRICE_EUR, Request, SYMPTOMS, categoryLabel } from '../data';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  CATEGORIES,
+  CategoryId,
+  DETAILS,
+  EXPERT,
+  HOUSING,
+  LATER_SLOTS,
+  PREP_CHECKLIST,
+  PRICE_EUR,
+  REVIEW,
+  Request,
+  SYMPTOMS,
+  categoryLabel,
+  slotTime,
+} from '../data';
 import { mockQuote, mockReport } from '../mockReport';
 import { useRequest, useStore } from '../store';
-import { Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, ago, fmtTime } from '../ui';
+import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, Stars, ago, fmtTime } from '../ui';
 import { VideoCall } from '../VideoCall';
 
 export const statusTone = (st: Request['status']) =>
   st === 'devis signé' || st === 'terminée' ? 'ok' : st === 'annulée' || st === 'remboursée' ? 'muted' : st === 'devis demandé' ? 'warn' : 'info';
 
 /* C1 — Accueil */
+const HOW_IT_WORKS: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [
+  { icon: 'create-outline', text: 'Je décris mon problème' },
+  { icon: 'videocam-outline', text: 'Je filme en visio avec un pro' },
+  { icon: 'checkmark-circle-outline', text: 'C’est réglé, ou je reçois un devis' },
+];
+
 export function C1Home() {
-  const { push, requests, clearDraft } = useStore();
+  const { push, requests, clearDraft, expertAvailable } = useStore();
   const mine = requests.filter((r) => r.clientName === 'Vous').slice(0, 3);
+  const call18 = () => Linking.openURL('tel:18').catch(() => Alert.alert('Appel impossible', 'Composez le 18'));
   return (
     <Screen title="Fixo">
       <View style={st.hero}>
         <Text style={st.heroKicker}>Dépannage en visio</Text>
-        <Text style={st.heroTitle}>Un pro vous répond en visio, vous savez quoi faire en 10 minutes.</Text>
-        <Text style={st.heroSub}>Électricité · VMC · Borne de recharge</Text>
+        <Text style={st.heroTitle}>Un pro en visio en 10 minutes.</Text>
+        <Text style={st.heroSub}>Vous savez quoi faire, sans payer de déplacement inutile.</Text>
         <Gap h={16} />
         <Btn
           label="J’ai un problème"
+          variant="light"
           onPress={() => {
             clearDraft();
             push({ name: 'C2' });
           }}
-          variant="light"
         />
-        <Text style={st.heroPrice}>{PRICE_EUR} € la visio · remboursée si vous signez le devis</Text>
+        <Text style={st.heroPrice}>{PRICE_EUR} € la visio · remboursée si le problème n’est pas réglé</Text>
       </View>
       <Gap />
+
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ fontSize: 34, marginRight: 12 }}>👷</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 16 }}>
+          <Avatar initial={EXPERT.name[0]} size={50} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={{ fontWeight: '700', fontSize: 16, color: C.text }}>
               {EXPERT.name} · {EXPERT.company}
             </Text>
-            <P muted>
-              {EXPERT.title} · ★ {EXPERT.rating}
-            </P>
+            <P muted>{EXPERT.title}</P>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+              <Ionicons name="star" size={14} color={C.accent} />
+              <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{EXPERT.rating}</Text>
+              <Text style={{ color: C.muted, marginLeft: 6 }}>· Répond en ~5 min</Text>
+            </View>
+            <View style={{ marginTop: 8 }}>
+              {expertAvailable ? (
+                <Badge label="Disponible maintenant" tone="ok" />
+              ) : (
+                <Badge label={`De retour à ${slotTime(LATER_SLOTS[0])}`} tone="muted" />
+              )}
+            </View>
           </View>
-          <Badge label="Disponible" tone="ok" />
         </View>
       </Card>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-        <H2>Mes dernières demandes</H2>
-        <Pressable onPress={() => push({ name: 'C11' })}>
-          <Text style={{ color: C.primary, fontWeight: '600' }}>Tout voir</Text>
-        </Pressable>
-      </View>
-      {mine.length === 0 ? <P muted>Aucune demande pour le moment.</P> : null}
-      {mine.map((r) => (
-        <RequestRow key={r.id} r={r} onPress={() => (r.report ? push({ name: 'C10', requestId: r.id }) : undefined)} />
-      ))}
+
+      <H2>Comment ça marche</H2>
+      <Card>
+        {HOW_IT_WORKS.map((step, i) => (
+          <View key={step.icon} style={[st.step, i < HOW_IT_WORKS.length - 1 && { marginBottom: 14 }]}>
+            <View style={st.stepIcon}>
+              <Ionicons name={step.icon} size={22} color={C.accent} />
+            </View>
+            <Text style={st.stepText}>
+              <Text style={{ fontWeight: '800' }}>{i + 1}. </Text>
+              {step.text}
+            </Text>
+          </View>
+        ))}
+      </Card>
+
+      <Card>
+        <Stars value={REVIEW.stars} />
+        <Text style={st.quote}>« {REVIEW.quote} »</Text>
+        <P muted>
+          — {REVIEW.author}, {REVIEW.city}
+        </P>
+      </Card>
+
+      {mine.length === 0 ? (
+        <Card style={{ alignItems: 'center', paddingVertical: 24 }}>
+          <Ionicons name="chatbubble-ellipses-outline" size={32} color={C.primary} />
+          <Gap h={8} />
+          <Text style={{ fontWeight: '700', fontSize: 16, color: C.text }}>Aucune demande pour l’instant</Text>
+          <P muted>Votre première visio apparaîtra ici.</P>
+        </Card>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+            <H2>Mes dernières demandes</H2>
+            <Pressable onPress={() => push({ name: 'C11' })}>
+              <Text style={{ color: C.primary, fontWeight: '600' }}>Tout voir</Text>
+            </Pressable>
+          </View>
+          {mine.map((r) => (
+            <RequestRow key={r.id} r={r} onPress={() => (r.report ? push({ name: 'C10', requestId: r.id }) : undefined)} />
+          ))}
+        </>
+      )}
+
+      <Pressable onPress={call18} style={st.safetyLine} accessibilityRole="link">
+        <Ionicons name="warning-outline" size={16} color={C.muted} />
+        <Text style={st.safetyText}>Fumée ou odeur de brûlé ? Coupez le courant et appelez le 18.</Text>
+      </Pressable>
     </Screen>
   );
 }
@@ -78,8 +149,8 @@ export function RequestRow({ r, onPress }: { r: Request; onPress?: () => void })
 export function C2Category() {
   const { push, setDraft } = useStore();
   return (
-    <Screen title="Catégorie">
-      <H1>Quel est le domaine ?</H1>
+    <Screen title="Catégorie" priceBanner>
+      <H1>Quel est le domaine ?</H1>
       <View style={st.grid}>
         {CATEGORIES.map((c) => (
           <Pressable
@@ -106,8 +177,8 @@ export function C3Symptom() {
   const { push, draft, setDraft } = useStore();
   const list = SYMPTOMS[draft.category ?? 'elec'];
   return (
-    <Screen title={categoryLabel(draft.category ?? 'elec')}>
-      <H1>Que se passe-t-il ?</H1>
+    <Screen title={categoryLabel(draft.category ?? 'elec')} priceBanner>
+      <H1>Que se passe-t-il ?</H1>
       {list.map((sy) => (
         <Card
           key={sy.id}
@@ -159,12 +230,17 @@ export function C4Safety() {
   );
 }
 
-/* C5 — Description */
+/* C5 — Description : tout est facultatif */
 export function C5Description() {
   const { push, draft, setDraft } = useStore();
   const photos = draft.photos ?? [];
+  const details = draft.details ?? [];
   const [text, setText] = useState(draft.description ?? '');
   const housing = draft.housing;
+  const options = DETAILS[draft.category ?? 'elec'];
+
+  const toggleDetail = (d: string) =>
+    setDraft({ details: details.includes(d) ? details.filter((x) => x !== d) : [...details, d] });
 
   const addPhoto = async (fromCamera: boolean) => {
     if (photos.length >= 3) return;
@@ -187,12 +263,12 @@ export function C5Description() {
   return (
     <Screen
       title="Description"
+      priceBanner
       footer={
         <Btn
           label="Continuer"
-          disabled={!housing}
           onPress={() => {
-            setDraft({ description: text });
+            setDraft({ description: text.trim() });
             push({ name: 'C6' });
           }}
         />
@@ -200,7 +276,16 @@ export function C5Description() {
     >
       <Badge label={draft.symptomLabel ?? ''} />
       <Gap />
-      <H2>Photos (1 à 3)</H2>
+      <H2>Qu’est-ce qui correspond ?</H2>
+      <P muted>Plusieurs réponses possibles.</P>
+      <Gap h={8} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {options.map((d) => (
+          <CheckChip key={d} label={d} checked={details.includes(d)} onPress={() => toggleDetail(d)} />
+        ))}
+      </View>
+      <Gap />
+      <H2>Photos (facultatif)</H2>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {photos.map((u, i) => (
           <Pressable key={u + i} onLongPress={() => setDraft({ photos: photos.filter((_, j) => j !== i) })}>
@@ -210,11 +295,11 @@ export function C5Description() {
         {photos.length < 3 ? (
           <>
             <Pressable style={st.addPhoto} onPress={() => addPhoto(true)}>
-              <Text style={{ fontSize: 26 }}>📷</Text>
+              <Ionicons name="camera-outline" size={26} color={C.primary} />
               <Text style={st.addPhotoText}>Prendre</Text>
             </Pressable>
             <Pressable style={st.addPhoto} onPress={() => addPhoto(false)}>
-              <Text style={{ fontSize: 26 }}>🖼️</Text>
+              <Ionicons name="images-outline" size={26} color={C.primary} />
               <Text style={st.addPhotoText}>Galerie</Text>
             </Pressable>
           </>
@@ -222,35 +307,52 @@ export function C5Description() {
       </View>
       {photos.length ? <P muted>Appui long sur une photo pour la retirer.</P> : null}
       <Gap />
-      <H2>En quelques mots</H2>
+      <H2>Type de logement (facultatif)</H2>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {HOUSING.map((h) => (
+          <Chip key={h} label={h} selected={housing === h} onPress={() => setDraft({ housing: housing === h ? undefined : h })} />
+        ))}
+      </View>
+      <Gap />
+      <H2>Autre précision (facultatif)</H2>
       <TextInput
-        style={st.input}
-        multiline
-        maxLength={300}
-        placeholder="Ex : ça a commencé hier, ça saute quand j’allume le four…"
+        style={st.inputSmall}
+        maxLength={200}
+        placeholder="Ex : ça saute quand j’allume le four"
         placeholderTextColor={C.muted}
         value={text}
         onChangeText={setText}
+        returnKeyType="done"
       />
-      <Gap />
-      <H2>Type de logement</H2>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {HOUSING.map((h) => (
-          <Chip key={h} label={h} selected={housing === h} onPress={() => setDraft({ housing: h })} />
-        ))}
-      </View>
     </Screen>
+  );
+}
+
+function CheckChip({ label, checked, onPress }: { label: string; checked: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[st.checkChip, checked && { backgroundColor: C.primarySoft, borderColor: C.primary }]}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+    >
+      <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={18} color={checked ? C.primary : C.muted} />
+      <Text style={[st.checkChipText, checked && { color: C.primary }]}>{label}</Text>
+    </Pressable>
   );
 }
 
 /* C6 — Créneau */
 export function C6Slot() {
-  const { push, draft, setDraft } = useStore();
-  const [kind, setKind] = useState<'now' | 'later'>(draft.slot?.kind ?? 'now');
-  const [later, setLater] = useState<string | undefined>(draft.slot?.kind === 'later' ? draft.slot.label : undefined);
+  const { push, draft, setDraft, expertAvailable } = useStore();
+  const [kind, setKind] = useState<'now' | 'later'>(expertAvailable ? draft.slot?.kind ?? 'now' : 'later');
+  const [later, setLater] = useState<string | undefined>(
+    draft.slot?.kind === 'later' ? draft.slot.label : expertAvailable ? undefined : LATER_SLOTS[0],
+  );
   return (
     <Screen
       title="Créneau"
+      priceBanner
       footer={
         <Btn
           label="Continuer vers le paiement"
@@ -262,20 +364,37 @@ export function C6Slot() {
         />
       }
     >
-      <H1>Quand voulez-vous la visio ?</H1>
-      <Card onPress={() => setKind('now')} style={kind === 'now' ? st.selected : undefined}>
-        <Text style={{ fontWeight: '700', fontSize: 17 }}>⚡ Maintenant</Text>
-        <P muted>Attente estimée : environ 6 minutes</P>
+      <H1>Quand voulez-vous la visio ?</H1>
+      <Card
+        onPress={expertAvailable ? () => setKind('now') : undefined}
+        style={[kind === 'now' ? st.selected : undefined, !expertAvailable && { opacity: 0.5 }].filter(Boolean) as any}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name="flash-outline" size={20} color={expertAvailable ? C.primary : C.muted} />
+          <Text style={{ fontWeight: '700', fontSize: 17, marginLeft: 6, color: expertAvailable ? C.text : C.muted }}>Maintenant</Text>
+        </View>
+        <P muted>{expertAvailable ? 'Attente estimée : environ 6 minutes' : 'Aucun expert disponible pour l’instant'}</P>
       </Card>
       <Card onPress={() => setKind('later')} style={kind === 'later' ? st.selected : undefined}>
-        <Text style={{ fontWeight: '700', fontSize: 17 }}>📅 Plus tard</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name="calendar-outline" size={20} color={C.primary} />
+          <Text style={{ fontWeight: '700', fontSize: 17, marginLeft: 6 }}>Plus tard</Text>
+        </View>
         <P muted>Choisissez un créneau de 15 minutes</P>
         {kind === 'later' ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>
-            {LATER_SLOTS.map((l) => (
-              <Chip key={l} label={l} selected={later === l} onPress={() => setLater(l)} />
-            ))}
-          </View>
+          <>
+            {!expertAvailable ? (
+              <Pressable onPress={() => setLater(LATER_SLOTS[0])} style={[st.firstSlot, later === LATER_SLOTS[0] && st.selected]}>
+                <Badge label="Premier créneau disponible" tone="ok" />
+                <Text style={{ fontWeight: '800', fontSize: 18, marginTop: 6, color: C.text }}>{LATER_SLOTS[0]}</Text>
+              </Pressable>
+            ) : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>
+              {(expertAvailable ? LATER_SLOTS : LATER_SLOTS.slice(1)).map((l) => (
+                <Chip key={l} label={l} selected={later === l} onPress={() => setLater(l)} />
+              ))}
+            </View>
+          </>
         ) : null}
       </Card>
     </Screen>
@@ -297,13 +416,14 @@ export function C7Payment() {
       const r = commitDraft();
       patch(r.id, { status: 'en attente' });
       setLoading(false);
-      push({ name: 'C8' });
+      push({ name: 'PREP' });
     }, 1200);
   };
 
   return (
     <Screen
       title="Paiement"
+      priceBanner
       footer={
         <>
           <Btn label={Platform.OS === 'ios' ? 'Payer avec Apple Pay' : 'Payer avec Google Pay'} variant="primary" style={{ backgroundColor: '#000' }} disabled={!ok || loading} onPress={pay} />
@@ -317,22 +437,28 @@ export function C7Payment() {
         <P>
           {categoryLabel(draft.category ?? '')} · {draft.symptomLabel}
         </P>
+        {draft.details?.length ? <P muted>{draft.details.join(' · ')}</P> : null}
         <P muted>
-          {draft.housing} · {draft.slot?.kind === 'later' ? draft.slot.label : 'Visio maintenant'} · {(draft.photos ?? []).length} photo(s)
+          {draft.housing ?? 'Logement non précisé'} · {draft.slot?.kind === 'later' ? draft.slot.label : 'Visio maintenant'} · {(draft.photos ?? []).length} photo(s)
         </P>
         <View style={st.sep} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <P>Visio 15 min avec {EXPERT.name}</P>
           <Text style={{ fontWeight: '800', fontSize: 16 }}>{PRICE_EUR},00 € TTC</Text>
         </View>
-        <P muted>Débitée après l’appel. Remboursée si vous signez le devis.</P>
       </Card>
+      <View style={st.refundCard}>
+        <RefundLine text="Remboursée si le problème n’est pas réglé ou s’il faut un déplacement" />
+        <RefundLine text="Remboursée aussi si vous signez le devis" />
+      </View>
+      <P muted>Vous n’êtes débité qu’après l’appel.</P>
+      <Gap />
       <Card>
         <H2>Carte bancaire</H2>
         <TextInput style={st.inputLine} value={card} onChangeText={setCard} keyboardType="number-pad" />
         <View style={{ flexDirection: 'row' }}>
-          <TextInput style={[st.inputLine, { flex: 1, marginRight: 8 }]} defaultValue="12/28" />
-          <TextInput style={[st.inputLine, { flex: 1 }]} defaultValue="123" secureTextEntry />
+          <TextInput style={[st.inputLine, { flex: 1, minWidth: 0, marginRight: 8 }]} defaultValue="12/28" />
+          <TextInput style={[st.inputLine, { flex: 1, minWidth: 0 }]} defaultValue="123" secureTextEntry />
         </View>
         <Badge label="Paiement simulé — aucun débit" tone="warn" />
       </Card>
@@ -346,6 +472,15 @@ export function C7Payment() {
   );
 }
 
+function RefundLine({ text }: { text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginVertical: 3 }}>
+      <Ionicons name="checkmark-circle" size={18} color={C.ok} style={{ marginTop: 1 }} />
+      <Text style={{ flex: 1, marginLeft: 8, color: '#14532D', fontSize: 14, lineHeight: 20, fontWeight: '600' }}>{text}</Text>
+    </View>
+  );
+}
+
 function Check({ checked, onPress, children }: { checked: boolean; onPress: () => void; children: React.ReactNode }) {
   return (
     <Pressable onPress={onPress} style={st.check}>
@@ -354,6 +489,39 @@ function Check({ checked, onPress, children }: { checked: boolean; onPress: () =
       </View>
       <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: C.text }}>{children}</Text>
     </Pressable>
+  );
+}
+
+/* Préparez votre appel — checklist avant la salle d'attente */
+export function PrepCall() {
+  const { push, draft } = useStore();
+  const [done, setDone] = useState<string[]>([]);
+  const all = done.length === PREP_CHECKLIST.length;
+  const toggle = (id: string) => setDone((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]));
+  return (
+    <Screen title="Préparez votre appel" hideBack footer={<Btn label="Je suis prêt" disabled={!all} onPress={() => push({ name: 'C8' })} />}>
+      <H1>Avant de commencer</H1>
+      <P muted>
+        {draft.slot?.kind === 'later'
+          ? `Votre visio est prévue ${draft.slot.label}. Vérifiez ces points avant l’appel.`
+          : 'Quelques secondes pour que la visio soit efficace.'}
+      </P>
+      <Gap />
+      {PREP_CHECKLIST.map((item) => {
+        const checked = done.includes(item.id);
+        return (
+          <Card key={item.id} onPress={() => toggle(item.id)} style={checked ? st.selected : undefined}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }} accessibilityRole="checkbox" accessibilityState={{ checked }}>
+              <View style={st.prepIcon}>
+                <Ionicons name={item.icon} size={22} color={C.primary} />
+              </View>
+              <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: C.text, marginHorizontal: 12 }}>{item.label}</Text>
+              <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={26} color={checked ? C.primary : C.border} />
+            </View>
+          </Card>
+        );
+      })}
+    </Screen>
   );
 }
 
@@ -386,7 +554,8 @@ export function C8Waiting() {
       }
     >
       <View style={{ alignItems: 'center', paddingVertical: 16 }}>
-        <Text style={{ fontSize: 64 }}>👷</Text>
+        <Avatar initial={EXPERT.name[0]} size={80} />
+        <Gap h={10} />
         <H2>
           {EXPERT.name} · {EXPERT.company}
         </H2>
@@ -437,6 +606,10 @@ export function C10Report({ requestId }: { requestId: string }) {
         <>
           {rep?.needsIntervention && r.status === 'terminée' ? (
             <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+                <Ionicons name="checkmark-circle" size={16} color={C.ok} />
+                <Text style={{ color: C.ok, fontWeight: '700', marginLeft: 6 }}>Votre visio de {PRICE_EUR} € vous sera remboursée</Text>
+              </View>
               <Btn label="Demander un devis en un clic" onPress={() => patch(r.id, { status: 'devis demandé', quote: r.quote ?? mockQuote(r.category) })} />
               <Gap h={10} />
             </>
@@ -521,7 +694,7 @@ export function C11Rating({ requestId }: { requestId?: string }) {
           <View style={{ flexDirection: 'row', justifyContent: 'center', marginVertical: 12 }}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable key={n} onPress={() => setStars(n)} hitSlop={6}>
-                <Text style={{ fontSize: 40, color: n <= stars ? '#F59E0B' : '#CBD5E1' }}>★</Text>
+                <Ionicons name={n <= stars ? 'star' : 'star-outline'} size={40} color={C.accent} style={{ marginHorizontal: 2 }} />
               </Pressable>
             ))}
           </View>
@@ -547,8 +720,8 @@ export function C11Rating({ requestId }: { requestId?: string }) {
           </View>
           <P muted>
             {categoryLabel(x.category)} · {ago(x.createdAt)}
-            {x.rating ? ` · ${'★'.repeat(x.rating.stars)}` : ''}
           </P>
+          {x.rating ? <Stars value={x.rating.stars} size={14} /> : null}
         </Card>
       ))}
     </Screen>
@@ -558,9 +731,21 @@ export function C11Rating({ requestId }: { requestId?: string }) {
 const st = StyleSheet.create({
   hero: { backgroundColor: C.primary, borderRadius: 20, padding: 20 },
   heroKicker: { color: '#BFD3FF', fontWeight: '700', textTransform: 'uppercase', fontSize: 12, letterSpacing: 1 },
-  heroTitle: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 6, lineHeight: 30 },
-  heroSub: { color: '#DCE6FF', marginTop: 8 },
+  heroTitle: { color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 6, lineHeight: 34 },
+  heroSub: { color: '#C7D7FF', marginTop: 6, fontSize: 15, lineHeight: 21 },
   heroPrice: { color: '#DCE6FF', fontSize: 12, textAlign: 'center', marginTop: 10 },
+  step: { flexDirection: 'row', alignItems: 'center' },
+  stepIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.accentSoft, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  stepText: { flex: 1, fontSize: 15, color: C.text },
+  quote: { fontSize: 16, lineHeight: 23, color: C.text, fontStyle: 'italic', marginTop: 8, marginBottom: 6 },
+  safetyLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingVertical: 8 },
+  safetyText: { color: C.muted, fontSize: 13, marginLeft: 6, flexShrink: 1 },
+  checkChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, marginRight: 8, marginBottom: 8 },
+  checkChipText: { fontSize: 14, fontWeight: '600', color: C.text, marginLeft: 6 },
+  inputSmall: { height: 48, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, fontSize: 15, color: C.text },
+  firstSlot: { marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: C.okSoft, borderWidth: 1, borderColor: C.okSoft },
+  refundCard: { backgroundColor: C.okSoft, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#86EFAC', marginBottom: 8 },
+  prepIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   tile: { width: '48%', aspectRatio: 1, backgroundColor: C.card, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, padding: 8 },
   tileLabel: { fontWeight: '700', fontSize: 15, marginTop: 8, marginBottom: 6, textAlign: 'center', color: C.text },

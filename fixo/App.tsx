@@ -15,6 +15,7 @@ import {
   C7Payment,
   C8Waiting,
   C9Video,
+  PrepCall,
 } from './src/screens/client';
 import { E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
 
@@ -45,6 +46,7 @@ function Router() {
           case 'C5': return <C5Description />;
           case 'C6': return <C6Slot />;
           case 'C7': return <C7Payment />;
+          case 'PREP': return <PrepCall />;
           case 'C8': return <C8Waiting />;
           case 'C9': return <C9Video />;
           case 'C10': return <C10Report key={route.requestId} requestId={route.requestId} />;

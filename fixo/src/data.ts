@@ -49,6 +49,32 @@ export const HOUSING = ['Maison', 'Appartement', 'Local pro'];
 
 export const PRICE_EUR = 25;
 
+/** Disponibilité de l'expert au démarrage (modifiable en mode expert). */
+export const EXPERT_AVAILABLE_DEFAULT = true;
+
+export const REVIEW = {
+  stars: 5,
+  quote: 'Ma borne ne chargeait plus, réglé en 8 minutes sans déplacement.',
+  author: 'Sophie',
+  city: 'Lyon',
+};
+
+/** Précisions à cocher (plusieurs réponses possibles) sur l'écran de description. */
+export const DETAILS: Record<CategoryId, string[]> = {
+  elec: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'Après un orage', 'Après des travaux', 'Un appareil était branché', 'Ça arrive par intermittence'],
+  vmc: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'Après des travaux', 'Plus fort la nuit', 'Bouches jamais nettoyées'],
+  borne: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'Après un orage', 'Après des travaux', 'Voyant rouge allumé', 'Avec un seul véhicule'],
+};
+
+export type PrepItem = { id: string; label: string; icon: 'flash-outline' | 'sunny-outline' | 'battery-charging-outline' | 'hand-left-outline' };
+
+export const PREP_CHECKLIST: PrepItem[] = [
+  { id: 'access', label: 'Le tableau électrique (ou l’équipement) est accessible', icon: 'flash-outline' },
+  { id: 'light', label: 'La pièce est éclairée', icon: 'sunny-outline' },
+  { id: 'battery', label: 'Le téléphone est chargé ou branché', icon: 'battery-charging-outline' },
+  { id: 'wires', label: 'Je ne touche à aucun fil pendant l’appel', icon: 'hand-left-outline' },
+];
+
 export type Urgency = 'faible' | 'moyenne' | 'haute';
 
 export type Status =
@@ -81,6 +107,7 @@ export type Request = {
   description: string;
   housing: string;
   photos: string[];
+  details?: string[];
   slot: { kind: 'now' } | { kind: 'later'; label: string };
   status: Status;
   createdAt: number;
@@ -150,3 +177,6 @@ export const SEED_REQUESTS: Request[] = [
 ];
 
 export const LATER_SLOTS = ['Aujourd’hui 17:30', 'Aujourd’hui 19:00', 'Demain 08:30', 'Demain 12:15', 'Demain 18:00'];
+
+/** Heure (HH:MM) extraite d'un libellé de créneau, ex. « Aujourd’hui 17:30 » → « 17:30 ». */
+export const slotTime = (label: string) => label.match(/\d{1,2}:\d{2}/)?.[0] ?? label;

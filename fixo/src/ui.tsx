@@ -1,6 +1,8 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { PRICE_EUR } from './data';
 import { useStore } from './store';
 
 export const C = {
@@ -18,6 +20,9 @@ export const C = {
   warn: '#D97706',
   warnSoft: '#FEF3C7',
   dark: '#0B1220',
+  /** Accent « humain » : avatar, étoiles, étapes. Ne pas l'utiliser pour les boutons. */
+  accent: '#F97316',
+  accentSoft: '#FFEDD5',
 };
 
 export function Screen({
@@ -26,12 +31,15 @@ export function Screen({
   footer,
   scroll = true,
   hideBack,
+  priceBanner,
 }: {
   title?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
   scroll?: boolean;
   hideBack?: boolean;
+  /** Bandeau « Visio 25 € · remboursée si non réglé » sous le header (parcours client). */
+  priceBanner?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { canGoBack, back, mode, setMode } = useStore();
@@ -45,17 +53,22 @@ export function Screen({
             </Pressable>
           ) : null}
         </View>
-        <Text style={s.headerTitle} numberOfLines={1}>
-          {title ?? 'Fixo'}
-        </Text>
+        {/* Appui long (800 ms) sur le titre : bascule client / expert. Pas de retour haptique (expo-haptics non installé). */}
         <Pressable
-          style={[s.modePill, mode === 'expert' && { backgroundColor: C.dark }]}
-          onPress={() => setMode(mode === 'client' ? 'expert' : 'client')}
-          hitSlop={8}
+          style={{ flex: 1 }}
+          delayLongPress={800}
+          onLongPress={() => setMode(mode === 'client' ? 'expert' : 'client')}
+          accessibilityHint="Appui long pour changer de mode"
         >
-          <Text style={[s.modeText, mode === 'expert' && { color: '#fff' }]}>{mode === 'client' ? 'Client' : 'Expert'}</Text>
+          <Text style={s.headerTitle} numberOfLines={1}>
+            {title ?? 'Fixo'}
+          </Text>
         </Pressable>
+        <View style={{ width: 70, alignItems: 'flex-end' }}>
+          {mode === 'expert' ? <Text style={s.expertTag}>EXPERT</Text> : null}
+        </View>
       </View>
+      {priceBanner ? <PriceBanner /> : null}
       {scroll ? (
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           {children}
@@ -134,6 +147,35 @@ export function Badge({ label, tone = 'info' }: { label: string; tone?: 'info' |
   );
 }
 
+export function PriceBanner() {
+  return (
+    <View style={s.priceBanner}>
+      <Ionicons name="shield-checkmark-outline" size={14} color={C.primary} />
+      <Text style={s.priceBannerText}>Visio {PRICE_EUR} € · remboursée si non réglé</Text>
+    </View>
+  );
+}
+
+/** Avatar rond avec initiale, fond orange par défaut. */
+export function Avatar({ initial, size = 48, color = C.accent }: { initial: string; size?: number; color?: string }) {
+  return (
+    <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: color }]}>
+      <Text style={[s.avatarText, { fontSize: size * 0.45 }]}>{initial}</Text>
+    </View>
+  );
+}
+
+/** Étoiles de note, en orange. */
+export function Stars({ value, size = 16 }: { value: number; size?: number }) {
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Ionicons key={n} name={n <= Math.round(value) ? 'star' : 'star-outline'} size={size} color={C.accent} style={{ marginRight: 2 }} />
+      ))}
+    </View>
+  );
+}
+
 export const Gap = ({ h = 12 }: { h?: number }) => <View style={{ height: h }} />;
 
 export const fmtTime = (sec: number) =>
@@ -162,8 +204,11 @@ const s = StyleSheet.create({
   },
   back: { color: C.primary, fontSize: 16, fontWeight: '600' },
   headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: C.text },
-  modePill: { width: 70, alignItems: 'center', paddingVertical: 5, borderRadius: 999, backgroundColor: C.primarySoft },
-  modeText: { fontSize: 12, fontWeight: '700', color: C.primary },
+  expertTag: { fontSize: 11, fontWeight: '800', color: '#fff', backgroundColor: C.dark, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
+  priceBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 6, backgroundColor: C.primarySoft },
+  priceBannerText: { color: C.primary, fontSize: 13, fontWeight: '600', marginLeft: 6 },
+  avatar: { backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontWeight: '800' },
   content: { padding: 16, paddingBottom: 32 },
   footer: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: C.card, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
   btn: { height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
