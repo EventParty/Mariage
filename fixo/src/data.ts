@@ -60,7 +60,8 @@ export type Status =
   | 'terminée'
   | 'devis demandé'
   | 'devis signé'
-  | 'annulée';
+  | 'annulée'
+  | 'remboursée';
 
 export type Report = {
   diagnosis: string;

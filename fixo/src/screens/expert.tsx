@@ -88,7 +88,7 @@ export function E2Detail({ requestId }: { requestId: string }) {
                   text: 'Refuser',
                   style: 'destructive',
                   onPress: () => {
-                    patch(r.id, { status: 'annulée' });
+                    patch(r.id, { status: 'remboursée' });
                     back();
                   },
                 },

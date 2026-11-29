@@ -8,7 +8,7 @@ import { Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, ago, fmtTime } from 
 import { VideoCall } from '../VideoCall';
 
 export const statusTone = (st: Request['status']) =>
-  st === 'devis signé' || st === 'terminée' ? 'ok' : st === 'annulée' ? 'muted' : st === 'devis demandé' ? 'warn' : 'info';
+  st === 'devis signé' || st === 'terminée' ? 'ok' : st === 'annulée' || st === 'remboursée' ? 'muted' : st === 'devis demandé' ? 'warn' : 'info';
 
 /* C1 — Accueil */
 export function C1Home() {

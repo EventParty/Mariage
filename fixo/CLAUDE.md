@@ -2,7 +2,7 @@
 
 App de dépannage en visio (électricité, VMC, bornes de recharge) : un particulier est mis en visio avec un artisan (Alex, Bornes&Co), puis reçoit un compte rendu et, si besoin, un devis. Le cahier des charges complet est fourni par Alex (29 nov. 2026).
 
-Voir aussi `AGENTS.md` (règles Expo SDK 58 : toujours `npx expo install`, vérifier la doc versionnée).
+Cahier des charges : `docs/cahier-des-charges.md`. Voir aussi `AGENTS.md` (règles Expo SDK 58 : toujours `npx expo install`, vérifier la doc versionnée).
 
 ## État actuel
 
