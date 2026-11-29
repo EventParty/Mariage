@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Fixo",
+    "slug": "fixo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "fixo",
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Fixo utilise la caméra pour montrer la panne à l’expert en visio.",
+          "microphonePermission": "Fixo utilise le micro pour parler à l’expert en visio."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Fixo accède à vos photos pour joindre des photos de la panne.",
+          "cameraPermission": "Fixo utilise la caméra pour photographier la panne."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d749bcfd-83c9-4f01-bde3-64ecfc137e24"
+      }
+    },
+    "owner": "gato50",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d749bcfd-83c9-4f01-bde3-64ecfc137e24"
+    }
+  }
+}

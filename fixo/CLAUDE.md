@@ -1,0 +1,46 @@
+# Fixo — prototype Expo Go
+
+App de dépannage en visio (électricité, VMC, bornes de recharge) : un particulier est mis en visio avec un artisan (Alex, Bornes&Co), puis reçoit un compte rendu et, si besoin, un devis. Le cahier des charges complet est fourni par Alex (29 nov. 2026).
+
+Voir aussi `AGENTS.md` (règles Expo SDK 58 : toujours `npx expo install`, vérifier la doc versionnée).
+
+## État actuel
+
+Prototype cliquable **sans back-end**, Expo SDK 58, TypeScript, compatible Expo Go.
+
+- `App.tsx` : routeur maison (pile d'écrans en mémoire, bouton retour Android).
+- `src/store.tsx` : état global (mode client/expert, pile de navigation, demandes, brouillon).
+- `src/data.ts` : catégories, symptômes (dangereux → C4), types, données de démo.
+- `src/mockReport.ts` : comptes rendus et devis simulés par symptôme.
+- `src/VideoCall.tsx` : visio **simulée** (vraie caméra locale via expo-camera, interlocuteur factice).
+- `src/screens/client.tsx` : C1 à C11. `src/screens/expert.tsx` : E1 à E4.
+- La pastille en haut à droite bascule entre mode Client et mode Expert.
+
+Paiement simulé (aucun Stripe). Les données sont perdues au redémarrage.
+
+## Lancer
+
+```bash
+npm install
+npx expo start            # même Wi-Fi que le téléphone
+npx expo start --tunnel   # sinon
+```
+
+Publier une version testable dans Expo Go sans serveur local :
+
+```bash
+npx eas-cli@latest update --branch preview --message "..."
+```
+puis ouvrir `exp://u.expo.dev/<projectId>/group/<updateGroupId>` dans Expo Go (ou scanner le QR de la page de l'update sur expo.dev).
+
+## Prochaines étapes (dans l'ordre)
+
+1. Expo Router (`src/app/`) à la place du routeur maison.
+2. Supabase : Auth, tables `profiles`, `requests`, `calls`, `reports`, `quotes`, `payments`, `ratings`, RLS par rôle, Storage pour les photos, Realtime pour la file expert.
+3. Visio réelle (Daily / LiveKit / Agora) → development build EAS, plus Expo Go.
+4. Stripe PaymentSheet (empreinte avant l'appel, débit après, remboursement si devis signé).
+5. Expo Notifications (alerte expert à chaque nouvelle demande), export PDF du devis.
+
+## Règles de sécurité à ne jamais casser
+
+Symptôme dangereux → écran C4 (couper le courant, 18 / 112), aucun paiement ni visio. Acceptation explicite des règles de sécurité et renonciation au droit de rétractation avant chaque paiement (C7).

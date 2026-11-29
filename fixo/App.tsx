@@ -1,0 +1,70 @@
+import React, { useEffect } from 'react';
+import { BackHandler } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StoreProvider, useStore } from './src/store';
+import {
+  C10Report,
+  C11Rating,
+  C1Home,
+  C2Category,
+  C3Symptom,
+  C4Safety,
+  C5Description,
+  C6Slot,
+  C7Payment,
+  C8Waiting,
+  C9Video,
+} from './src/screens/client';
+import { E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
+
+function Router() {
+  const { route, canGoBack, back } = useStore();
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (canGoBack) {
+        back();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [canGoBack, back]);
+
+  const video = route.name === 'C9' || route.name === 'E3';
+  return (
+    <>
+      <StatusBar style={video ? 'light' : 'dark'} />
+      {(() => {
+        switch (route.name) {
+          case 'C1': return <C1Home />;
+          case 'C2': return <C2Category />;
+          case 'C3': return <C3Symptom />;
+          case 'C4': return <C4Safety />;
+          case 'C5': return <C5Description />;
+          case 'C6': return <C6Slot />;
+          case 'C7': return <C7Payment />;
+          case 'C8': return <C8Waiting />;
+          case 'C9': return <C9Video />;
+          case 'C10': return <C10Report key={route.requestId} requestId={route.requestId} />;
+          case 'C11': return <C11Rating key={route.requestId ?? 'h'} requestId={route.requestId} />;
+          case 'E1': return <E1Queue />;
+          case 'E2': return <E2Detail requestId={route.requestId} />;
+          case 'E3': return <E3Video requestId={route.requestId} />;
+          case 'E4': return <E4Report key={route.requestId} requestId={route.requestId} />;
+        }
+      })()}
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <StoreProvider>
+        <Router />
+      </StoreProvider>
+    </SafeAreaProvider>
+  );
+}

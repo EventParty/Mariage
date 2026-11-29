@@ -1,0 +1,151 @@
+export type CategoryId = 'elec' | 'vmc' | 'borne';
+
+export type Category = {
+  id: CategoryId | string;
+  label: string;
+  emoji: string;
+  available: boolean;
+};
+
+export const CATEGORIES: Category[] = [
+  { id: 'elec', label: 'Électricité', emoji: '⚡', available: true },
+  { id: 'vmc', label: 'VMC', emoji: '🌀', available: true },
+  { id: 'borne', label: 'Borne de recharge', emoji: '🔌', available: true },
+  { id: 'plomberie', label: 'Plomberie', emoji: '🚰', available: false },
+  { id: 'chauffage', label: 'Chauffage', emoji: '🔥', available: false },
+];
+
+export type Symptom = { id: string; label: string; dangerous?: boolean };
+
+export const SYMPTOMS: Record<CategoryId, Symptom[]> = {
+  elec: [
+    { id: 'disj', label: 'Mon disjoncteur saute' },
+    { id: 'diff', label: 'Le différentiel se déclenche' },
+    { id: 'prise', label: 'Une prise ne fonctionne plus' },
+    { id: 'lumiere', label: 'Une lumière clignote ou ne s’allume plus' },
+    { id: 'brule', label: 'Odeur de brûlé', dangerous: true },
+    { id: 'fumee', label: 'Fumée ou étincelles', dangerous: true },
+    { id: 'autre', label: 'Autre' },
+  ],
+  vmc: [
+    { id: 'bruit', label: 'Ma VMC fait du bruit' },
+    { id: 'arret', label: 'Ma VMC ne tourne plus' },
+    { id: 'humid', label: 'Humidité / condensation' },
+    { id: 'odeur', label: 'Mauvaises odeurs' },
+    { id: 'brule', label: 'Odeur de brûlé au moteur', dangerous: true },
+    { id: 'autre', label: 'Autre' },
+  ],
+  borne: [
+    { id: 'charge', label: 'Ma borne ne charge plus' },
+    { id: 'code', label: 'Un code d’erreur s’affiche' },
+    { id: 'lente', label: 'La charge est très lente' },
+    { id: 'disj', label: 'Le disjoncteur saute pendant la charge' },
+    { id: 'chaud', label: 'Câble ou prise très chaud, odeur', dangerous: true },
+    { id: 'autre', label: 'Autre' },
+  ],
+};
+
+export const HOUSING = ['Maison', 'Appartement', 'Local pro'];
+
+export const PRICE_EUR = 25;
+
+export type Urgency = 'faible' | 'moyenne' | 'haute';
+
+export type Status =
+  | 'brouillon'
+  | 'payée'
+  | 'en attente'
+  | 'acceptée'
+  | 'en visio'
+  | 'terminée'
+  | 'devis demandé'
+  | 'devis signé'
+  | 'annulée';
+
+export type Report = {
+  diagnosis: string;
+  advice: string[];
+  urgency: Urgency;
+  needsIntervention: boolean;
+};
+
+export type Quote = { label: string; amountHT: number };
+
+export type Request = {
+  id: string;
+  clientName: string;
+  category: CategoryId;
+  symptomId: string;
+  symptomLabel: string;
+  description: string;
+  housing: string;
+  photos: string[];
+  slot: { kind: 'now' } | { kind: 'later'; label: string };
+  status: Status;
+  createdAt: number;
+  report?: Report;
+  quote?: Quote;
+  rating?: { stars: number; comment: string };
+  callSeconds?: number;
+};
+
+export const categoryLabel = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
+
+export const EXPERT = {
+  name: 'Alex',
+  company: 'Bornes&Co',
+  title: 'Électricien IRVE Q1/Q2',
+  rating: 4.9,
+};
+
+export const SEED_REQUESTS: Request[] = [
+  {
+    id: 'r-1001',
+    clientName: 'Claire M.',
+    category: 'vmc',
+    symptomId: 'bruit',
+    symptomLabel: 'Ma VMC fait du bruit',
+    description: 'Bruit de claquement depuis hier soir, plus fort la nuit.',
+    housing: 'Maison',
+    photos: [],
+    slot: { kind: 'now' },
+    status: 'en attente',
+    createdAt: Date.now() - 6 * 60 * 1000,
+  },
+  {
+    id: 'r-1002',
+    clientName: 'Karim B.',
+    category: 'borne',
+    symptomId: 'code',
+    symptomLabel: 'Un code d’erreur s’affiche',
+    description: 'Voyant rouge clignotant, code E05 sur l’écran.',
+    housing: 'Maison',
+    photos: [],
+    slot: { kind: 'later', label: 'Demain 18:00' },
+    status: 'en attente',
+    createdAt: Date.now() - 25 * 60 * 1000,
+  },
+  {
+    id: 'r-0990',
+    clientName: 'Vous',
+    category: 'elec',
+    symptomId: 'diff',
+    symptomLabel: 'Le différentiel se déclenche',
+    description: 'Saute quand le lave-linge démarre.',
+    housing: 'Appartement',
+    photos: [],
+    slot: { kind: 'now' },
+    status: 'terminée',
+    createdAt: Date.now() - 9 * 24 * 3600 * 1000,
+    callSeconds: 512,
+    report: {
+      diagnosis: 'Défaut d’isolement probable sur le lave-linge (résistance).',
+      advice: ['Débrancher le lave-linge', 'Réarmer le différentiel', 'Faire contrôler l’appareil'],
+      urgency: 'faible',
+      needsIntervention: false,
+    },
+    rating: { stars: 5, comment: 'Très clair, merci !' },
+  },
+];
+
+export const LATER_SLOTS = ['Aujourd’hui 17:30', 'Aujourd’hui 19:00', 'Demain 08:30', 'Demain 12:15', 'Demain 18:00'];
