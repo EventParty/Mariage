@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Fixo",
+    "name": "allofix",
     "slug": "fixo",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -27,20 +27,20 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "scheme": "fixo",
+    "scheme": "allofix",
     "plugins": [
       [
         "expo-camera",
         {
-          "cameraPermission": "Fixo utilise la caméra pour montrer la panne à l’expert en visio.",
-          "microphonePermission": "Fixo utilise le micro pour parler à l’expert en visio."
+          "cameraPermission": "allofix utilise la caméra pour montrer la panne à l’expert en visio.",
+          "microphonePermission": "allofix utilise le micro pour parler à l’expert en visio."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Fixo accède à vos photos pour joindre des photos de la panne.",
-          "cameraPermission": "Fixo utilise la caméra pour photographier la panne."
+          "photosPermission": "allofix accède à vos photos pour joindre des photos de la panne.",
+          "cameraPermission": "allofix utilise la caméra pour photographier la panne."
         }
       ],
       "expo-font"

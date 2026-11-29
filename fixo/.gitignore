@@ -41,5 +41,5 @@ yarn-error.*
 /android
 
 # Sauvegardes locales (envoyées à l’utilisateur, pas versionnées)
-fixo-prototype.zip
-fixo-commits.bundle
+allofix-prototype.zip
+allofix-commits.bundle

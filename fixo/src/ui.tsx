@@ -65,7 +65,7 @@ export function Screen({
         >
           {titleNode ?? (
             <Text style={s.headerTitle} numberOfLines={1}>
-              {title ?? 'Fixo'}
+              {title ?? 'allofix'}
             </Text>
           )}
         </Pressable>

@@ -1,10 +1,12 @@
-# Fixo — prototype Expo Go
+# allofix — prototype Expo Go
 
 App de dépannage en visio (électricité, VMC, bornes de recharge) : un particulier est mis en visio avec un artisan (Alex, Bornes&Co), puis reçoit un compte rendu et, si besoin, un devis. Le cahier des charges complet est fourni par Alex (29 nov. 2026).
 
 Cahier des charges : `docs/cahier-des-charges.md`. Voir aussi `AGENTS.md` (règles Expo SDK 58 : toujours `npx expo install`, vérifier la doc versionnée).
 
 ## État actuel
+
+Nom de l'app : **allofix** (anciennement Fixo). Le dossier `fixo/` et le slug Expo `fixo` sont conservés : le slug est lié au projet EAS `@gato50/fixo`.
 
 Prototype cliquable **sans back-end**, Expo SDK 58, TypeScript, compatible Expo Go.
 
