@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Sauvegardes locales (envoyées à l’utilisateur, pas versionnées)
+fixo-prototype.zip
+fixo-commits.bundle
