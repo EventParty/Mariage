@@ -180,3 +180,26 @@ export const LATER_SLOTS = ['Aujourd’hui 17:30', 'Aujourd’hui 19:00', 'Demai
 
 /** Heure (HH:MM) extraite d'un libellé de créneau, ex. « Aujourd’hui 17:30 » → « 17:30 ». */
 export const slotTime = (label: string) => label.match(/\d{1,2}:\d{2}/)?.[0] ?? label;
+
+/* ---------- Tableau de bord expert (données fictives du prototype) ---------- */
+
+/** Activité déjà réalisée aujourd'hui avant l'ouverture de l'app (s'ajoute à celle de la session). */
+export const EXPERT_TODAY_BASE = { visios: 3, seconds: 41 * 60 };
+
+/** Cumul du mois en cours (hors session). */
+export const EXPERT_MONTH = {
+  visios: 42,
+  quotesSent: 14,
+  quotesSigned: 9,
+  /** Chiffre d'affaires chantiers signés, HT. */
+  worksRevenueHT: 4850,
+};
+
+/** Objectif de conversion visio → devis (cahier des charges : 30 %). */
+export const CONVERSION_TARGET = 0.3;
+
+export const EXPERT_REVIEWS = [
+  { stars: 5, comment: 'Très clair, merci !', author: 'Nadia, Bron', ago: 'il y a 9 j' },
+  { stars: 5, comment: 'Ma borne ne chargeait plus, réglé en 8 minutes sans déplacement.', author: 'Sophie, Lyon', ago: 'il y a 2 j' },
+  { stars: 4, comment: 'Diagnostic rapide, devis reçu dans la foulée.', author: 'Marc, Villeurbanne', ago: 'il y a 5 j' },
+];

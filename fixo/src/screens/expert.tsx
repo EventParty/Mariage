@@ -1,25 +1,176 @@
 import React, { useState } from 'react';
 import { Alert, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { EXPERT, Urgency, categoryLabel } from '../data';
+import { Ionicons } from '@expo/vector-icons';
+import { CONVERSION_TARGET, EXPERT, EXPERT_MONTH, EXPERT_REVIEWS, EXPERT_TODAY_BASE, PRICE_EUR, Urgency, categoryLabel } from '../data';
 import { mockQuote, mockReport } from '../mockReport';
 import { useRequest, useStore } from '../store';
-import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, ago } from '../ui';
+import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, Stars, ago } from '../ui';
 import { VideoCall } from '../VideoCall';
 import { statusTone } from './client';
 
+/* E0 — Tableau de bord expert */
+const isToday = (t: number) => new Date(t).toDateString() === new Date().toDateString();
+// Séparateur de milliers fait main : Intl n'est pas homogène entre Hermes (iOS/Android) et le web.
+const euros = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')}\u00A0€`;
+
+export function E0Dashboard() {
+  const { requests, push, expertAvailable, setExpertAvailable } = useStore();
+
+  // Activité de la session (demandes passées par la visio) + base fictive.
+  const sessionCalls = requests.filter((r) => r.callSeconds != null && isToday(r.createdAt) && r.id !== 'r-0990');
+  const todayVisios = EXPERT_TODAY_BASE.visios + sessionCalls.length;
+  const todayMinutes = Math.round((EXPERT_TODAY_BASE.seconds + sessionCalls.reduce((a, r) => a + (r.callSeconds ?? 0), 0)) / 60);
+  const sessionQuotes = requests.filter((r) => (r.status === 'devis demandé' || r.status === 'devis signé') && r.id !== 'r-0990');
+  const sessionSigned = requests.filter((r) => r.status === 'devis signé');
+
+  const monthVisios = EXPERT_MONTH.visios + sessionCalls.length;
+  const monthQuotes = EXPERT_MONTH.quotesSent + sessionQuotes.length;
+  const monthSigned = EXPERT_MONTH.quotesSigned + sessionSigned.length;
+  const conversion = monthVisios ? monthQuotes / monthVisios : 0;
+  const visioRevenue = monthVisios * PRICE_EUR;
+  const worksRevenue = EXPERT_MONTH.worksRevenueHT + sessionSigned.reduce((a, r) => a + (r.quote?.amountHT ?? 0), 0);
+
+  const pending = requests.filter((r) => ['payée', 'en attente', 'acceptée'].includes(r.status));
+  const upcoming = pending.filter((r) => r.slot.kind === 'later');
+
+  const sessionReviews = requests
+    .filter((r) => r.rating && r.id !== 'r-0990')
+    .map((r) => ({ stars: r.rating!.stars, comment: r.rating!.comment || 'Sans commentaire', author: r.clientName, ago: ago(r.createdAt) }));
+  const reviews = [...sessionReviews, ...EXPERT_REVIEWS].slice(0, 3);
+  const avg = [...sessionReviews, ...EXPERT_REVIEWS].reduce((a, r) => a + r.stars, 0) / Math.max(1, sessionReviews.length + EXPERT_REVIEWS.length);
+  const rating = sessionReviews.length ? avg : EXPERT.rating;
+
+  return (
+    <Screen title="Tableau de bord">
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+        <Avatar initial={EXPERT.name[0]} size={48} />
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={{ fontWeight: '800', fontSize: 18, color: C.text }}>Bonjour {EXPERT.name}</Text>
+          <P muted>{EXPERT.company} · {EXPERT.title}</P>
+        </View>
+      </View>
+
+      {/* Raccourcis */}
+      <Card onPress={() => push({ name: 'E1' })} style={{ backgroundColor: C.primary, borderColor: C.primary }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name="list-outline" size={24} color="#fff" />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>File des demandes</Text>
+            <Text style={{ color: '#DCE6FF' }}>{pending.length} demande(s) en attente</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color="#fff" />
+        </View>
+      </Card>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name={expertAvailable ? 'radio-button-on' : 'radio-button-off'} size={22} color={expertAvailable ? C.ok : C.muted} />
+          <View style={{ flex: 1, marginLeft: 12 }}>
+            <Text style={{ fontWeight: '700', fontSize: 15, color: C.text }}>Disponible pour les visios « maintenant »</Text>
+            <P muted>{expertAvailable ? 'Les clients peuvent vous appeler tout de suite.' : 'Les clients ne voient que les créneaux.'}</P>
+          </View>
+          <Switch value={expertAvailable} onValueChange={setExpertAvailable} />
+        </View>
+      </Card>
+
+      {/* Aujourd'hui */}
+      <H2>Aujourd’hui</H2>
+      <View style={s.kpiRow}>
+        <Kpi icon="videocam-outline" value={String(todayVisios)} label="visios" />
+        <Kpi icon="time-outline" value={`${todayMinutes} min`} label="en visio" />
+        <Kpi icon="calendar-outline" value={String(upcoming.length)} label="planifiées" />
+      </View>
+
+      {/* Agenda */}
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+          <Ionicons name="calendar-outline" size={18} color={C.primary} />
+          <Text style={{ fontWeight: '700', fontSize: 16, marginLeft: 6, color: C.text }}>Prochaines visios</Text>
+        </View>
+        {upcoming.length === 0 ? <P muted>Aucun créneau réservé.</P> : null}
+        {upcoming.map((r) => (
+          <Pressable key={r.id} onPress={() => push({ name: 'E2', requestId: r.id })} style={s.agendaRow}>
+            <Text style={s.agendaTime}>{r.slot.kind === 'later' ? r.slot.label : ''}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '600', color: C.text }}>{r.symptomLabel}</Text>
+              <P muted>{r.clientName} · {categoryLabel(r.category)}</P>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={C.muted} />
+          </Pressable>
+        ))}
+      </Card>
+
+      {/* Ce mois-ci */}
+      <H2>Ce mois-ci</H2>
+      <View style={s.kpiRow}>
+        <Kpi icon="videocam-outline" value={String(monthVisios)} label="visios réalisées" />
+        <Kpi icon="document-text-outline" value={String(monthQuotes)} label="devis envoyés" />
+        <Kpi icon="checkmark-done-outline" value={String(monthSigned)} label="devis signés" />
+      </View>
+      <Card>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <Text style={{ fontWeight: '700', fontSize: 15, color: C.text }}>Conversion visio → devis</Text>
+          <Text style={{ fontWeight: '800', fontSize: 20, color: conversion >= CONVERSION_TARGET ? C.ok : C.warn }}>
+            {Math.round(conversion * 100)} %
+          </Text>
+        </View>
+        <View style={s.progressTrack}>
+          <View style={[s.progressFill, { width: `${Math.min(100, conversion * 100)}%`, backgroundColor: conversion >= CONVERSION_TARGET ? C.ok : C.warn }]} />
+          <View style={[s.progressTarget, { left: `${CONVERSION_TARGET * 100}%` }]} />
+        </View>
+        <P muted>Objectif : {Math.round(CONVERSION_TARGET * 100)} % · {conversion >= CONVERSION_TARGET ? 'atteint' : 'pas encore atteint'}</P>
+      </Card>
+      <Card>
+        <Text style={{ fontWeight: '700', fontSize: 15, color: C.text, marginBottom: 8 }}>Chiffre d’affaires</Text>
+        <View style={s.revRow}>
+          <P>Visios ({monthVisios} × {PRICE_EUR} € TTC)</P>
+          <Text style={s.revValue}>{euros(visioRevenue)}</Text>
+        </View>
+        <View style={s.revRow}>
+          <P>Chantiers signés (HT)</P>
+          <Text style={s.revValue}>{euros(worksRevenue)}</Text>
+        </View>
+        <P muted>Hors frais Stripe et visios remboursées. Données fictives.</P>
+      </Card>
+
+      {/* Qualité */}
+      <H2>Qualité</H2>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+          <Text style={{ fontSize: 28, fontWeight: '800', color: C.text, marginRight: 10 }}>{rating.toFixed(1)}</Text>
+          <Stars value={rating} size={18} />
+        </View>
+        {reviews.map((r, i) => (
+          <View key={i} style={[s.review, i === 0 && { borderTopWidth: 0 }]}>
+            <Stars value={r.stars} size={12} />
+            <Text style={{ fontSize: 14, color: C.text, marginTop: 4, fontStyle: 'italic' }}>« {r.comment} »</Text>
+            <P muted>{r.author} · {r.ago}</P>
+          </View>
+        ))}
+      </Card>
+      <P muted>Appui long sur le titre pour revenir en mode client.</P>
+    </Screen>
+  );
+}
+
+function Kpi({ icon, value, label }: { icon: React.ComponentProps<typeof Ionicons>['name']; value: string; label: string }) {
+  return (
+    <View style={s.kpi}>
+      <Ionicons name={icon} size={18} color={C.primary} />
+      <Text style={s.kpiValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={s.kpiLabel}>{label}</Text>
+    </View>
+  );
+}
+
 /* E1 — File expert */
 export function E1Queue() {
-  const { requests, push, expertAvailable, setExpertAvailable } = useStore();
+  const { requests, push, expertAvailable } = useStore();
   const pending = requests.filter((r) => ['payée', 'en attente', 'acceptée'].includes(r.status));
   const done = requests.filter((r) => !['payée', 'en attente', 'acceptée', 'brouillon'].includes(r.status));
   return (
     <Screen title="File des demandes">
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-        <Avatar initial={EXPERT.name[0]} size={44} />
-        <View style={{ flex: 1, marginLeft: 10 }}>
-          <Text style={{ fontWeight: '800', fontSize: 17 }}>Bonjour {EXPERT.name}</Text>
-          <P muted>{pending.length} demande(s) en attente</P>
-        </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+        <P muted>{pending.length} demande(s) en attente</P>
         <Badge label={expertAvailable ? 'En ligne' : 'Indisponible'} tone={expertAvailable ? 'ok' : 'muted'} />
       </View>
       {pending.length === 0 ? <P muted>Aucune demande pour le moment.</P> : null}
@@ -63,15 +214,8 @@ export function E1Queue() {
           ))}
         </>
       ) : null}
-      <Gap h={24} />
-      {/* Réglage de démo discret : simule l'indisponibilité de l'expert (plan B côté client). */}
-      <View style={s.demoRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: C.muted }}>Disponible pour les visios « maintenant »</Text>
-          <Text style={{ fontSize: 12, color: C.muted }}>Appui long sur le titre pour revenir en mode client.</Text>
-        </View>
-        <Switch value={expertAvailable} onValueChange={setExpertAvailable} />
-      </View>
+      <Gap h={16} />
+      <P muted>Appui long sur le titre pour revenir en mode client.</P>
     </Screen>
   );
 }
@@ -167,7 +311,7 @@ export function E3Video({ requestId }: { requestId: string }) {
       banner="Vue client (caméra arrière) — simulée"
       onHangUp={(sec) => {
         patch(requestId, { status: 'terminée', callSeconds: sec });
-        reset({ name: 'E1' });
+        reset({ name: 'E0' });
         push({ name: 'E4', requestId });
       }}
     />
@@ -241,6 +385,18 @@ const s = StyleSheet.create({
   photo: { width: 96, height: 96, borderRadius: 10, marginRight: 8 },
   input: { minHeight: 80, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12, fontSize: 15, textAlignVertical: 'top', color: C.text },
   inputLine: { height: 46, backgroundColor: C.bg, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, marginVertical: 6, color: C.text },
+  kpiRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
+  kpi: { flex: 1, backgroundColor: C.card, borderRadius: 16, padding: 12, marginHorizontal: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  kpiValue: { fontSize: 22, fontWeight: '800', color: C.text, marginTop: 6 },
+  kpiLabel: { fontSize: 12, color: C.muted, marginTop: 2 },
+  agendaRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  agendaTime: { width: 92, fontWeight: '700', color: C.primary, fontSize: 13 },
+  progressTrack: { height: 10, borderRadius: 5, backgroundColor: C.bg, marginVertical: 10, overflow: 'visible' },
+  progressFill: { height: 10, borderRadius: 5 },
+  progressTarget: { position: 'absolute', top: -4, width: 2, height: 18, backgroundColor: C.text },
+  revRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  revValue: { fontWeight: '800', fontSize: 16, color: C.text },
+  review: { paddingTop: 10, marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
   demoRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
   toggleRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, padding: 14, borderRadius: 14, marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   toggle: { width: 50, height: 30, borderRadius: 15, backgroundColor: C.border, padding: 3, justifyContent: 'center' },

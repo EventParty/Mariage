@@ -15,9 +15,9 @@ Prototype cliquable **sans back-end**, Expo SDK 58, TypeScript, compatible Expo 
 - `src/data.ts` : catégories, symptômes (dangereux → C4), types, données de démo.
 - `src/mockReport.ts` : comptes rendus et devis simulés par symptôme.
 - `src/VideoCall.tsx` : visio **simulée** (vraie caméra locale via expo-camera, interlocuteur factice).
-- `src/screens/client.tsx` : C1 à C11 + `PrepCall` (« Préparez votre appel », entre paiement et salle d'attente). `src/screens/expert.tsx` : E1 à E4.
+- `src/screens/client.tsx` : C1 à C11 + `PrepCall` (« Préparez votre appel », entre paiement et salle d'attente). `src/screens/expert.tsx` : E0 (tableau de bord, écran d'arrivée du mode expert) puis E1 à E4.
 - Bascule client / expert : appui long (800 ms) sur le titre du header.
-- `expertAvailable` (store, défaut `EXPERT_AVAILABLE_DEFAULT` dans `data.ts`) : interrupteur en bas de E1 ; à `false`, « Maintenant » est grisé en C6 et l'accueil affiche « De retour à … ».
+- `expertAvailable` (store, défaut `EXPERT_AVAILABLE_DEFAULT` dans `data.ts`) : interrupteur sur le tableau de bord E0 ; à `false`, « Maintenant » est grisé en C6 et l'accueil affiche « De retour à … ».
 - Thème (`src/ui.tsx`) : bleu `primary` pour les boutons ; orange `accent` réservé aux éléments humains (avatar, étoiles, étapes). Icônes : `@expo/vector-icons` (Ionicons, JS uniquement).
 
 Paiement simulé (aucun Stripe). Les données sont perdues au redémarrage.

@@ -14,6 +14,7 @@ export type Route =
   | { name: 'C9' }
   | { name: 'C10'; requestId: string }
   | { name: 'C11'; requestId?: string }
+  | { name: 'E0' }
   | { name: 'E1' }
   | { name: 'E2'; requestId: string }
   | { name: 'E3'; requestId: string }
@@ -59,7 +60,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const setMode = useCallback((m: Mode) => {
     setModeState(m);
-    setStack([{ name: m === 'client' ? 'C1' : 'E1' }]);
+    setStack([{ name: m === 'client' ? 'C1' : 'E0' }]);
   }, []);
 
   const upsert = useCallback(
