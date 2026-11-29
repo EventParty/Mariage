@@ -33,7 +33,7 @@ const HOW_IT_WORKS: { icon: React.ComponentProps<typeof Ionicons>['name']; text:
 ];
 
 export function C1Home() {
-  const { push, requests, clearDraft, expertAvailable } = useStore();
+  const { push, requests, clearDraft, expertAvailable, setMode } = useStore();
   const mine = requests.filter((r) => r.clientName === 'Vous').slice(0, 3);
   const call18 = () => Linking.openURL('tel:18').catch(() => Alert.alert('Appel impossible', 'Composez le 18'));
   return (
@@ -126,6 +126,11 @@ export function C1Home() {
       <Pressable onPress={call18} style={st.safetyLine} accessibilityRole="link">
         <Ionicons name="warning-outline" size={16} color={C.muted} />
         <Text style={st.safetyText}>Fumée ou odeur de brûlé ? Coupez le courant et appelez le 18.</Text>
+      </Pressable>
+
+      <Pressable onPress={() => setMode('expert')} style={st.expertLink} accessibilityRole="link" hitSlop={8}>
+        <Ionicons name="construct-outline" size={16} color={C.primary} />
+        <Text style={st.expertLinkText}>Je suis un expert</Text>
       </Pressable>
     </Screen>
   );
@@ -739,6 +744,8 @@ const st = StyleSheet.create({
   stepText: { flex: 1, fontSize: 15, color: C.text },
   quote: { fontSize: 16, lineHeight: 23, color: C.text, fontStyle: 'italic', marginTop: 8, marginBottom: 6 },
   safetyLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 12, paddingVertical: 8 },
+  expertLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
+  expertLinkText: { color: C.primary, fontWeight: '600', fontSize: 14, marginLeft: 6 },
   safetyText: { color: C.muted, fontSize: 13, marginLeft: 6, flexShrink: 1 },
   checkChip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, marginRight: 8, marginBottom: 8 },
   checkChipText: { fontSize: 14, fontWeight: '600', color: C.text, marginLeft: 6 },
