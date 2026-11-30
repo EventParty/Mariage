@@ -41,5 +41,5 @@ yarn-error.*
 /android
 
 # Sauvegardes locales (envoyées à l’utilisateur, pas versionnées)
-allofix-prototype.zip
-allofix-commits.bundle
+depaneo-prototype.zip
+depaneo-commits.bundle

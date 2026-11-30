@@ -1,14 +1,15 @@
 {
   "expo": {
-    "name": "allofix",
-    "slug": "fixo",
+    "name": "Dépanéo",
+    "slug": "depaneo",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.bornesandco.allofix"
+      "bundleIdentifier": "com.bornesandco.depaneo",
+      "bitcode": false
     },
     "android": {
       "adaptiveIcon": {
@@ -21,28 +22,32 @@
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.INTERNET",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WAKE_LOCK",
+        "android.permission.BLUETOOTH"
       ],
-      "package": "com.bornesandco.allofix"
+      "package": "com.bornesandco.depaneo"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "scheme": "allofix",
+    "scheme": "depaneo",
     "plugins": [
       [
         "expo-camera",
         {
-          "cameraPermission": "allofix utilise la caméra pour montrer la panne à l’expert en visio.",
-          "microphonePermission": "allofix utilise le micro pour parler à l’expert en visio."
+          "cameraPermission": "Dépanéo utilise la caméra pour montrer la panne à l’expert en visio.",
+          "microphonePermission": "Dépanéo utilise le micro pour parler à l’expert en visio."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "allofix accède à vos photos pour joindre des photos de la panne.",
-          "cameraPermission": "allofix utilise la caméra pour photographier la panne."
+          "photosPermission": "Dépanéo accède à vos photos pour joindre des photos de la panne.",
+          "cameraPermission": "Dépanéo utilise la caméra pour photographier la panne."
         }
       ],
       "expo-font",
@@ -56,17 +61,17 @@
       ],
       "@config-plugins/react-native-webrtc"
     ],
-    "extra": {
-      "eas": {
-        "projectId": "d749bcfd-83c9-4f01-bde3-64ecfc137e24"
-      }
-    },
     "owner": "gato50",
     "runtimeVersion": {
       "policy": "appVersion"
     },
+    "extra": {
+      "eas": {
+        "projectId": "4741f77f-778b-4950-ade7-6b6a23e0b7c8"
+      }
+    },
     "updates": {
-      "url": "https://u.expo.dev/d749bcfd-83c9-4f01-bde3-64ecfc137e24"
+      "url": "https://u.expo.dev/4741f77f-778b-4950-ade7-6b6a23e0b7c8"
     }
   }
 }

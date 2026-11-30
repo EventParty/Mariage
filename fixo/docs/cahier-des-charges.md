@@ -1,9 +1,9 @@
-# Cahier des charges — App de dépannage en visio (allofix)
+# Cahier des charges — App de dépannage en visio (Dépanéo)
 
 29 nov. 2026 · Alex
 
 ## 1. Contexte et vision
-L'app (allofix, anciennement « Fixo ») met un particulier en visio avec un artisan qualifié en moins de 15 minutes pour diagnostiquer une panne, et la régler à distance quand c'est possible. Sinon, elle transforme l'appel en devis d'intervention.
+L'app (Dépanéo, anciennement « Fixo » puis « allofix ») met un particulier en visio avec un artisan qualifié en moins de 15 minutes pour diagnostiquer une panne, et la régler à distance quand c'est possible. Sinon, elle transforme l'appel en devis d'intervention.
 - Modèle inspiré de : Frontdoor (États-Unis), porte d'entrée vers des interventions payantes.
 - Adaptation France : électricité, VMC et bornes de recharge, avec Bornes&Co comme premier expert et premier intervenant.
 - Promesse client : « Un pro vous répond en visio, vous savez quoi faire en 10 minutes. »

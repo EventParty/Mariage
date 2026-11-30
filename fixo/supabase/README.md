@@ -1,4 +1,4 @@
-# Base de données Supabase — allofix
+# Base de données Supabase — Dépanéo
 
 Le schéma complet est dans `migrations/20261130000000_init.sql` :
 
@@ -11,7 +11,7 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
 
 1. **Créer le projet**
    - Va sur https://supabase.com/dashboard, puis **New project**.
-   - Nom : `allofix`. Région : **Paris (eu-west-3)**, pour le RGPD.
+   - Nom : `depaneo` (ton projet existant s'appelle AlloFix : inutile de le recréer). Région : **Paris (eu-west-3)**, pour le RGPD.
    - Choisis un mot de passe de base de données et garde-le de côté.
 2. **Lancer le script**
    - Ouvre **SQL Editor**, puis **New query**.
@@ -51,12 +51,12 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
 
 ## Relancer les tests en local
 
-Il faut un PostgreSQL 15 ou plus récent, avec une base vide nommée `allofix` :
+Il faut un PostgreSQL 15 ou plus récent, avec une base vide nommée `depaneo` :
 
 ```bash
-psql -d allofix -f tests/supabase_stub.sql           # imite auth, storage et les rôles Supabase
-psql -d allofix -f migrations/20261130000000_init.sql
-psql -d allofix -f migrations/20261130010000_prototype.sql
+psql -d depaneo -f tests/supabase_stub.sql           # imite auth, storage et les rôles Supabase
+psql -d depaneo -f migrations/20261130000000_init.sql
+psql -d depaneo -f migrations/20261130010000_prototype.sql
 PGHOST_DIR=/chemin/du/socket ./tests/rls_test.sh
 ```
 

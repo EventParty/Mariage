@@ -1,5 +1,5 @@
 -- =====================================================================
--- allofix — schéma initial Supabase (MVP)
+-- Dépanéo — schéma initial Supabase (MVP)
 -- À exécuter une fois dans Supabase : SQL Editor > New query > coller > Run.
 -- Tables : profiles, requests, calls, reports, quotes, payments, ratings.
 -- Sécurité : RLS sur toutes les tables, rôles client / expert.

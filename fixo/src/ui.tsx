@@ -61,7 +61,7 @@ export function Screen({
         <View style={{ flex: 1 }}>
           {titleNode ?? (
             <Text style={s.headerTitle} numberOfLines={1}>
-              {title ?? 'allofix'}
+              {title ?? 'Dépanéo'}
             </Text>
           )}
         </View>
@@ -148,13 +148,12 @@ export function Badge({ label, tone = 'info' }: { label: string; tone?: 'info' |
   );
 }
 
-/** Logo texte « allofix » (Plus Jakarta Sans 800, chargée dans App.tsx). */
+/** Logo texte « dépanéo » (Plus Jakarta Sans 800, chargée dans App.tsx). */
 export function Logo() {
   return (
-    <Text style={s.logo} accessibilityRole="header" accessibilityLabel="allofix">
-      <Text style={{ color: '#1D4ED8' }}>allo</Text>
-      {/* \u200C (zero-width non-joiner) entre f et i : empêche la ligature « fi » de Plus Jakarta Sans. */}
-      <Text style={{ color: '#EA580C' }}>{'f\u200Cix'}</Text>
+    <Text style={s.logo} accessibilityRole="header" accessibilityLabel="Dépanéo">
+      <Text style={{ color: '#1D4ED8' }}>dépa</Text>
+      <Text style={{ color: '#EA580C' }}>néo</Text>
     </Text>
   );
 }
@@ -218,7 +217,7 @@ const s = StyleSheet.create({
   },
   back: { color: C.primary, fontSize: 16, fontWeight: '600' },
   headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: C.text },
-  logo: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 26, letterSpacing: -1, textAlign: 'center', includeFontPadding: false },
+  logo: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 26, lineHeight: 34, letterSpacing: -1, textAlign: 'center' },
   expertTag: { fontSize: 11, fontWeight: '800', color: '#fff', backgroundColor: C.dark, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   priceBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 6, backgroundColor: C.primarySoft },
   priceBannerText: { color: C.primary, fontSize: 13, fontWeight: '600', marginLeft: 6 },

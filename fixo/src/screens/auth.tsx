@@ -85,7 +85,7 @@ export function AuthScreen() {
         <Gap />
         <View style={st.expertNote}>
           <Ionicons name="construct-outline" size={16} color={C.muted} />
-          <Text style={st.expertText}>Vous êtes artisan ? Connectez-vous avec le compte expert créé par allofix.</Text>
+          <Text style={st.expertText}>Vous êtes artisan ? Connectez-vous avec le compte expert créé par Dépanéo.</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

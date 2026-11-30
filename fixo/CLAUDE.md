@@ -1,4 +1,4 @@
-# allofix — prototype Expo Go
+# Dépanéo — app de dépannage en visio
 
 App de dépannage en visio (électricité, VMC, bornes de recharge) : un particulier est mis en visio avec un artisan (Alex, Bornes&Co), puis reçoit un compte rendu et, si besoin, un devis. Le cahier des charges complet est fourni par Alex (29 nov. 2026).
 
@@ -6,7 +6,7 @@ Cahier des charges : `docs/cahier-des-charges.md`. Voir aussi `AGENTS.md` (règl
 
 ## État actuel
 
-Nom de l'app : **allofix** (anciennement Fixo). Le dossier `fixo/` et le slug Expo `fixo` sont conservés : le slug est lié au projet EAS `@gato50/fixo`.
+Nom de l'app : **Dépanéo** (anciennement Fixo puis allofix). Slug Expo `depaneo` (projet EAS `@gato50/depaneo`), bundle id `com.bornesandco.depaneo`. Le dossier `fixo/`, la branche git et l'identifiant SQL interne `allofix.trusted` gardent l'ancien nom (internes, ne pas renommer `allofix.trusted` : utilisé en base).
 
 App **branchée sur Supabase** (projet `qyzkknmmzbceoglugyck`), Expo SDK 58, TypeScript. Paiement encore **simulé**. Visio : **LiveKit** dans l'app de test EAS (profil `preview`), **simulée** dans Expo Go (`src/video/env.ts` → `canUseLiveKit`). Mise en place : `docs/VISIO.md`.
 
@@ -16,7 +16,7 @@ App **branchée sur Supabase** (projet `qyzkknmmzbceoglugyck`), Expo SDK 58, Typ
 - `src/data.ts` : catégories, symptômes (dangereux → C4), types, créneaux calculés (`upcomingSlots`).
 - `src/mockReport.ts` : exemples de diagnostic / devis, affichés seulement en placeholder dans E4.
 - `src/VideoCall.tsx` : choisit `LiveCall` (`src/video/LiveCall.tsx`, LiveKit, chargé à la demande) ou la visio simulée (expo-camera). `registerGlobals()` LiveKit appelé dans `index.ts` hors Expo Go. Jeton via l'Edge Function `supabase/functions/livekit-token` (salle `request-<id>`, statut `en_visio` requis).
-- Natif : plugins `@livekit/react-native-expo-plugin` + `@config-plugins/react-native-webrtc` ; `eas.json` (`development`, `preview` → canal `preview`, `production`) ; bundle id `com.bornesandco.allofix`. Toute nouvelle dépendance native impose de refabriquer l'app de test (et d'augmenter `version` pour changer de runtime).
+- Natif : plugins `@livekit/react-native-expo-plugin` + `@config-plugins/react-native-webrtc` ; `eas.json` (`development`, `preview` → canal `preview`, `production`) ; bundle id `com.bornesandco.depaneo`. Toute nouvelle dépendance native impose de refabriquer l'app de test (et d'augmenter `version` pour changer de runtime).
 - `src/screens/auth.tsx` : connexion / inscription e-mail. `client.tsx` : C1 à C11 + `PrepCall`. `expert.tsx` : E0 (tableau de bord, statistiques réelles) puis E1 à E4. `profile.tsx` : `EP` / `CP` (+ déconnexion).
 - Cycle : le client paie (simulé, RPC `simulate_payment`) → l'expert voit la demande en temps réel (E1) → accepte (statut `en visio`) → la salle d'attente du client s'ouvre → l'expert raccroche (`calls` + `terminée`) → rédige le compte rendu (+ devis) → le client le voit, demande un devis (`request_quote`), signe (`sign_quote`), note.
 - Thème (`src/ui.tsx`) : bleu `primary` pour les boutons ; orange `accent` réservé aux éléments humains (avatar, étoiles, étapes). Icônes : `@expo/vector-icons`.

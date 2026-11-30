@@ -8,9 +8,9 @@ La visio passe par **LiveKit Cloud**. Une fonction Supabase (`livekit-token`) do
 ## 1. Créer le projet LiveKit (5 min)
 
 1. Va sur https://cloud.livekit.io et crée un compte (offre gratuite).
-2. Crée un projet `allofix`.
+2. Crée un projet `depaneo`.
 3. Ouvre **Settings**, puis **API Keys**, puis **Create key**. Note les trois valeurs suivantes :
-   - **URL** du projet, du type `wss://allofix-xxxx.livekit.cloud` ;
+   - **URL** du projet, du type `wss://depaneo-xxxx.livekit.cloud` ;
    - **API Key** ;
    - **API Secret**. Ne l'envoie à personne, pas même dans le chat.
 
@@ -58,7 +58,7 @@ npx eas-cli@latest build --platform ios --profile preview
   - Connecte-toi avec ton **identifiant Apple** quand on te le demande.
   - Réponds **Yes** pour laisser EAS créer le certificat et le profil de provisionnement.
   - La fabrication prend environ 15 à 30 minutes sur les serveurs Expo.
-  - À la fin, ouvre le lien ou le QR code **sur l'iPhone** pour installer **allofix**.
+  - À la fin, ouvre le lien ou le QR code **sur l'iPhone** pour installer **Dépanéo**.
 
 Ensuite, les mises à jour publiées sur la branche `preview` arrivent **automatiquement** dans cette app : ferme-la puis rouvre-la, deux fois si besoin. Il faut refabriquer l'app uniquement quand on ajoute du code natif, par exemple Stripe ou les notifications.
 

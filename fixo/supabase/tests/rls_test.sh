@@ -1,6 +1,6 @@
 #!/bin/bash
 D=${PGHOST_DIR:?dossier du socket PostgreSQL local}
-Q() { psql -h $D -p 54329 -U postgres -d allofix -X -q -t -A -v ON_ERROR_STOP=1 "$@"; }
+Q() { psql -h $D -p 54329 -U postgres -d depaneo -X -q -t -A -v ON_ERROR_STOP=1 "$@"; }
 A=$(Q -c "insert into auth.users(email,raw_user_meta_data) values('a@test.fr','{\"full_name\":\"Client A\"}') returning id" | head -1)
 B=$(Q -c "insert into auth.users(email) values('b@test.fr') returning id" | head -1)
 X=$(Q -c "insert into auth.users(email) values('alex@bornesandco.fr') returning id" | head -1)

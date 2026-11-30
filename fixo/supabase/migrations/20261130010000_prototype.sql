@@ -1,9 +1,10 @@
 -- =====================================================================
--- allofix — compléments pour l'app (à exécuter APRÈS 20261130000000_init.sql)
+-- Dépanéo — compléments pour l'app (à exécuter APRÈS 20261130000000_init.sql)
 -- SQL Editor > New query > coller > Run.
 -- =====================================================================
 
 -- ---------- Opérations serveur de confiance --------------------------
+-- (Le nom interne « allofix.trusted » date de l'ancien nom de l'app ; il est déjà utilisé en base, ne pas le renommer.)
 -- Les fonctions security definer ci-dessous (paiement simulé, devis en un clic) modifient le statut
 -- d'une demande pour le compte du client. Elles posent un marqueur local à la transaction que
 -- guard_request_update() reconnaît. L'app ne peut pas le poser elle-même : l'API Supabase n'expose

@@ -47,7 +47,7 @@ export function C1Home() {
   const call18 = () => Linking.openURL('tel:18').catch(() => Alert.alert('Appel impossible', 'Composez le 18'));
   return (
     <Screen
-      title="allofix"
+      title="Dépanéo"
       titleNode={<Logo />}
       right={
         <Pressable onPress={() => push({ name: 'CP' })} hitSlop={10} accessibilityLabel="Mon profil">
