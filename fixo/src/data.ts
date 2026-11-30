@@ -49,9 +49,6 @@ export const HOUSING = ['Maison', 'Appartement', 'Local pro'];
 
 export const PRICE_EUR = 25;
 
-/** Disponibilité de l'expert au démarrage (modifiable en mode expert). */
-export const EXPERT_AVAILABLE_DEFAULT = true;
-
 export const REVIEW = {
   stars: 5,
   quote: 'Ma borne ne chargeait plus, réglé en 8 minutes sans déplacement.',
@@ -96,7 +93,7 @@ export type Report = {
   needsIntervention: boolean;
 };
 
-export type Quote = { label: string; amountHT: number };
+export type Quote = { id?: string; label: string; amountHT: number; status?: 'envoye' | 'signe' | 'refuse' };
 
 export type Request = {
   id: string;
@@ -108,7 +105,9 @@ export type Request = {
   housing: string;
   photos: string[];
   details?: string[];
-  slot: { kind: 'now' } | { kind: 'later'; label: string };
+  slot: { kind: 'now' } | { kind: 'later'; label: string; at?: string };
+  clientId?: string;
+  expertId?: string;
   status: Status;
   createdAt: number;
   report?: Report;
@@ -135,7 +134,11 @@ export type ExpertProfile = {
   /** Prix de la visio, € TTC. */
   price: number;
   photoUri?: string;
-  rating: number;
+  /** Note moyenne ; absente tant que l'expert n'a pas d'avis. */
+  rating?: number;
+  reviews?: number;
+  available?: boolean;
+  id?: string;
 };
 
 export const EXPERT: ExpertProfile = {
@@ -146,7 +149,6 @@ export const EXPERT: ExpertProfile = {
   categories: ['elec', 'vmc', 'borne'],
   zone: 'Lyon et alentours (30 km)',
   price: 25,
-  rating: 4.9,
 };
 
 export type ClientProfile = {
@@ -160,81 +162,45 @@ export type ClientProfile = {
 
 export const CLIENT: ClientProfile = { name: '', email: '', phone: '', address: '' };
 
-export const SEED_REQUESTS: Request[] = [
-  {
-    id: 'r-1001',
-    clientName: 'Claire M.',
-    category: 'vmc',
-    symptomId: 'bruit',
-    symptomLabel: 'Ma VMC fait du bruit',
-    description: 'Bruit de claquement depuis hier soir, plus fort la nuit.',
-    housing: 'Maison',
-    photos: [],
-    slot: { kind: 'now' },
-    status: 'en attente',
-    createdAt: Date.now() - 6 * 60 * 1000,
-  },
-  {
-    id: 'r-1002',
-    clientName: 'Karim B.',
-    category: 'borne',
-    symptomId: 'code',
-    symptomLabel: 'Un code d’erreur s’affiche',
-    description: 'Voyant rouge clignotant, code E05 sur l’écran.',
-    housing: 'Maison',
-    photos: [],
-    slot: { kind: 'later', label: 'Demain 18:00' },
-    status: 'en attente',
-    createdAt: Date.now() - 25 * 60 * 1000,
-  },
-  {
-    id: 'r-0990',
-    clientName: 'Vous',
-    mine: true,
-    category: 'elec',
-    symptomId: 'diff',
-    symptomLabel: 'Le différentiel se déclenche',
-    description: 'Saute quand le lave-linge démarre.',
-    housing: 'Appartement',
-    photos: [],
-    slot: { kind: 'now' },
-    status: 'terminée',
-    createdAt: Date.now() - 9 * 24 * 3600 * 1000,
-    callSeconds: 512,
-    report: {
-      diagnosis: 'Défaut d’isolement probable sur le lave-linge (résistance).',
-      advice: ['Débrancher le lave-linge', 'Réarmer le différentiel', 'Faire contrôler l’appareil'],
-      urgency: 'faible',
-      needsIntervention: false,
-    },
-    rating: { stars: 5, comment: 'Très clair, merci !' },
-  },
-];
 
-export const LATER_SLOTS = ['Aujourd’hui 17:30', 'Aujourd’hui 19:00', 'Demain 08:30', 'Demain 12:15', 'Demain 18:00'];
 
 /** Heure (HH:MM) extraite d'un libellé de créneau, ex. « Aujourd’hui 17:30 » → « 17:30 ». */
 export const slotTime = (label: string) => label.match(/\d{1,2}:\d{2}/)?.[0] ?? label;
 
-/* ---------- Tableau de bord expert (données fictives du prototype) ---------- */
-
-/** Activité déjà réalisée aujourd'hui avant l'ouverture de l'app (s'ajoute à celle de la session). */
-export const EXPERT_TODAY_BASE = { visios: 3, seconds: 41 * 60 };
-
-/** Cumul du mois en cours (hors session). */
-export const EXPERT_MONTH = {
-  visios: 42,
-  quotesSent: 14,
-  quotesSigned: 9,
-  /** Chiffre d'affaires chantiers signés, HT. */
-  worksRevenueHT: 4850,
-};
+/* ---------- Tableau de bord expert ---------- */
 
 /** Objectif de conversion visio → devis (cahier des charges : 30 %). */
 export const CONVERSION_TARGET = 0.3;
 
-export const EXPERT_REVIEWS = [
-  { stars: 5, comment: 'Très clair, merci !', author: 'Nadia, Bron', ago: 'il y a 9 j' },
-  { stars: 5, comment: 'Ma borne ne chargeait plus, réglé en 8 minutes sans déplacement.', author: 'Sophie, Lyon', ago: 'il y a 2 j' },
-  { stars: 4, comment: 'Diagnostic rapide, devis reçu dans la foulée.', author: 'Marc, Villeurbanne', ago: 'il y a 5 j' },
-];
+
+/* ---------- Créneaux « plus tard » (calculés à partir de l'heure actuelle) ---------- */
+
+const SLOT_TIMES: [number, number][] = [[8, 30], [12, 15], [17, 30], [19, 0]];
+
+/** Libellé lisible d'une date de créneau : « Aujourd’hui 17:30 », « Demain 08:30 », « lun. 3 déc. 18:00 ». */
+export function slotLabel(d: Date): string {
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const today = new Date();
+  const tomorrow = new Date();
+  tomorrow.setDate(today.getDate() + 1);
+  if (d.toDateString() === today.toDateString()) return `Aujourd’hui ${hm}`;
+  if (d.toDateString() === tomorrow.toDateString()) return `Demain ${hm}`;
+  const days = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+  const months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} ${hm}`;
+}
+
+/** Les n prochains créneaux, au moins une heure après maintenant. */
+export function upcomingSlots(n = 5, now = new Date()): { label: string; at: string }[] {
+  const out: { label: string; at: string }[] = [];
+  const min = now.getTime() + 60 * 60 * 1000;
+  for (let day = 0; out.length < n && day < 14; day++) {
+    for (const [h, m] of SLOT_TIMES) {
+      const d = new Date(now);
+      d.setDate(now.getDate() + day);
+      d.setHours(h, m, 0, 0);
+      if (d.getTime() >= min && out.length < n) out.push({ label: slotLabel(d), at: d.toISOString() });
+    }
+  }
+  return out;
+}

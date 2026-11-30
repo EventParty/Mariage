@@ -1,5 +1,8 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { CLIENT, CategoryId, ClientProfile, EXPERT, EXPERT_AVAILABLE_DEFAULT, ExpertProfile, Request, SEED_REQUESTS } from './data';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { CLIENT, CategoryId, ClientProfile, EXPERT, ExpertProfile, Request } from './data';
+import * as api from './lib/api';
+import { supabase } from './lib/supabase';
 
 export type Route =
   | { name: 'C1' }
@@ -24,120 +27,230 @@ export type Route =
 
 export type Mode = 'client' | 'expert';
 
-type Draft = Partial<Request> & { category?: CategoryId };
+type Draft = Partial<Omit<Request, 'slot'>> & {
+  category?: CategoryId;
+  slot?: { kind: 'now' } | { kind: 'later'; label: string; at: string };
+};
 
 type Store = {
+  /** Chargement initial de la session. */
+  booting: boolean;
+  session: Session | null;
+  /** Id de l'utilisateur connecté. */
+  me?: string;
+  role?: api.Role;
   mode: Mode;
-  setMode: (m: Mode) => void;
   route: Route;
   canGoBack: boolean;
   push: (r: Route) => void;
   back: () => void;
   reset: (r: Route) => void;
   requests: Request[];
-  upsert: (r: Request) => void;
-  patch: (id: string, p: Partial<Request>) => void;
+  loading: boolean;
+  /** Recharge demandes et profils depuis Supabase. */
+  refresh: () => Promise<void>;
   draft: Draft;
   setDraft: (p: Draft) => void;
   clearDraft: () => void;
-  commitDraft: () => Request;
+  /** Crée la demande en base (photos + paiement simulé) et la rend active. */
+  submitDraft: () => Promise<string>;
   activeId?: string;
+  setActiveId: (id?: string) => void;
   expertAvailable: boolean;
-  setExpertAvailable: (v: boolean) => void;
+  setExpertAvailable: (v: boolean) => Promise<void>;
+  /** Profil de l'expert (MVP : un seul expert). */
   expert: ExpertProfile;
-  setExpert: (p: ExpertProfile) => void;
+  setExpert: (p: ExpertProfile) => Promise<void>;
   client: ClientProfile;
-  setClient: (p: ClientProfile) => void;
+  setClient: (p: ClientProfile) => Promise<void>;
+  signOut: () => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [mode, setModeState] = useState<Mode>('client');
+  const [booting, setBooting] = useState(true);
+  const [session, setSession] = useState<Session | null>(null);
+  const [role, setRole] = useState<api.Role | undefined>();
   const [stack, setStack] = useState<Route[]>([{ name: 'C1' }]);
-  const [requests, setRequests] = useState<Request[]>(SEED_REQUESTS);
+  const [requests, setRequests] = useState<Request[]>([]);
+  const [loading, setLoading] = useState(false);
   const [draft, setDraftState] = useState<Draft>({});
   const [activeId, setActiveId] = useState<string | undefined>();
-  const [expertAvailable, setExpertAvailable] = useState(EXPERT_AVAILABLE_DEFAULT);
-  const [expert, setExpert] = useState<ExpertProfile>(EXPERT);
-  const [client, setClient] = useState<ClientProfile>(CLIENT);
+  const [expert, setExpertState] = useState<ExpertProfile>({ ...EXPERT, name: '…', company: '', bio: '' });
+  const [client, setClientState] = useState<ClientProfile>(CLIENT);
+  const me = session?.user.id;
+  const mode: Mode = role === 'expert' ? 'expert' : 'client';
 
+  /* ---------- Session ---------- */
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setBooting(false);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  /* ---------- Chargement ---------- */
+  const meRef = useRef(me);
+  meRef.current = me;
+
+  const refresh = useCallback(async () => {
+    const uid = meRef.current;
+    if (!uid) return;
+    setLoading(true);
+    try {
+      const [profile, exp, list] = await Promise.all([api.fetchMyProfile(uid), api.fetchExpert(), api.fetchRequests(uid)]);
+      if (profile) {
+        setRole(profile.role);
+        setClientState(api.toClientProfile(profile));
+      }
+      if (exp) setExpertState(exp);
+      setRequests(list);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // À la connexion : charger puis ouvrir l'écran d'accueil du rôle.
+  useEffect(() => {
+    if (!me) {
+      setRole(undefined);
+      setRequests([]);
+      setClientState(CLIENT);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const profile = await api.fetchMyProfile(me).catch(() => null);
+      if (cancelled) return;
+      setRole(profile?.role ?? 'client');
+      setStack([{ name: profile?.role === 'expert' ? 'E0' : 'C1' }]);
+      await refresh().catch(() => undefined);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [me, refresh]);
+
+  // Temps réel : toute modification d'une demande visible déclenche un rechargement (léger, regroupé).
+  useEffect(() => {
+    if (!me) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const later = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => refresh().catch(() => undefined), 300);
+    };
+    const channel = supabase
+      .channel(`requests-${me}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, later)
+      .subscribe();
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [me, refresh]);
+
+  /* ---------- Navigation ---------- */
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   const reset = useCallback((r: Route) => setStack([r]), []);
 
-  const setMode = useCallback((m: Mode) => {
-    setModeState(m);
-    setStack([{ name: m === 'client' ? 'C1' : 'E0' }]);
-  }, []);
-
-  const upsert = useCallback(
-    (r: Request) =>
-      setRequests((list) => {
-        const i = list.findIndex((x) => x.id === r.id);
-        if (i === -1) return [r, ...list];
-        const copy = [...list];
-        copy[i] = r;
-        return copy;
-      }),
-    [],
-  );
-
-  const patch = useCallback(
-    (id: string, p: Partial<Request>) => setRequests((list) => list.map((x) => (x.id === id ? { ...x, ...p } : x))),
-    [],
-  );
-
+  /* ---------- Brouillon de demande ---------- */
   const setDraft = useCallback((p: Draft) => setDraftState((d) => ({ ...d, ...p })), []);
   const clearDraft = useCallback(() => setDraftState({}), []);
 
-  const commitDraft = useCallback(() => {
-    const r: Request = {
-      id: `r-${Math.floor(Date.now() / 1000) % 100000}`,
-      clientName: client.name.trim() || 'Vous',
-      mine: true,
-      contact: { email: client.email.trim(), phone: client.phone.trim(), address: client.address.trim() },
-      category: draft.category ?? 'elec',
-      symptomId: draft.symptomId ?? 'autre',
-      symptomLabel: draft.symptomLabel ?? 'Autre',
-      description: draft.description ?? '',
-      housing: draft.housing ?? 'Non précisé',
-      photos: draft.photos ?? [],
-      details: draft.details ?? [],
-      slot: draft.slot ?? { kind: 'now' },
-      status: 'payée',
-      createdAt: Date.now(),
-    };
-    setRequests((list) => [r, ...list]);
-    setActiveId(r.id);
-    return r;
-  }, [draft, client]);
+  const submitDraft = useCallback(async () => {
+    if (!me) throw new Error('Non connecté');
+    const id = await api.createRequest(
+      me,
+      {
+        category: draft.category ?? 'elec',
+        symptomId: draft.symptomId ?? 'autre',
+        symptomLabel: draft.symptomLabel ?? 'Autre',
+        details: draft.details ?? [],
+        description: draft.description ?? '',
+        housing: draft.housing,
+        photos: draft.photos ?? [],
+        slot: draft.slot?.kind === 'later' ? { kind: 'later', at: draft.slot.at } : { kind: 'now' },
+      },
+      client,
+    );
+    setActiveId(id);
+    await refresh();
+    return id;
+  }, [me, draft, client, refresh]);
+
+  /* ---------- Profils ---------- */
+  const setClient = useCallback(
+    async (p: ClientProfile) => {
+      if (!me) return;
+      await api.updateMyProfile(me, api.clientPatch(p));
+      setClientState(p);
+    },
+    [me],
+  );
+
+  const setExpert = useCallback(
+    async (p: ExpertProfile) => {
+      if (!me || role !== 'expert') return;
+      let photoUri = p.photoUri;
+      // Nouvelle photo choisie dans la galerie : on l'envoie dans le bucket public « avatars ».
+      if (photoUri && !photoUri.startsWith('http')) photoUri = await api.uploadAvatar(me, photoUri);
+      const next = { ...p, photoUri };
+      await api.updateMyProfile(me, api.expertPatch(next));
+      setExpertState((e) => ({ ...e, ...next }));
+    },
+    [me, role],
+  );
+
+  const setExpertAvailable = useCallback(
+    async (v: boolean) => {
+      if (!me || role !== 'expert') return;
+      setExpertState((e) => ({ ...e, available: v }));
+      await api.updateMyProfile(me, { available: v });
+    },
+    [me, role],
+  );
+
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut();
+    setStack([{ name: 'C1' }]);
+    setDraftState({});
+    setActiveId(undefined);
+  }, []);
 
   const value = useMemo<Store>(
     () => ({
+      booting,
+      session,
+      me,
+      role,
       mode,
-      setMode,
       route: stack[stack.length - 1],
       canGoBack: stack.length > 1,
       push,
       back,
       reset,
       requests,
-      upsert,
-      patch,
+      loading,
+      refresh,
       draft,
       setDraft,
       clearDraft,
-      commitDraft,
+      submitDraft,
       activeId,
-      expertAvailable,
+      setActiveId,
+      expertAvailable: expert.available ?? false,
       setExpertAvailable,
       expert,
       setExpert,
       client,
       setClient,
+      signOut,
     }),
-    [mode, setMode, stack, push, back, reset, requests, upsert, patch, draft, setDraft, clearDraft, commitDraft, activeId, expertAvailable, expert, client],
+    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, client, setClient, signOut],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -154,5 +267,16 @@ export const useRequest = (id?: string) => {
   return requests.find((r) => r.id === id);
 };
 
-/** Profil expert courant (modifiable dans « Mon profil »). */
+/** Profil expert courant (chargé depuis Supabase). */
 export const useExpert = () => useStore().expert;
+
+/** Exécute une action réseau avec gestion d'erreur uniforme (alerte). Renvoie false en cas d'échec. */
+export async function attempt(fn: () => Promise<unknown>, onError: (msg: string) => void): Promise<boolean> {
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    onError(api.errorMessage(e));
+    return false;
+  }
+}

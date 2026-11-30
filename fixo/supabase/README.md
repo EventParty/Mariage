@@ -17,7 +17,11 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
    - Ouvre **SQL Editor**, puis **New query**.
    - Colle tout le contenu de `migrations/20261130000000_init.sql` et clique sur **Run**.
    - Le résultat attendu est « Success. No rows returned ».
-3. **Créer le compte expert**
+3. **Lancer le 2ᵉ script**
+   - Dans **SQL Editor**, ouvre une nouvelle requête.
+   - Colle `migrations/20261130010000_prototype.sql`, puis clique sur **Run**.
+   - Il ajoute le paiement simulé (`simulate_payment`), le devis en un clic (`request_quote`) et le bucket public `avatars`.
+4. **Créer le compte expert**
    - Dans **Authentication**, puis **Users**, clique sur **Add user**.
    - Saisis l'e-mail d'Alex et un mot de passe, et coche « Auto Confirm User ».
    - De retour dans le **SQL Editor**, exécute la requête suivante :
@@ -28,12 +32,12 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
          zone = 'Lyon et alentours (30 km)', available = true
      where email = 'EMAIL_D_ALEX';
      ```
-4. **Récupérer les clés pour l'app**
+5. **Récupérer les clés pour l'app**
    - Ouvre **Project Settings**, puis **API**.
    - Copie le **Project URL** et la clé **anon / publishable**. Elles ne sont pas secrètes : la RLS protège les données.
    - Ne mets **jamais** la clé `service_role` dans l'app.
 
-## Règles appliquées (vérifiées par `tests/rls_test.sh`, 46 tests)
+## Règles appliquées (vérifiées par `tests/rls_test.sh`, 60 tests)
 
 | Qui | Peut | Ne peut pas |
 |---|---|---|
@@ -52,11 +56,12 @@ Il faut un PostgreSQL 15 ou plus récent, avec une base vide nommée `allofix` :
 ```bash
 psql -d allofix -f tests/supabase_stub.sql           # imite auth, storage et les rôles Supabase
 psql -d allofix -f migrations/20261130000000_init.sql
+psql -d allofix -f migrations/20261130010000_prototype.sql
 PGHOST_DIR=/chemin/du/socket ./tests/rls_test.sh
 ```
 
 ## Reste à faire
 
-- Brancher l'app : `@supabase/supabase-js`, connexion, puis remplacer les données fictives.
+- Supprimer `simulate_payment` quand Stripe sera branché.
 - Edge Function Stripe : empreinte, débit et remboursement, qui écrivent `payments` et les statuts.
 - RGPD : supprimer les photos après un délai défini (tâche planifiée `pg_cron`).

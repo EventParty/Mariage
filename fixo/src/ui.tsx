@@ -47,7 +47,7 @@ export function Screen({
   right?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const { canGoBack, back, mode, setMode } = useStore();
+  const { canGoBack, back, mode } = useStore();
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
       <View style={s.header}>
@@ -58,19 +58,13 @@ export function Screen({
             </Pressable>
           ) : null}
         </View>
-        {/* Appui long (800 ms) sur le titre : bascule client / expert. Pas de retour haptique (expo-haptics non installé). */}
-        <Pressable
-          style={{ flex: 1 }}
-          delayLongPress={800}
-          onLongPress={() => setMode(mode === 'client' ? 'expert' : 'client')}
-          accessibilityHint="Appui long pour changer de mode"
-        >
+        <View style={{ flex: 1 }}>
           {titleNode ?? (
             <Text style={s.headerTitle} numberOfLines={1}>
               {title ?? 'allofix'}
             </Text>
           )}
-        </Pressable>
+        </View>
         <View style={{ width: 70, alignItems: 'flex-end' }}>
           {right ?? (mode === 'expert' ? <Text style={s.expertTag}>EXPERT</Text> : null)}
         </View>

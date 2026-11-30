@@ -19,11 +19,13 @@ import {
   C9Video,
   PrepCall,
 } from './src/screens/client';
+import { ActivityIndicator, View } from 'react-native';
+import { AuthScreen } from './src/screens/auth';
 import { ClientProfileScreen, ExpertProfileScreen } from './src/screens/profile';
 import { E0Dashboard, E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
 
 function Router() {
-  const { route, canGoBack, back } = useStore();
+  const { route, canGoBack, back, booting, session, role } = useStore();
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -35,6 +37,22 @@ function Router() {
     });
     return () => sub.remove();
   }, [canGoBack, back]);
+
+  if (booting || (session && !role)) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5F7FA' }}>
+        <ActivityIndicator size="large" color="#0A5BFF" />
+      </View>
+    );
+  }
+  if (!session) {
+    return (
+      <>
+        <StatusBar style="dark" />
+        <AuthScreen />
+      </>
+    );
+  }
 
   const video = route.name === 'C9' || route.name === 'E3';
   return (

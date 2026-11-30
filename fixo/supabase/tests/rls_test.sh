@@ -69,4 +69,23 @@ expect_err "A ne peut pas déposer dans le dossier de B" as $A "insert into stor
 expect_eq  "B ne voit pas la photo de A" 0 as $B "select count(*) from storage.objects"
 expect_eq  "l'expert voit la photo" 1 as $X "select count(*) from storage.objects"
 
+echo "--- Prototype : paiement simulé et devis en un clic"
+R3=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','vmc','bruit','Ma VMC fait du bruit') returning id" | grep -E '^[0-9a-f-]{36}$')
+expect_err "B ne peut pas payer la demande de A" as $B "select simulate_payment('$R3')"
+expect_ok  "A paie (simulé)" as $A "select simulate_payment('$R3')"
+expect_eq  "demande en attente" en_attente Q -c "select status from requests where id='$R3'"
+expect_eq  "empreinte enregistrée au tarif de l'expert" 2500 as $A "select amount_cents from payments where request_id='$R3'"
+expect_err "après paiement, A ne peut toujours pas faire avancer le statut" as $A "update requests set status='terminee' where id='$R3'"
+expect_err "pas de double paiement" as $A "select simulate_payment('$R3')"
+expect_err "devis impossible avant la fin de la visio" as $A "select request_quote('$R3')"
+expect_ok  "l'expert fait la visio et conclut à une intervention" as $X "update requests set status='en_visio', expert_id='$X' where id='$R3'; insert into reports(request_id,expert_id,diagnosis,needs_intervention) values('$R3','$X','Moteur usé',true); update requests set status='terminee' where id='$R3'"
+expect_err "B ne peut pas demander le devis de A" as $B "select request_quote('$R3')"
+expect_ok  "A demande un devis en un clic" as $A "select request_quote('$R3')"
+expect_eq  "demande en devis_demande" devis_demande Q -c "select status from requests where id='$R3'"
+
+echo "--- Photos de profil"
+expect_ok  "l'expert dépose sa photo" as $X "insert into storage.objects(bucket_id,name) values('avatars','$X/photo.jpg')"
+expect_err "A ne peut pas déposer dans le dossier de l'expert" as $A "insert into storage.objects(bucket_id,name) values('avatars','$X/x.jpg')"
+expect_eq  "A voit la photo de l'expert" 1 as $A "select count(*) from storage.objects where bucket_id='avatars'"
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

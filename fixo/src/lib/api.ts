@@ -1,0 +1,330 @@
+// Accès aux données Supabase : conversion base ⇄ app et actions métier.
+// Les règles d'accès sont garanties côté base (RLS, voir supabase/migrations).
+import { CategoryId, ClientProfile, ExpertProfile, Report, Request, Status, Urgency, slotLabel } from '../data';
+import { supabase } from './supabase';
+
+/* ---------- Statuts ---------- */
+
+type DbStatus =
+  | 'brouillon' | 'payee' | 'en_attente' | 'acceptee' | 'en_visio'
+  | 'terminee' | 'devis_demande' | 'devis_signe' | 'annulee' | 'remboursee';
+
+const TO_APP: Record<DbStatus, Status> = {
+  brouillon: 'brouillon',
+  payee: 'payée',
+  en_attente: 'en attente',
+  acceptee: 'acceptée',
+  en_visio: 'en visio',
+  terminee: 'terminée',
+  devis_demande: 'devis demandé',
+  devis_signe: 'devis signé',
+  annulee: 'annulée',
+  remboursee: 'remboursée',
+};
+const TO_DB = Object.fromEntries(Object.entries(TO_APP).map(([k, v]) => [v, k])) as Record<Status, DbStatus>;
+
+/* ---------- Profils ---------- */
+
+export type Role = 'client' | 'expert';
+
+export type DbProfile = {
+  id: string;
+  role: Role;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  housing: string | null;
+  company: string | null;
+  title: string | null;
+  bio: string | null;
+  zone: string | null;
+  categories: CategoryId[];
+  visio_price_cents: number;
+  available: boolean;
+  photo_url: string | null;
+};
+
+export const toClientProfile = (p: DbProfile): ClientProfile => ({
+  name: p.full_name ?? '',
+  email: p.email ?? '',
+  phone: p.phone ?? '',
+  address: p.address ?? '',
+  housing: p.housing ?? undefined,
+});
+
+export const toExpertProfile = (p: DbProfile, rating?: { rating: number; reviews: number }): ExpertProfile => ({
+  id: p.id,
+  name: p.full_name || 'Expert',
+  company: p.company ?? '',
+  title: p.title ?? '',
+  bio: p.bio ?? '',
+  categories: p.categories ?? [],
+  zone: p.zone ?? '',
+  price: Math.round((p.visio_price_cents ?? 2500) / 100),
+  photoUri: p.photo_url ?? undefined,
+  available: p.available,
+  rating: rating ? Number(rating.rating) : undefined,
+  reviews: rating?.reviews ?? 0,
+});
+
+export async function fetchMyProfile(userId: string): Promise<DbProfile | null> {
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+  if (error) throw error;
+  return data as DbProfile | null;
+}
+
+/** Le premier expert (MVP : un seul expert, Alex). */
+export async function fetchExpert(): Promise<ExpertProfile | null> {
+  const { data, error } = await supabase.from('profiles').select('*').eq('role', 'expert').order('created_at').limit(1).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const { data: r } = await supabase.from('expert_ratings').select('rating, reviews').eq('expert_id', data.id).maybeSingle();
+  return toExpertProfile(data as DbProfile, r ?? undefined);
+}
+
+export async function updateMyProfile(userId: string, patch: Partial<DbProfile>) {
+  const { error } = await supabase.from('profiles').update(patch).eq('id', userId);
+  if (error) throw error;
+}
+
+export const clientPatch = (c: ClientProfile): Partial<DbProfile> => ({
+  full_name: c.name,
+  email: c.email || null,
+  phone: c.phone || null,
+  address: c.address || null,
+  housing: c.housing ?? null,
+});
+
+export const expertPatch = (e: ExpertProfile): Partial<DbProfile> => ({
+  full_name: e.name,
+  company: e.company,
+  title: e.title,
+  bio: e.bio,
+  categories: e.categories,
+  zone: e.zone,
+  visio_price_cents: Math.round(e.price * 100),
+  photo_url: e.photoUri ?? null,
+});
+
+/* ---------- Fichiers ---------- */
+
+async function uploadFile(bucket: string, path: string, uri: string) {
+  const res = await fetch(uri);
+  const body = await res.arrayBuffer();
+  const { error } = await supabase.storage.from(bucket).upload(path, body, { contentType: 'image/jpeg', upsert: true });
+  if (error) throw error;
+}
+
+/** Envoie la photo de profil (bucket public « avatars ») et renvoie son URL publique. */
+export async function uploadAvatar(userId: string, uri: string): Promise<string> {
+  const path = `${userId}/avatar-${Date.now()}.jpg`;
+  await uploadFile('avatars', path, uri);
+  return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+}
+
+/* ---------- Demandes ---------- */
+
+const REQUEST_SELECT =
+  '*, client:profiles!requests_client_id_fkey(full_name), reports(*), quotes(*), ratings(*), calls(started_at, ended_at, duration_seconds)';
+
+type DbRequest = {
+  id: string;
+  client_id: string;
+  expert_id: string | null;
+  category: CategoryId;
+  symptom_id: string;
+  symptom_label: string;
+  details: string[];
+  description: string;
+  housing: string | null;
+  photos: string[];
+  slot_kind: 'now' | 'later';
+  slot_at: string | null;
+  status: DbStatus;
+  contact_phone: string | null;
+  contact_email: string | null;
+  contact_address: string | null;
+  created_at: string;
+  client: { full_name: string } | null;
+  reports: any;
+  quotes: any[];
+  ratings: any;
+  calls: { started_at: string | null; ended_at: string | null; duration_seconds: number | null }[];
+};
+
+const one = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArray(x) ? x[0] : x ?? undefined);
+
+function toRequest(r: DbRequest, me: string, photoUrls: Record<string, string>): Request {
+  const report = one(r.reports);
+  const quotes = (r.quotes ?? []).slice().sort((a: any, b: any) => (a.created_at < b.created_at ? 1 : -1));
+  const quote = quotes[0];
+  const rating = one(r.ratings);
+  const callSeconds = (r.calls ?? []).reduce((a, c) => a + (c.duration_seconds ?? 0), 0);
+  return {
+    id: r.id,
+    clientId: r.client_id,
+    expertId: r.expert_id ?? undefined,
+    clientName: r.client?.full_name || (r.client_id === me ? 'Vous' : 'Client'),
+    mine: r.client_id === me,
+    contact: { email: r.contact_email ?? '', phone: r.contact_phone ?? '', address: r.contact_address ?? '' },
+    category: r.category,
+    symptomId: r.symptom_id,
+    symptomLabel: r.symptom_label,
+    details: r.details ?? [],
+    description: r.description ?? '',
+    housing: r.housing ?? 'Non précisé',
+    photos: (r.photos ?? []).map((p) => photoUrls[p]).filter(Boolean),
+    slot: r.slot_kind === 'later' && r.slot_at ? { kind: 'later', label: slotLabel(new Date(r.slot_at)), at: r.slot_at } : { kind: 'now' },
+    status: TO_APP[r.status] ?? 'brouillon',
+    createdAt: new Date(r.created_at).getTime(),
+    callSeconds: r.calls?.length ? callSeconds : undefined,
+    report: report
+      ? { diagnosis: report.diagnosis, advice: report.advice ?? [], urgency: report.urgency as Urgency, needsIntervention: report.needs_intervention }
+      : undefined,
+    quote: quote ? { id: quote.id, label: quote.label, amountHT: quote.amount_ht_cents / 100, status: quote.status } : undefined,
+    rating: rating ? { stars: rating.stars, comment: rating.comment ?? '' } : undefined,
+  };
+}
+
+/** Toutes les demandes visibles par l'utilisateur (RLS : les siennes pour un client, toutes pour l'expert). */
+export async function fetchRequests(me: string): Promise<Request[]> {
+  const { data, error } = await supabase.from('requests').select(REQUEST_SELECT).order('created_at', { ascending: false }).limit(200);
+  if (error) throw error;
+  const rows = (data ?? []) as unknown as DbRequest[];
+  // URLs signées (1 h) pour les photos du bucket privé.
+  const paths = [...new Set(rows.flatMap((r) => r.photos ?? []))];
+  const photoUrls: Record<string, string> = {};
+  if (paths.length) {
+    const { data: signed } = await supabase.storage.from('request-photos').createSignedUrls(paths, 3600);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) photoUrls[s.path] = s.signedUrl;
+  }
+  return rows.filter((r) => r.status !== 'brouillon' || r.client_id === me).map((r) => toRequest(r, me, photoUrls));
+}
+
+export type NewRequest = {
+  category: CategoryId;
+  symptomId: string;
+  symptomLabel: string;
+  details: string[];
+  description: string;
+  housing?: string;
+  photos: string[]; // URIs locales
+  slot: { kind: 'now' } | { kind: 'later'; at: string };
+};
+
+/** Crée la demande, envoie les photos puis simule le paiement (prototype). Renvoie l'id. */
+export async function createRequest(me: string, n: NewRequest, contact: ClientProfile): Promise<string> {
+  const { data, error } = await supabase
+    .from('requests')
+    .insert({
+      client_id: me,
+      category: n.category,
+      symptom_id: n.symptomId,
+      symptom_label: n.symptomLabel,
+      details: n.details,
+      description: n.description.slice(0, 300),
+      housing: n.housing ?? null,
+      slot_kind: n.slot.kind,
+      slot_at: n.slot.kind === 'later' ? n.slot.at : null,
+      contact_phone: contact.phone || null,
+      contact_email: contact.email || null,
+      contact_address: contact.address || null,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  const id = data.id as string;
+
+  if (n.photos.length) {
+    const paths: string[] = [];
+    for (const [i, uri] of n.photos.slice(0, 3).entries()) {
+      const path = `${me}/${id}/${i + 1}.jpg`;
+      await uploadFile('request-photos', path, uri);
+      paths.push(path);
+    }
+    const { error: e2 } = await supabase.from('requests').update({ photos: paths }).eq('id', id);
+    if (e2) throw e2;
+  }
+
+  const { error: e3 } = await supabase.rpc('simulate_payment', { rid: id });
+  if (e3) throw e3;
+  return id;
+}
+
+async function setStatus(id: string, status: Status, extra: Record<string, unknown> = {}) {
+  const { error } = await supabase.from('requests').update({ status: TO_DB[status], ...extra }).eq('id', id);
+  if (error) throw error;
+}
+
+export const cancelRequest = (id: string) => setStatus(id, 'annulée');
+
+/* ---------- Actions expert ---------- */
+
+export const acceptAndStartVisio = (id: string, expertId: string) => setStatus(id, 'en visio', { expert_id: expertId });
+
+/** Refus : la demande passe en « remboursée » (le remboursement réel sera fait par Stripe côté serveur). */
+export const refuseRequest = (id: string) => setStatus(id, 'remboursée');
+
+export async function endCall(id: string, seconds: number) {
+  const ended = new Date();
+  const started = new Date(ended.getTime() - seconds * 1000);
+  const { error } = await supabase.from('calls').insert({ request_id: id, started_at: started.toISOString(), ended_at: ended.toISOString() });
+  if (error) throw error;
+  await setStatus(id, 'terminée');
+}
+
+/** Enregistre le compte rendu (et le devis éventuel), puis met à jour le statut pour prévenir le client. */
+export async function saveReport(req: Request, expertId: string, report: Report, quote?: { label: string; amountHT: number }) {
+  const { error } = await supabase.from('reports').upsert(
+    {
+      request_id: req.id,
+      expert_id: expertId,
+      diagnosis: report.diagnosis,
+      advice: report.advice,
+      urgency: report.urgency,
+      needs_intervention: report.needsIntervention,
+    },
+    { onConflict: 'request_id' },
+  );
+  if (error) throw error;
+  if (quote && quote.label) {
+    const { error: eq } = await supabase
+      .from('quotes')
+      .insert({ request_id: req.id, expert_id: expertId, label: quote.label, amount_ht_cents: Math.round(quote.amountHT * 100) });
+    if (eq) throw eq;
+    await setStatus(req.id, 'devis demandé');
+  } else {
+    // Toujours une mise à jour de la demande : le client est prévenu en temps réel.
+    await setStatus(req.id, req.status === 'en visio' || req.status === 'acceptée' ? 'terminée' : req.status);
+  }
+}
+
+/* ---------- Actions client ---------- */
+
+export async function requestQuote(id: string) {
+  const { error } = await supabase.rpc('request_quote', { rid: id });
+  if (error) throw error;
+}
+
+export async function signQuote(quoteId: string) {
+  const { error } = await supabase.rpc('sign_quote', { qid: quoteId });
+  if (error) throw error;
+}
+
+export async function rateExpert(req: Request, me: string, stars: number, comment: string) {
+  if (!req.expertId) throw new Error('Aucun expert sur cette demande');
+  const { error } = await supabase.from('ratings').insert({ request_id: req.id, client_id: me, expert_id: req.expertId, stars, comment });
+  if (error) throw error;
+}
+
+/** Message d'erreur lisible pour l'utilisateur. */
+export function errorMessage(e: unknown): string {
+  const m = (e as any)?.message ?? String(e);
+  if (/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
+  if (/Email not confirmed/i.test(m)) return 'Confirmez d’abord votre e-mail (lien reçu par mail).';
+  if (/User already registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
+  if (/Password should be at least/i.test(m)) return 'Le mot de passe doit contenir au moins 6 caractères.';
+  if (/network|fetch/i.test(m)) return 'Pas de connexion internet.';
+  return m;
+}

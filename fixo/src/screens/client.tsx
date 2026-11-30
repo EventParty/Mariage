@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -7,18 +7,21 @@ import {
   CategoryId,
   DETAILS,
   HOUSING,
-  LATER_SLOTS,
   PREP_CHECKLIST,
   REVIEW,
   Request,
   SYMPTOMS,
   categoryLabel,
   slotTime,
+  upcomingSlots,
 } from '../data';
-import { mockQuote, mockReport } from '../mockReport';
-import { useExpert, useRequest, useStore } from '../store';
+import * as api from '../lib/api';
+import { attempt, useExpert, useRequest, useStore } from '../store';
 import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ago, fmtTime } from '../ui';
 import { VideoCall } from '../VideoCall';
+
+/** Une demande « vivante » (avant ou pendant la visio) rouvre la salle d'attente ; sinon le compte rendu. */
+export const isLive = (r: Request) => ['payée', 'en attente', 'acceptée', 'en visio'].includes(r.status);
 
 export const statusTone = (st: Request['status']) =>
   st === 'devis signé' || st === 'terminée' ? 'ok' : st === 'annulée' || st === 'remboursée' ? 'muted' : st === 'devis demandé' ? 'warn' : 'info';
@@ -32,7 +35,14 @@ const HOW_IT_WORKS: { icon: React.ComponentProps<typeof Ionicons>['name']; text:
 
 export function C1Home() {
   const expert = useExpert();
-  const { push, requests, clearDraft, setDraft, expertAvailable, setMode, client } = useStore();
+  const { push, requests, clearDraft, setDraft, expertAvailable, client, signOut, setActiveId } = useStore();
+  const nextSlot = upcomingSlots(1)[0];
+  const openRequest = (r: Request) => {
+    if (isLive(r)) {
+      setActiveId(r.id);
+      push({ name: 'C8' });
+    } else push({ name: 'C10', requestId: r.id });
+  };
   const mine = requests.filter((r) => r.mine).slice(0, 3);
   const call18 = () => Linking.openURL('tel:18').catch(() => Alert.alert('Appel impossible', 'Composez le 18'));
   return (
@@ -80,14 +90,14 @@ export function C1Home() {
             <P muted>{expert.title}</P>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
               <Ionicons name="star" size={14} color={C.accent} />
-              <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{expert.rating}</Text>
+              <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{expert.rating != null ? expert.rating.toFixed(1) : 'Nouveau'}</Text>
               <Text style={{ color: C.muted, marginLeft: 6 }}>· Répond en ~5 min</Text>
             </View>
             <View style={{ marginTop: 8 }}>
               {expertAvailable ? (
                 <Badge label="Disponible maintenant" tone="ok" />
               ) : (
-                <Badge label={`De retour à ${slotTime(LATER_SLOTS[0])}`} tone="muted" />
+                <Badge label={`De retour à ${slotTime(nextSlot.label)}`} tone="muted" />
               )}
             </View>
           </View>
@@ -133,7 +143,7 @@ export function C1Home() {
             </Pressable>
           </View>
           {mine.map((r) => (
-            <RequestRow key={r.id} r={r} onPress={() => (r.report ? push({ name: 'C10', requestId: r.id }) : undefined)} />
+            <RequestRow key={r.id} r={r} onPress={() => openRequest(r)} />
           ))}
         </>
       )}
@@ -143,7 +153,17 @@ export function C1Home() {
         <Text style={st.safetyText}>Fumée ou odeur de brûlé ? Coupez le courant et appelez le 18.</Text>
       </Pressable>
 
-      <Pressable onPress={() => setMode('expert')} style={st.expertLink} accessibilityRole="link" hitSlop={8}>
+      <Pressable
+        onPress={() =>
+          Alert.alert('Espace expert', 'L’espace expert s’ouvre avec un compte expert. Déconnectez-vous, puis connectez-vous avec le compte expert.', [
+            { text: 'Annuler', style: 'cancel' },
+            { text: 'Se déconnecter', onPress: () => signOut() },
+          ])
+        }
+        style={st.expertLink}
+        accessibilityRole="link"
+        hitSlop={8}
+      >
         <Ionicons name="construct-outline" size={16} color={C.primary} />
         <Text style={st.expertLinkText}>Je suis un expert</Text>
       </Pressable>
@@ -367,9 +387,11 @@ function CheckChip({ label, checked, onPress }: { label: string; checked: boolea
 /* C6 — Créneau */
 export function C6Slot() {
   const { push, draft, setDraft, expertAvailable } = useStore();
+  const [slots] = useState(() => upcomingSlots(5));
+  const first = slots[0];
   const [kind, setKind] = useState<'now' | 'later'>(expertAvailable ? draft.slot?.kind ?? 'now' : 'later');
-  const [later, setLater] = useState<string | undefined>(
-    draft.slot?.kind === 'later' ? draft.slot.label : expertAvailable ? undefined : LATER_SLOTS[0],
+  const [later, setLater] = useState<{ label: string; at: string } | undefined>(
+    draft.slot?.kind === 'later' ? draft.slot : expertAvailable ? undefined : first,
   );
   return (
     <Screen
@@ -380,7 +402,7 @@ export function C6Slot() {
           label="Continuer vers le paiement"
           disabled={kind === 'later' && !later}
           onPress={() => {
-            setDraft({ slot: kind === 'now' ? { kind: 'now' } : { kind: 'later', label: later! } });
+            setDraft({ slot: kind === 'now' ? { kind: 'now' } : { kind: 'later', ...later! } });
             push({ name: 'C7' });
           }}
         />
@@ -406,14 +428,14 @@ export function C6Slot() {
         {kind === 'later' ? (
           <>
             {!expertAvailable ? (
-              <Pressable onPress={() => setLater(LATER_SLOTS[0])} style={[st.firstSlot, later === LATER_SLOTS[0] && st.selected]}>
+              <Pressable onPress={() => setLater(first)} style={[st.firstSlot, later?.at === first.at && st.selected]}>
                 <Badge label="Premier créneau disponible" tone="ok" />
-                <Text style={{ fontWeight: '800', fontSize: 18, marginTop: 6, color: C.text }}>{LATER_SLOTS[0]}</Text>
+                <Text style={{ fontWeight: '800', fontSize: 18, marginTop: 6, color: C.text }}>{first.label}</Text>
               </Pressable>
             ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>
-              {(expertAvailable ? LATER_SLOTS : LATER_SLOTS.slice(1)).map((l) => (
-                <Chip key={l} label={l} selected={later === l} onPress={() => setLater(l)} />
+              {(expertAvailable ? slots : slots.slice(1)).map((l) => (
+                <Chip key={l.at} label={l.label} selected={later?.at === l.at} onPress={() => setLater(l)} />
               ))}
             </View>
           </>
@@ -426,21 +448,19 @@ export function C6Slot() {
 /* C7 — Paiement (simulé) */
 export function C7Payment() {
   const expert = useExpert();
-  const { push, draft, commitDraft, patch } = useStore();
+  const { push, draft, submitDraft } = useStore();
   const [card, setCard] = useState('4242 4242 4242 4242');
   const [safety, setSafety] = useState(false);
   const [waiver, setWaiver] = useState(false);
   const [loading, setLoading] = useState(false);
   const ok = safety && waiver;
 
-  const pay = () => {
+  // Prototype : la demande est créée en base, les photos envoyées, puis l'empreinte est simulée côté serveur.
+  const pay = async () => {
     setLoading(true);
-    setTimeout(() => {
-      const r = commitDraft();
-      patch(r.id, { status: 'en attente' });
-      setLoading(false);
-      push({ name: 'PREP' });
-    }, 1200);
+    const ok = await attempt(submitDraft, (m) => Alert.alert('Paiement impossible', m));
+    setLoading(false);
+    if (ok) push({ name: 'PREP' });
   };
 
   return (
@@ -548,33 +568,38 @@ export function PrepCall() {
   );
 }
 
-/* C8 — Salle d'attente */
+/* C8 — Salle d'attente : suit le statut de la demande en temps réel */
 export function C8Waiting() {
   const expert = useExpert();
-  const { push, activeId, patch } = useStore();
+  const { push, activeId, reset } = useStore();
   const r = useRequest(activeId);
-  const [eta, setEta] = useState(8);
-  useEffect(() => {
-    const t = setInterval(() => setEta((x) => Math.max(0, x - 1)), 1000);
-    return () => clearInterval(t);
-  }, []);
-  useEffect(() => {
-    if (eta === 3 && activeId) patch(activeId, { status: 'acceptée' });
-  }, [eta]);
-  const ready = eta === 0;
+  const [busy, setBusy] = useState(false);
+  const ready = r?.status === 'en visio';
+  const label = !r
+    ? 'Chargement…'
+    : ready
+      ? `${expert.name} vous attend en visio`
+      : r.status === 'acceptée'
+        ? 'Demande acceptée'
+        : r.slot.kind === 'later'
+          ? `Visio prévue ${r.slot.label}`
+          : `${expert.name} lit votre demande…`;
+  const cancellable = r && ['payée', 'en attente'].includes(r.status);
+  const ended = r && !isLive(r);
   return (
     <Screen
       title="Salle d’attente"
       hideBack
       footer={
-        <Btn
-          label={ready ? `Rejoindre ${expert.name} en visio` : `${expert.name} arrive… (${eta} s)`}
-          disabled={!ready}
-          onPress={() => {
-            if (activeId) patch(activeId, { status: 'en visio' });
-            push({ name: 'C9' });
-          }}
-        />
+        <>
+          <Btn
+            label={ready ? `Rejoindre ${expert.name} en visio` : ended ? 'Voir le compte rendu' : 'En attente de l’expert…'}
+            disabled={!ready && !ended}
+            onPress={() => (ended && r ? reset({ name: 'C10', requestId: r.id }) : push({ name: 'C9' }))}
+          />
+          <Gap h={10} />
+          <Btn label="Retour à l’accueil" variant="ghost" onPress={() => reset({ name: 'C1' })} />
+        </>
       }
     >
       <View style={{ alignItems: 'center', paddingVertical: 16 }}>
@@ -585,7 +610,13 @@ export function C8Waiting() {
         </H2>
         <P muted>{expert.bio}</P>
         <Gap h={8} />
-        <Badge label={ready ? 'Prêt' : r?.status === 'acceptée' ? 'Demande acceptée' : 'Lecture de votre demande'} tone={ready ? 'ok' : 'info'} />
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {!ready && !ended ? <ActivityIndicator size="small" color={C.primary} style={{ marginRight: 8 }} /> : null}
+          <Badge label={label} tone={ready ? 'ok' : 'info'} />
+        </View>
+        {r?.slot.kind === 'later' && !ready ? (
+          <P muted>Vous pouvez quitter cet écran : votre demande reste dans « Mes demandes ».</P>
+        ) : null}
       </View>
       <Card>
         <H2>Pour bien filmer</H2>
@@ -594,15 +625,36 @@ export function C8Waiting() {
         <P>• Approchez-vous des étiquettes, voyants et codes d’erreur.</P>
         <P>• Ne touchez rien tant que l’expert ne vous l’a pas demandé.</P>
       </Card>
+      {cancellable ? (
+        <Btn
+          label={busy ? 'Annulation…' : 'Annuler ma demande'}
+          variant="ghost"
+          disabled={busy}
+          onPress={() =>
+            Alert.alert('Annuler la demande ?', 'L’empreinte bancaire sera libérée.', [
+              { text: 'Non', style: 'cancel' },
+              {
+                text: 'Annuler la demande',
+                style: 'destructive',
+                onPress: async () => {
+                  setBusy(true);
+                  const ok = await attempt(() => api.cancelRequest(r!.id), (m) => Alert.alert('Erreur', m));
+                  setBusy(false);
+                  if (ok) reset({ name: 'C1' });
+                },
+              },
+            ])
+          }
+        />
+      ) : null}
     </Screen>
   );
 }
 
-/* C9 — Visio (simulée) */
+/* C9 — Visio (simulée) : c'est l'expert qui clôt l'appel et rédige le compte rendu */
 export function C9Video() {
   const expert = useExpert();
-  const { reset, activeId, requests, patch } = useStore();
-  const r = requests.find((x) => x.id === activeId);
+  const { reset, activeId } = useStore();
   return (
     <VideoCall
       remoteName={expert.name}
@@ -610,12 +662,7 @@ export function C9Video() {
       remotePhoto={expert.photoUri}
       defaultFacing="back"
       banner="Montrez-moi le tableau, sans l’ouvrir 👍"
-      onHangUp={(sec) => {
-        if (r) {
-          patch(r.id, { status: 'terminée', callSeconds: sec, report: mockReport(r.category, r.symptomId) });
-          reset({ name: 'C10', requestId: r.id });
-        } else reset({ name: 'C1' });
-      }}
+      onHangUp={() => (activeId ? reset({ name: 'C10', requestId: activeId }) : reset({ name: 'C1' }))}
     />
   );
 }
@@ -623,39 +670,53 @@ export function C9Video() {
 /* C10 — Compte rendu */
 export function C10Report({ requestId }: { requestId: string }) {
   const expert = useExpert();
-  const { push, patch, reset } = useStore();
+  const { push, reset, refresh } = useStore();
   const r = useRequest(requestId);
+  const [busy, setBusy] = useState(false);
   if (!r) return null;
   const rep = r.report;
   const tone = rep?.urgency === 'haute' ? 'danger' : rep?.urgency === 'moyenne' ? 'warn' : 'ok';
+  const run = async (fn: () => Promise<unknown>, done?: () => void) => {
+    setBusy(true);
+    const ok = await attempt(async () => {
+      await fn();
+      await refresh();
+    }, (m) => Alert.alert('Erreur', m));
+    setBusy(false);
+    if (ok) done?.();
+  };
+  const canRate = !r.rating && !!r.expertId && ['terminée', 'devis demandé', 'devis signé'].includes(r.status);
   return (
     <Screen
       title="Compte rendu"
       footer={
         <>
-          {rep?.needsIntervention && r.status === 'terminée' ? (
+          {rep?.needsIntervention && r.status === 'terminée' && !r.quote ? (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
                 <Ionicons name="checkmark-circle" size={16} color={C.ok} />
                 <Text style={{ color: C.ok, fontWeight: '700', marginLeft: 6 }}>Votre visio de {expert.price} € vous sera remboursée</Text>
               </View>
-              <Btn label="Demander un devis en un clic" onPress={() => patch(r.id, { status: 'devis demandé', quote: r.quote ?? mockQuote(r.category) })} />
+              <Btn label={busy ? 'Envoi…' : 'Demander un devis en un clic'} disabled={busy} onPress={() => run(() => api.requestQuote(r.id))} />
               <Gap h={10} />
             </>
           ) : null}
-          {r.status === 'devis demandé' && r.quote ? (
+          {r.quote?.status === 'envoye' && r.quote.id ? (
             <>
               <Btn
-                label="Signer le devis"
-                onPress={() => {
-                  patch(r.id, { status: 'devis signé' });
-                  Alert.alert('Devis signé ✅', `Votre visio de ${expert.price} € vous sera remboursée.`);
-                }}
+                label={busy ? 'Signature…' : 'Signer le devis'}
+                disabled={busy}
+                onPress={() =>
+                  run(
+                    () => api.signQuote(r.quote!.id!),
+                    () => Alert.alert('Devis signé ✅', `Votre visio de ${expert.price} € vous sera remboursée.`),
+                  )
+                }
               />
               <Gap h={10} />
             </>
           ) : null}
-          {!r.rating ? (
+          {canRate ? (
             <Btn label="Noter l’expert" variant="secondary" onPress={() => push({ name: 'C11', requestId: r.id })} />
           ) : (
             <Btn label="Retour à l’accueil" variant="secondary" onPress={() => reset({ name: 'C1' })} />
@@ -669,8 +730,16 @@ export function C10Report({ requestId }: { requestId: string }) {
       </View>
       <Gap />
       {!rep ? (
-        <Card>
-          <P muted>Le compte rendu sera disponible après la visio.</P>
+        <Card style={{ alignItems: 'center' }}>
+          {['annulée', 'remboursée'].includes(r.status) ? (
+            <P muted>Cette demande a été {r.status}. Aucun compte rendu.</P>
+          ) : (
+            <>
+              <ActivityIndicator color={C.primary} />
+              <Gap h={8} />
+              <P muted>{expert.name} rédige votre compte rendu. Il s’affichera ici automatiquement.</P>
+            </>
+          )}
         </Card>
       ) : (
         <>
@@ -678,12 +747,14 @@ export function C10Report({ requestId }: { requestId: string }) {
             <H2>Diagnostic</H2>
             <P>{rep.diagnosis}</P>
           </Card>
-          <Card>
-            <H2>Gestes conseillés</H2>
-            {rep.advice.map((a, i) => (
-              <P key={i}>✓ {a}</P>
-            ))}
-          </Card>
+          {rep.advice.length ? (
+            <Card>
+              <H2>Gestes conseillés</H2>
+              {rep.advice.map((a, i) => (
+                <P key={i}>✓ {a}</P>
+              ))}
+            </Card>
+          ) : null}
           <Card>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <H2>Niveau d’urgence</H2>
@@ -693,9 +764,17 @@ export function C10Report({ requestId }: { requestId: string }) {
           </Card>
         </>
       )}
+      {r.status === 'devis demandé' && !r.quote ? (
+        <Card>
+          <P muted>Devis demandé : {expert.name} vous l’envoie ici dès qu’il est prêt.</P>
+        </Card>
+      ) : null}
       {r.quote ? (
         <Card style={{ borderColor: C.primary, borderWidth: 1 }}>
-          <H2>Devis Bornes&Co</H2>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <H2>Devis {expert.company}</H2>
+            {r.quote.status === 'signe' ? <Badge label="Signé" tone="ok" /> : null}
+          </View>
           <P>{r.quote.label}</P>
           <Text style={{ fontWeight: '800', fontSize: 20, marginTop: 6 }}>
             {r.quote.amountHT} € HT · {(r.quote.amountHT * 1.2).toFixed(0)} € TTC
@@ -710,7 +789,8 @@ export function C10Report({ requestId }: { requestId: string }) {
 /* C11 — Note + historique */
 export function C11Rating({ requestId }: { requestId?: string }) {
   const expert = useExpert();
-  const { patch, requests, push, reset } = useStore();
+  const { requests, push, reset, me, refresh, setActiveId } = useStore();
+  const [busy, setBusy] = useState(false);
   const r = requests.find((x) => x.id === requestId);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
@@ -731,19 +811,35 @@ export function C11Rating({ requestId }: { requestId?: string }) {
           <TextInput style={st.input} multiline placeholder="Un commentaire (facultatif)" placeholderTextColor={C.muted} value={comment} onChangeText={setComment} />
           <Gap />
           <Btn
-            label="Envoyer"
-            disabled={!stars}
-            onPress={() => {
-              patch(r.id, { rating: { stars, comment } });
-              Alert.alert('Merci !', 'Votre avis aide les autres clients.');
-              reset({ name: 'C1' });
+            label={busy ? 'Envoi…' : 'Envoyer'}
+            disabled={!stars || busy}
+            onPress={async () => {
+              setBusy(true);
+              const ok = await attempt(async () => {
+                await api.rateExpert(r, me!, stars, comment.trim());
+                await refresh();
+              }, (m) => Alert.alert('Erreur', m));
+              setBusy(false);
+              if (ok) {
+                Alert.alert('Merci !', 'Votre avis aide les autres clients.');
+                reset({ name: 'C1' });
+              }
             }}
           />
         </Card>
       ) : null}
       <H2>Mes demandes</H2>
+      {mine.length === 0 ? <P muted>Aucune demande pour l’instant.</P> : null}
       {mine.map((x) => (
-        <Card key={x.id} onPress={x.report ? () => push({ name: 'C10', requestId: x.id }) : undefined}>
+        <Card
+          key={x.id}
+          onPress={() => {
+            if (isLive(x)) {
+              setActiveId(x.id);
+              push({ name: 'C8' });
+            } else push({ name: 'C10', requestId: x.id });
+          }}
+        >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={{ fontWeight: '700', flex: 1 }}>{x.symptomLabel}</Text>
             <Badge label={x.status} tone={statusTone(x.status) as any} />

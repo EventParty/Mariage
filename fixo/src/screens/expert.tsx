@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CONVERSION_TARGET, EXPERT_MONTH, EXPERT_REVIEWS, EXPERT_TODAY_BASE, Urgency, categoryLabel } from '../data';
+import { CONVERSION_TARGET, Request, Urgency, categoryLabel } from '../data';
+import * as api from '../lib/api';
 import { mockQuote, mockReport } from '../mockReport';
-import { useExpert, useRequest, useStore } from '../store';
+import { attempt, useExpert, useRequest, useStore } from '../store';
 import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, Stars, ago } from '../ui';
 import { VideoCall } from '../VideoCall';
 import { statusTone } from './client';
@@ -17,29 +18,34 @@ export function E0Dashboard() {
   const expert = useExpert();
   const { requests, push, expertAvailable, setExpertAvailable } = useStore();
 
-  // Activité de la session (demandes passées par la visio) + base fictive.
-  const sessionCalls = requests.filter((r) => r.callSeconds != null && isToday(r.createdAt) && r.id !== 'r-0990');
-  const todayVisios = EXPERT_TODAY_BASE.visios + sessionCalls.length;
-  const todayMinutes = Math.round((EXPERT_TODAY_BASE.seconds + sessionCalls.reduce((a, r) => a + (r.callSeconds ?? 0), 0)) / 60);
-  const sessionQuotes = requests.filter((r) => (r.status === 'devis demandé' || r.status === 'devis signé') && r.id !== 'r-0990');
-  const sessionSigned = requests.filter((r) => r.status === 'devis signé');
+  // Statistiques calculées sur les demandes réelles (Supabase).
+  const now = new Date();
+  const inMonth = (t: number) => {
+    const d = new Date(t);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  };
+  const withCall = requests.filter((r) => r.callSeconds != null);
+  const today = withCall.filter((r) => isToday(r.createdAt));
+  const todayVisios = today.length;
+  const todayMinutes = Math.round(today.reduce((a, r) => a + (r.callSeconds ?? 0), 0) / 60);
 
-  const monthVisios = EXPERT_MONTH.visios + sessionCalls.length;
-  const monthQuotes = EXPERT_MONTH.quotesSent + sessionQuotes.length;
-  const monthSigned = EXPERT_MONTH.quotesSigned + sessionSigned.length;
+  const month = requests.filter((r) => inMonth(r.createdAt));
+  const monthVisios = month.filter((r) => r.callSeconds != null).length;
+  const monthQuotes = month.filter((r) => r.quote).length;
+  const signed = month.filter((r) => r.quote?.status === 'signe');
+  const monthSigned = signed.length;
   const conversion = monthVisios ? monthQuotes / monthVisios : 0;
   const visioRevenue = monthVisios * expert.price;
-  const worksRevenue = EXPERT_MONTH.worksRevenueHT + sessionSigned.reduce((a, r) => a + (r.quote?.amountHT ?? 0), 0);
+  const worksRevenue = signed.reduce((a, r) => a + (r.quote?.amountHT ?? 0), 0);
 
   const pending = requests.filter((r) => ['payée', 'en attente', 'acceptée'].includes(r.status));
-  const upcoming = pending.filter((r) => r.slot.kind === 'later');
+  const upcoming = pending.filter((r) => r.slot.kind === 'later').sort((a, b) => ((a.slot as any).at < (b.slot as any).at ? -1 : 1));
 
-  const sessionReviews = requests
-    .filter((r) => r.rating && r.id !== 'r-0990')
+  const reviews = requests
+    .filter((r) => r.rating)
+    .slice(0, 3)
     .map((r) => ({ stars: r.rating!.stars, comment: r.rating!.comment || 'Sans commentaire', author: r.clientName, ago: ago(r.createdAt) }));
-  const reviews = [...sessionReviews, ...EXPERT_REVIEWS].slice(0, 3);
-  const avg = [...sessionReviews, ...EXPERT_REVIEWS].reduce((a, r) => a + r.stars, 0) / Math.max(1, sessionReviews.length + EXPERT_REVIEWS.length);
-  const rating = sessionReviews.length ? avg : expert.rating;
+  const rating = expert.rating;
 
   return (
     <Screen title="Tableau de bord">
@@ -134,15 +140,15 @@ export function E0Dashboard() {
           <P>Chantiers signés (HT)</P>
           <Text style={s.revValue}>{euros(worksRevenue)}</Text>
         </View>
-        <P muted>Hors frais Stripe et visios remboursées. Données fictives.</P>
+        <P muted>Estimation : hors frais Stripe et visios remboursées.</P>
       </Card>
 
       {/* Qualité */}
       <H2>Qualité</H2>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-          <Text style={{ fontSize: 28, fontWeight: '800', color: C.text, marginRight: 10 }}>{rating.toFixed(1)}</Text>
-          <Stars value={rating} size={18} />
+          <Text style={{ fontSize: 28, fontWeight: '800', color: C.text, marginRight: 10 }}>{rating != null ? rating.toFixed(1) : '—'}</Text>
+          {rating != null ? <Stars value={rating} size={18} /> : <P muted>Pas encore d’avis</P>}
         </View>
         {reviews.map((r, i) => (
           <View key={i} style={[s.review, i === 0 && { borderTopWidth: 0 }]}>
@@ -152,8 +158,17 @@ export function E0Dashboard() {
           </View>
         ))}
       </Card>
-      <P muted>Appui long sur le titre pour revenir en mode client.</P>
+      <SignOutLink />
     </Screen>
+  );
+}
+
+function SignOutLink() {
+  const { signOut } = useStore();
+  return (
+    <Pressable onPress={() => signOut()} style={{ alignSelf: 'center', padding: 12 }} hitSlop={8}>
+      <Text style={{ color: C.muted, fontWeight: '600' }}>Se déconnecter</Text>
+    </Pressable>
   );
 }
 
@@ -167,18 +182,46 @@ function Kpi({ icon, value, label }: { icon: React.ComponentProps<typeof Ionicon
   );
 }
 
-/* E1 — File expert */
+/* E1 — File expert (temps réel) */
+const ICON = (r: Request) => (r.category === 'borne' ? '🔌' : r.category === 'vmc' ? '🌀' : '⚡');
+
 export function E1Queue() {
-  const { requests, push, expertAvailable } = useStore();
+  const { requests, push, expertAvailable, loading, refresh } = useStore();
   const pending = requests.filter((r) => ['payée', 'en attente', 'acceptée'].includes(r.status));
-  const done = requests.filter((r) => !['payée', 'en attente', 'acceptée', 'brouillon'].includes(r.status));
+  const live = requests.filter((r) => r.status === 'en visio');
+  const todo = requests.filter((r) => (r.status === 'terminée' && !r.report) || (r.status === 'devis demandé' && !r.quote));
+  const done = requests.filter((r) => !pending.includes(r) && !live.includes(r) && !todo.includes(r) && r.status !== 'brouillon');
   return (
     <Screen title="File des demandes">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
         <P muted>{pending.length} demande(s) en attente</P>
-        <Badge label={expertAvailable ? 'En ligne' : 'Indisponible'} tone={expertAvailable ? 'ok' : 'muted'} />
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {loading ? <ActivityIndicator size="small" color={C.primary} style={{ marginRight: 8 }} /> : null}
+          <Pressable onPress={() => refresh().catch(() => undefined)} hitSlop={8} style={{ marginRight: 10 }} accessibilityLabel="Actualiser">
+            <Ionicons name="refresh" size={20} color={C.primary} />
+          </Pressable>
+          <Badge label={expertAvailable ? 'En ligne' : 'Indisponible'} tone={expertAvailable ? 'ok' : 'muted'} />
+        </View>
       </View>
-      {pending.length === 0 ? <P muted>Aucune demande pour le moment.</P> : null}
+      {live.map((r) => (
+        <Card key={r.id} onPress={() => push({ name: 'E3', requestId: r.id })} style={{ borderColor: C.ok, borderWidth: 1 }}>
+          <Text style={{ fontWeight: '700' }}>🎥 Visio en cours · {r.symptomLabel}</Text>
+          <P muted>{r.clientName} · touchez pour reprendre</P>
+        </Card>
+      ))}
+      {todo.length ? (
+        <>
+          <H2>À faire</H2>
+          {todo.map((r) => (
+            <Card key={r.id} onPress={() => push({ name: 'E4', requestId: r.id })} style={{ borderColor: C.warn, borderWidth: 1 }}>
+              <Text style={{ fontWeight: '700' }}>{r.status === 'devis demandé' ? '📝 Devis demandé' : '📝 Compte rendu à rédiger'} · {r.symptomLabel}</Text>
+              <P muted>{r.clientName} · {ago(r.createdAt)}</P>
+            </Card>
+          ))}
+          <Gap h={6} />
+        </>
+      ) : null}
+      {pending.length === 0 ? <P muted>Aucune demande en attente. Les nouvelles demandes apparaissent ici automatiquement.</P> : null}
       {pending.map((r) => (
         <Card key={r.id} onPress={() => push({ name: 'E2', requestId: r.id })}>
           <View style={{ flexDirection: 'row' }}>
@@ -186,7 +229,7 @@ export function E1Queue() {
               <Image source={{ uri: r.photos[0] }} style={s.thumb} />
             ) : (
               <View style={[s.thumb, { alignItems: 'center', justifyContent: 'center', backgroundColor: C.primarySoft }]}>
-                <Text style={{ fontSize: 24 }}>{r.category === 'borne' ? '🔌' : r.category === 'vmc' ? '🌀' : '⚡'}</Text>
+                <Text style={{ fontSize: 24 }}>{ICON(r)}</Text>
               </View>
             )}
             <View style={{ flex: 1 }}>
@@ -219,21 +262,37 @@ export function E1Queue() {
           ))}
         </>
       ) : null}
-      <Gap h={16} />
-      <P muted>Appui long sur le titre pour revenir en mode client.</P>
     </Screen>
   );
 }
 
 /* E2 — Fiche demande */
 export function E2Detail({ requestId }: { requestId: string }) {
-  const { patch, push, back } = useStore();
+  const { push, back, me, refresh } = useStore();
   const r = useRequest(requestId);
+  const [busy, setBusy] = useState(false);
   if (!r) return null;
+  const open = ['payée', 'en attente', 'acceptée'].includes(r.status);
+  const run = async (fn: () => Promise<unknown>, done: () => void) => {
+    setBusy(true);
+    const ok = await attempt(async () => {
+      await fn();
+      await refresh();
+    }, (m) => Alert.alert('Erreur', m));
+    setBusy(false);
+    if (ok) done();
+  };
   return (
     <Screen
       title="Fiche demande"
       footer={
+        !open ? (
+          r.status === 'en visio' ? (
+            <Btn label="Reprendre la visio" onPress={() => push({ name: 'E3', requestId: r.id })} />
+          ) : (
+            <Btn label="Compte rendu" onPress={() => push({ name: 'E4', requestId: r.id })} />
+          )
+        ) : (
         <View style={{ flexDirection: 'row' }}>
           <Btn
             label="Refuser"
@@ -245,23 +304,19 @@ export function E2Detail({ requestId }: { requestId: string }) {
                 {
                   text: 'Refuser',
                   style: 'destructive',
-                  onPress: () => {
-                    patch(r.id, { status: 'remboursée' });
-                    back();
-                  },
+                  onPress: () => run(() => api.refuseRequest(r.id), back),
                 },
               ])
             }
           />
           <Btn
-            label="Accepter et lancer la visio"
+            label={busy ? 'Patientez…' : 'Accepter et lancer la visio'}
             style={{ flex: 2 }}
-            onPress={() => {
-              patch(r.id, { status: 'en visio' });
-              push({ name: 'E3', requestId: r.id });
-            }}
+            disabled={busy}
+            onPress={() => run(() => api.acceptAndStartVisio(r.id, me!), () => push({ name: 'E3', requestId: r.id }))}
           />
         </View>
+        )
       }
     >
       <H1>{r.symptomLabel}</H1>
@@ -308,7 +363,7 @@ export function E2Detail({ requestId }: { requestId: string }) {
 
 /* E3 — Visio expert (simulée) */
 export function E3Video({ requestId }: { requestId: string }) {
-  const { patch, reset, push } = useStore();
+  const { reset, push, refresh } = useStore();
   const r = useRequest(requestId);
   return (
     <VideoCall
@@ -317,10 +372,15 @@ export function E3Video({ requestId }: { requestId: string }) {
       defaultFacing="front"
       remoteColor={C.primary}
       banner="Vue client (caméra arrière) — simulée"
-      onHangUp={(sec) => {
-        patch(requestId, { status: 'terminée', callSeconds: sec });
-        reset({ name: 'E0' });
-        push({ name: 'E4', requestId });
+      onHangUp={async (sec) => {
+        const ok = await attempt(async () => {
+          await api.endCall(requestId, sec);
+          await refresh();
+        }, (m) => Alert.alert('Erreur', m));
+        if (ok) {
+          reset({ name: 'E0' });
+          push({ name: 'E4', requestId });
+        }
       }}
     />
   );
@@ -328,40 +388,56 @@ export function E3Video({ requestId }: { requestId: string }) {
 
 /* E4 — Compte rendu + devis */
 export function E4Report({ requestId }: { requestId: string }) {
-  const { patch, back } = useStore();
+  const { back, me, refresh } = useStore();
   const r = useRequest(requestId);
-  const pre = r?.report ?? (r ? mockReport(r.category, r.symptomId) : undefined);
-  const preQuote = r?.quote ?? (r ? mockQuote(r.category) : undefined);
-  const [diagnosis, setDiagnosis] = useState(pre?.diagnosis ?? '');
-  const [advice, setAdvice] = useState((pre?.advice ?? []).join('\n'));
-  const [urgency, setUrgency] = useState<Urgency>(pre?.urgency ?? 'moyenne');
-  const [needs, setNeeds] = useState(pre?.needsIntervention ?? false);
-  const [qLabel, setQLabel] = useState(preQuote?.label ?? '');
-  const [qAmount, setQAmount] = useState(String(preQuote?.amountHT ?? ''));
+  // Suggestions (texte d'exemple) selon le symptôme, jamais pré-remplies : l'expert rédige.
+  const hint = r ? mockReport(r.category, r.symptomId) : undefined;
+  const hintQuote = r ? mockQuote(r.category) : undefined;
+  const [diagnosis, setDiagnosis] = useState(r?.report?.diagnosis ?? '');
+  const [advice, setAdvice] = useState((r?.report?.advice ?? []).join('\n'));
+  const [urgency, setUrgency] = useState<Urgency>(r?.report?.urgency ?? 'moyenne');
+  const [needs, setNeeds] = useState(r?.report?.needsIntervention ?? r?.status === 'devis demandé');
+  const [qLabel, setQLabel] = useState('');
+  const [qAmount, setQAmount] = useState('');
+  const [busy, setBusy] = useState(false);
   if (!r) return null;
+  const hasQuote = !!r.quote;
 
-  const save = () => {
-    const amount = Number(qAmount.replace(',', '.')) || 0;
-    patch(r.id, {
-      report: { diagnosis, advice: advice.split('\n').map((x) => x.trim()).filter(Boolean), urgency, needsIntervention: needs },
-      quote: needs && qLabel ? { label: qLabel, amountHT: amount } : undefined,
-      status: needs && qLabel ? 'devis demandé' : r.status === 'en visio' ? 'terminée' : r.status,
-    });
-    Alert.alert('Envoyé ✅', needs ? 'Compte rendu et devis envoyés au client.' : 'Compte rendu envoyé au client.');
-    back();
+  const save = async () => {
+    const amount = Number(qAmount.replace(',', '.'));
+    const withQuote = needs && !hasQuote && qLabel.trim().length > 0;
+    if (withQuote && !(amount > 0)) return Alert.alert('Montant manquant', 'Indiquez le montant HT du devis.');
+    setBusy(true);
+    const ok = await attempt(async () => {
+      await api.saveReport(
+        r,
+        me!,
+        { diagnosis: diagnosis.trim(), advice: advice.split('\n').map((x) => x.trim()).filter(Boolean), urgency, needsIntervention: needs },
+        withQuote ? { label: qLabel.trim(), amountHT: amount } : undefined,
+      );
+      await refresh();
+    }, (m) => Alert.alert('Erreur', m));
+    setBusy(false);
+    if (ok) {
+      Alert.alert('Envoyé ✅', withQuote ? 'Compte rendu et devis envoyés au client.' : 'Compte rendu envoyé au client.');
+      back();
+    }
   };
 
   return (
-    <Screen title="Compte rendu" footer={<Btn label={needs ? 'Envoyer compte rendu + devis' : 'Envoyer le compte rendu'} onPress={save} disabled={!diagnosis} />}>
+    <Screen
+      title="Compte rendu"
+      footer={<Btn label={busy ? 'Envoi…' : needs && !hasQuote && qLabel ? 'Envoyer compte rendu + devis' : 'Envoyer le compte rendu'} onPress={save} disabled={!diagnosis.trim() || busy} />}
+    >
       <P muted>
         {r.clientName} · {r.symptomLabel}
       </P>
       <Gap />
       <H2>Diagnostic</H2>
-      <TextInput style={s.input} multiline value={diagnosis} onChangeText={setDiagnosis} />
+      <TextInput style={s.input} multiline value={diagnosis} onChangeText={setDiagnosis} placeholder={hint ? `Ex : ${hint.diagnosis}` : undefined} placeholderTextColor={C.muted} />
       <Gap />
       <H2>Gestes conseillés (un par ligne)</H2>
-      <TextInput style={s.input} multiline value={advice} onChangeText={setAdvice} />
+      <TextInput style={s.input} multiline value={advice} onChangeText={setAdvice} placeholder={hint ? `Ex : ${hint.advice[0]}` : undefined} placeholderTextColor={C.muted} />
       <Gap />
       <H2>Urgence</H2>
       <View style={{ flexDirection: 'row' }}>
@@ -376,12 +452,21 @@ export function E4Report({ requestId }: { requestId: string }) {
           <View style={[s.knob, needs && { alignSelf: 'flex-end' }]} />
         </View>
       </Pressable>
-      {needs ? (
+      {hasQuote ? (
         <Card>
-          <H2>Devis</H2>
-          <TextInput style={s.inputLine} value={qLabel} onChangeText={setQLabel} placeholder="Libellé" placeholderTextColor={C.muted} />
+          <H2>Devis envoyé</H2>
+          <P>{r.quote!.label}</P>
+          <P muted>
+            {r.quote!.amountHT} € HT · {r.quote!.status === 'signe' ? 'signé par le client' : 'en attente de signature'}
+          </P>
+        </Card>
+      ) : needs ? (
+        <Card>
+          <H2>Devis (facultatif)</H2>
+          <TextInput style={s.inputLine} value={qLabel} onChangeText={setQLabel} placeholder={hintQuote ? `Ex : ${hintQuote.label}` : 'Libellé'} placeholderTextColor={C.muted} />
           <TextInput style={s.inputLine} value={qAmount} onChangeText={setQAmount} keyboardType="decimal-pad" placeholder="Montant HT (€)" placeholderTextColor={C.muted} />
           <P muted>TTC : {((Number(qAmount.replace(',', '.')) || 0) * 1.2).toFixed(2)} € · export PDF au MVP</P>
+          <P muted>Sans devis, le client pourra en demander un en un clic.</P>
         </Card>
       ) : null}
     </Screen>
