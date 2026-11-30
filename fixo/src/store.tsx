@@ -142,6 +142,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => refresh().catch(() => undefined), 300);
     };
+    // Le jeton doit être connu du temps réel AVANT l'abonnement, sinon la RLS masque les événements.
+    if (session?.access_token) supabase.realtime.setAuth(session.access_token);
     const channel = supabase
       .channel(`requests-${me}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, later)
@@ -150,6 +152,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, refresh]);
 
   /* ---------- Navigation ---------- */
