@@ -370,8 +370,10 @@ export function E3Video({ requestId }: { requestId: string }) {
       remoteName={r?.clientName ?? 'Client'}
       remoteSubtitle={r?.symptomLabel ?? ''}
       defaultFacing="front"
+      side="expert"
+      requestId={requestId}
       remoteColor={C.primary}
-      banner="Vue client (caméra arrière) — simulée"
+      banner="Vue client (caméra arrière)"
       onHangUp={async (sec) => {
         const ok = await attempt(async () => {
           await api.endCall(requestId, sec);

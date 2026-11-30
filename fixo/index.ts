@@ -1,8 +1,14 @@
 import { registerRootComponent } from 'expo';
+import { canUseLiveKit } from './src/video/env';
 
-import App from './App';
+// LiveKit (WebRTC natif) n'est disponible que dans l'app de test EAS, pas dans Expo Go.
+if (canUseLiveKit) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@livekit/react-native').registerGlobals();
+}
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const App = require('./App').default;
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
 registerRootComponent(App);

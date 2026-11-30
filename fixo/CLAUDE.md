@@ -8,14 +8,15 @@ Cahier des charges : `docs/cahier-des-charges.md`. Voir aussi `AGENTS.md` (règl
 
 Nom de l'app : **allofix** (anciennement Fixo). Le dossier `fixo/` et le slug Expo `fixo` sont conservés : le slug est lié au projet EAS `@gato50/fixo`.
 
-App **branchée sur Supabase** (projet `qyzkknmmzbceoglugyck`), Expo SDK 58, TypeScript, compatible Expo Go. Visio et paiement encore **simulés**.
+App **branchée sur Supabase** (projet `qyzkknmmzbceoglugyck`), Expo SDK 58, TypeScript. Paiement encore **simulé**. Visio : **LiveKit** dans l'app de test EAS (profil `preview`), **simulée** dans Expo Go (`src/video/env.ts` → `canUseLiveKit`). Mise en place : `docs/VISIO.md`.
 
 - `App.tsx` : routeur maison (pile d'écrans en mémoire, bouton retour Android) ; écran de connexion si pas de session.
 - `src/lib/supabase.ts` : client Supabase (URL + clé publishable, session dans AsyncStorage). `src/lib/api.ts` : conversion base ⇄ app (statuts `en_attente` ⇄ `en attente`…) et toutes les actions (créer une demande + photos + paiement simulé, accepter, raccrocher, compte rendu, devis, signature, note).
 - `src/store.tsx` : session, rôle (le **mode client / expert vient du rôle du compte** dans `profiles`), demandes rechargées à chaque changement temps réel sur `requests`, profils. `attempt()` pour les actions réseau avec alerte d'erreur.
 - `src/data.ts` : catégories, symptômes (dangereux → C4), types, créneaux calculés (`upcomingSlots`).
 - `src/mockReport.ts` : exemples de diagnostic / devis, affichés seulement en placeholder dans E4.
-- `src/VideoCall.tsx` : visio **simulée** (vraie caméra locale via expo-camera, interlocuteur factice).
+- `src/VideoCall.tsx` : choisit `LiveCall` (`src/video/LiveCall.tsx`, LiveKit, chargé à la demande) ou la visio simulée (expo-camera). `registerGlobals()` LiveKit appelé dans `index.ts` hors Expo Go. Jeton via l'Edge Function `supabase/functions/livekit-token` (salle `request-<id>`, statut `en_visio` requis).
+- Natif : plugins `@livekit/react-native-expo-plugin` + `@config-plugins/react-native-webrtc` ; `eas.json` (`development`, `preview` → canal `preview`, `production`) ; bundle id `com.bornesandco.allofix`. Toute nouvelle dépendance native impose de refabriquer l'app de test (et d'augmenter `version` pour changer de runtime).
 - `src/screens/auth.tsx` : connexion / inscription e-mail. `client.tsx` : C1 à C11 + `PrepCall`. `expert.tsx` : E0 (tableau de bord, statistiques réelles) puis E1 à E4. `profile.tsx` : `EP` / `CP` (+ déconnexion).
 - Cycle : le client paie (simulé, RPC `simulate_payment`) → l'expert voit la demande en temps réel (E1) → accepte (statut `en visio`) → la salle d'attente du client s'ouvre → l'expert raccroche (`calls` + `terminée`) → rédige le compte rendu (+ devis) → le client le voit, demande un devis (`request_quote`), signe (`sign_quote`), note.
 - Thème (`src/ui.tsx`) : bleu `primary` pour les boutons ; orange `accent` réservé aux éléments humains (avatar, étoiles, étapes). Icônes : `@expo/vector-icons`.
@@ -40,7 +41,7 @@ puis ouvrir `exp://u.expo.dev/<projectId>/group/<updateGroupId>` dans Expo Go (o
 
 1. Expo Router (`src/app/`) à la place du routeur maison.
 2. Supabase : fait (schéma, RLS, Auth e-mail, photos, temps réel). Reste : connexion Apple / Google, suppression RGPD des photos.
-3. Visio réelle (Daily / LiveKit / Agora) → development build EAS, plus Expo Go.
+3. Visio réelle : LiveKit intégré (voir `docs/VISIO.md`) ; reste à valider sur appareils réels.
 4. Stripe PaymentSheet (empreinte avant l'appel, débit après, remboursement si devis signé).
 5. Expo Notifications (alerte expert à chaque nouvelle demande), export PDF du devis.
 

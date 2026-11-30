@@ -4,17 +4,9 @@ import { CameraType, CameraView, useCameraPermissions, useMicrophonePermissions 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, C, fmtTime } from './ui';
 
-// Visio SIMULÉE : la caméra locale est réelle (expo-camera, OK dans Expo Go),
-// l'interlocuteur est un placeholder. La vraie visio (Daily / LiveKit) demandera un development build.
-export function VideoCall({
-  remoteName,
-  remoteSubtitle,
-  defaultFacing,
-  onHangUp,
-  banner,
-  remoteColor = C.accent,
-  remotePhoto,
-}: {
+import { canUseLiveKit } from './video/env';
+
+export type VideoCallProps = {
   remoteColor?: string;
   remotePhoto?: string;
   remoteName: string;
@@ -22,7 +14,33 @@ export function VideoCall({
   defaultFacing: CameraType;
   onHangUp: (seconds: number) => void;
   banner?: string;
-}) {
+  /** Demande concernée : nécessaire pour la vraie visio (salle LiveKit « request-<id> »). */
+  requestId?: string;
+  /** Côté client : on voit en grand sa propre caméra (ce qu'on filme). Côté expert : la caméra du client. */
+  side: 'client' | 'expert';
+};
+
+/** Vraie visio LiveKit dans l'app de test ; visio simulée dans Expo Go. */
+export function VideoCall(props: VideoCallProps) {
+  if (canUseLiveKit && props.requestId) {
+    // Chargé à la demande : le module natif n'existe pas dans Expo Go.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { LiveCall } = require('./video/LiveCall') as typeof import('./video/LiveCall');
+    return <LiveCall {...props} requestId={props.requestId} />;
+  }
+  return <SimulatedCall {...props} />;
+}
+
+// Visio SIMULÉE : la caméra locale est réelle (expo-camera, OK dans Expo Go), l'interlocuteur est un placeholder.
+function SimulatedCall({
+  remoteName,
+  remoteSubtitle,
+  defaultFacing,
+  onHangUp,
+  banner,
+  remoteColor = C.accent,
+  remotePhoto,
+}: VideoCallProps) {
   const insets = useSafeAreaInsets();
   const [perm, requestPerm] = useCameraPermissions();
   const [micPerm, requestMic] = useMicrophonePermissions();
@@ -87,7 +105,7 @@ export function VideoCall({
   );
 }
 
-function Ctrl({ label, sub, onPress, off }: { label: string; sub: string; onPress: () => void; off?: boolean }) {
+export function Ctrl({ label, sub, onPress, off }: { label: string; sub: string; onPress: () => void; off?: boolean }) {
   return (
     <Pressable onPress={onPress} style={{ alignItems: 'center' }}>
       <View style={[s.ctrl, off && { backgroundColor: 'rgba(255,255,255,0.85)' }]}>
@@ -98,7 +116,7 @@ function Ctrl({ label, sub, onPress, off }: { label: string; sub: string; onPres
   );
 }
 
-const s = StyleSheet.create({
+export const callStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
   noCam: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.dark },
   noCamText: { color: '#CBD5E1', fontSize: 16 },
@@ -117,3 +135,4 @@ const s = StyleSheet.create({
   ctrlSub: { color: '#fff', fontSize: 11, marginTop: 4 },
   hang: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '135deg' }], marginBottom: 14 },
 });
+const s = callStyles;

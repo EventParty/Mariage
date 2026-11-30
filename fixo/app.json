@@ -7,7 +7,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.bornesandco.allofix"
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +23,8 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "package": "com.bornesandco.allofix"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -43,7 +45,16 @@
           "cameraPermission": "allofix utilise la caméra pour photographier la panne."
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "android": {
+            "audioType": "communication"
+          }
+        }
+      ],
+      "@config-plugins/react-native-webrtc"
     ],
     "extra": {
       "eas": {

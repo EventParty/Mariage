@@ -661,6 +661,8 @@ export function C9Video() {
       remoteSubtitle={expert.company}
       remotePhoto={expert.photoUri}
       defaultFacing="back"
+      side="client"
+      requestId={activeId}
       banner="Montrez-moi le tableau, sans l’ouvrir 👍"
       onHangUp={() => (activeId ? reset({ name: 'C10', requestId: activeId }) : reset({ name: 'C1' }))}
     />

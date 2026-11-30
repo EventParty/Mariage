@@ -318,6 +318,28 @@ export async function rateExpert(req: Request, me: string, stars: number, commen
   if (error) throw error;
 }
 
+/* ---------- Visio (LiveKit) ---------- */
+
+/**
+ * Jeton d'accès à la salle LiveKit de la demande, délivré par l'Edge Function « livekit-token »
+ * (vérifie que l'utilisateur est le client de la demande ou l'expert, et que la visio est ouverte).
+ */
+export async function fetchVideoToken(requestId: string): Promise<{ token: string; url: string }> {
+  const { data, error } = await supabase.functions.invoke('livekit-token', { body: { requestId } });
+  if (error) {
+    let msg = error.message;
+    try {
+      const body = await (error as any).context?.json?.();
+      if (body?.error) msg = body.error;
+    } catch {
+      // corps illisible : on garde le message générique
+    }
+    throw new Error(msg);
+  }
+  if (!data?.token || !data?.url) throw new Error('Réponse du serveur de visio invalide.');
+  return data as { token: string; url: string };
+}
+
 /** Message d'erreur lisible pour l'utilisateur. */
 export function errorMessage(e: unknown): string {
   const m = (e as any)?.message ?? String(e);
@@ -325,6 +347,7 @@ export function errorMessage(e: unknown): string {
   if (/Email not confirmed/i.test(m)) return 'Confirmez d’abord votre e-mail (lien reçu par mail).';
   if (/User already registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
   if (/Password should be at least/i.test(m)) return 'Le mot de passe doit contenir au moins 6 caractères.';
+  if (/Function not found|404/i.test(m)) return 'Le service de visio n’est pas encore installé sur le serveur (fonction livekit-token).';
   if (/network|fetch/i.test(m)) return 'Pas de connexion internet.';
   return m;
 }
