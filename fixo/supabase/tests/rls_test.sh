@@ -1,0 +1,72 @@
+#!/bin/bash
+D=${PGHOST_DIR:?dossier du socket PostgreSQL local}
+Q() { psql -h $D -p 54329 -U postgres -d allofix -X -q -t -A -v ON_ERROR_STOP=1 "$@"; }
+A=$(Q -c "insert into auth.users(email,raw_user_meta_data) values('a@test.fr','{\"full_name\":\"Client A\"}') returning id" | head -1)
+B=$(Q -c "insert into auth.users(email) values('b@test.fr') returning id" | head -1)
+X=$(Q -c "insert into auth.users(email) values('alex@bornesandco.fr') returning id" | head -1)
+pass=0; fail=0
+as() { local uid=$1; shift; Q -c "begin; set local role authenticated; set local request.jwt.claim.sub='$uid'; set local request.jwt.claim.role='authenticated'; $*; commit;" 2>&1; }
+expect_ok()  { local name=$1; shift; out=$("$@"); if [ $? -eq 0 ]; then pass=$((pass+1)); echo "OK    $name ${out:+→ $(echo $out|tr '\n' ' ')}"; else fail=$((fail+1)); echo "FAIL  $name (attendu OK) : $out"; fi; }
+expect_err() { local name=$1; shift; out=$("$@"); if [ $? -ne 0 ]; then pass=$((pass+1)); echo "OK    $name (refusé : $(echo "$out" | grep -o 'ERROR:.*' | head -1 | cut -c1-80))"; else fail=$((fail+1)); echo "FAIL  $name (attendu REFUS) : $out"; fi; }
+expect_eq()  { local name=$1 want=$2; shift 2; out=$("$@" | grep -v '^$' | grep -v BEGIN | grep -v COMMIT | tail -1); if [ "$out" == "$want" ]; then pass=$((pass+1)); echo "OK    $name = $out"; else fail=$((fail+1)); echo "FAIL  $name : attendu $want, obtenu '$out'"; fi; }
+
+echo "--- Profils"
+expect_eq  "profil créé à l'inscription (nom repris)" "Client A" Q -c "select full_name from profiles where id='$A'"
+expect_ok  "promotion d'Alex en expert depuis l'éditeur SQL" Q -c "update profiles set role='expert', full_name='Alex', company='Bornes&Co', categories='{elec,vmc,borne}', available=true where id='$X'"
+expect_err "A ne peut pas se promouvoir expert" as $A "update profiles set role='expert' where id='$A'"
+expect_ok  "A modifie son téléphone" as $A "update profiles set phone='0612345678' where id='$A'"
+expect_eq  "B ne voit pas le profil de A" 0 as $B "select count(*) from profiles where id='$A'"
+expect_eq  "B voit le profil de l'expert" 1 as $B "select count(*) from profiles where id='$X'"
+expect_eq  "B ne peut pas modifier le profil de A (0 ligne)" 0 as $B "with u as (update profiles set phone='x' where id='$A' returning 1) select count(*) from u"
+
+echo "--- Demandes"
+R=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label,details) values('$A','borne','charge','Ma borne ne charge plus','{\"Depuis aujourd’hui\"}') returning id" | grep -E '^[0-9a-f-]{36}$')
+R2=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Mon disjoncteur saute') returning id" | grep -E '^[0-9a-f-]{36}$')
+[ -n "$R" ] && [ -n "$R2" ] && { pass=$((pass+1)); echo "OK    A crée 2 demandes"; } || { fail=$((fail+1)); echo "FAIL  création demandes"; }
+expect_err "A ne peut pas créer une demande au nom de B" as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$B','elec','x','x')"
+expect_err "A ne peut pas créer une demande déjà payée" as $A "insert into requests(client_id,category,symptom_id,symptom_label,status) values('$A','elec','x','x','payee')"
+expect_err "4 photos refusées" as $A "update requests set photos='{a,b,c,d}' where id='$R'"
+expect_ok  "A modifie sa demande en brouillon" as $A "update requests set description='Voyant rouge' where id='$R'"
+expect_eq  "B ne voit pas les demandes de A" 0 as $B "select count(*) from requests"
+expect_eq  "l'expert voit les demandes de A" 2 as $X "select count(*) from requests"
+expect_ok  "serveur : paiement OK → demande en attente" Q -c "update requests set status='en_attente' where id='$R'"
+expect_err "A ne peut pas passer sa demande en terminée" as $A "update requests set status='terminee' where id='$R'"
+expect_err "A ne peut plus modifier le texte après paiement" as $A "update requests set description='autre' where id='$R'"
+expect_ok  "A annule son autre demande" as $A "update requests set status='annulee' where id='$R2'"
+expect_ok  "l'expert accepte et lance la visio" as $X "update requests set status='en_visio', expert_id='$X' where id='$R'"
+expect_eq  "l'expert lit le profil de son client" 1 as $X "select count(*) from profiles where id='$A'"
+
+echo "--- Visio, compte rendu, devis"
+expect_ok  "l'expert enregistre l'appel" as $X "insert into calls(request_id,started_at,ended_at) values('$R', now()-interval '8 min', now())"
+expect_eq  "durée calculée" 480 Q -c "select duration_seconds from calls where request_id='$R'"
+expect_ok  "l'expert rédige le compte rendu" as $X "insert into reports(request_id,expert_id,diagnosis,advice,urgency,needs_intervention) values('$R','$X','Défaut de communication','{Réarmer}','moyenne',true)"
+expect_err "A ne peut pas écrire de compte rendu" as $A "insert into reports(request_id,expert_id,diagnosis) values('$R2','$A','x')"
+expect_eq  "A lit son compte rendu" 1 as $A "select count(*) from reports where request_id='$R'"
+expect_eq  "B ne lit pas le compte rendu de A" 0 as $B "select count(*) from reports"
+Qid=$(as $X "update requests set status='devis_demande' where id='$R'; insert into quotes(request_id,expert_id,label,amount_ht_cents) values('$R','$X','Réparation borne',18000) returning id" | grep -E '^[0-9a-f-]{36}$')
+[ -n "$Qid" ] && { pass=$((pass+1)); echo "OK    l'expert crée le devis"; } || { fail=$((fail+1)); echo "FAIL  devis"; }
+expect_err "B ne peut pas signer le devis de A" as $B "select sign_quote('$Qid')"
+expect_eq  "A ne peut pas modifier le montant du devis (0 ligne)" 0 as $A "with u as (update quotes set amount_ht_cents=1 where id='$Qid' returning 1) select count(*) from u"
+expect_eq  "…le montant est inchangé" 18000 Q -c "select amount_ht_cents from quotes where id='$Qid'"
+expect_ok  "A signe le devis" as $A "select sign_quote('$Qid')"
+expect_eq  "demande passée en devis_signe" devis_signe Q -c "select status from requests where id='$R'"
+expect_err "le devis ne peut pas être signé deux fois" as $A "select sign_quote('$Qid')"
+
+echo "--- Paiements et notes"
+expect_err "A ne peut pas écrire de paiement" as $A "insert into payments(request_id,amount_cents) values('$R',0)"
+expect_ok  "serveur : empreinte puis remboursement" Q -c "insert into payments(request_id,stripe_payment_intent_id,amount_cents,status) values('$R','pi_test',2500,'rembourse')"
+expect_eq  "A voit son paiement" 1 as $A "select count(*) from payments"
+expect_eq  "B ne voit pas le paiement" 0 as $B "select count(*) from payments"
+expect_err "A ne peut pas noter une demande annulée" as $A "insert into ratings(request_id,client_id,expert_id,stars) values('$R2','$A','$X',5)"
+expect_err "B ne peut pas noter la demande de A" as $B "insert into ratings(request_id,client_id,expert_id,stars) values('$R','$B','$X',1)"
+expect_err "6 étoiles refusées" as $A "insert into ratings(request_id,client_id,expert_id,stars) values('$R','$A','$X',6)"
+expect_ok  "A note l'expert" as $A "insert into ratings(request_id,client_id,expert_id,stars,comment) values('$R','$A','$X',5,'Top')"
+expect_eq  "note moyenne publique" "$X|5.0|1" as $B "select expert_id||'|'||rating||'|'||reviews from expert_ratings"
+
+echo "--- Photos (stockage)"
+expect_ok  "A dépose une photo dans son dossier" as $A "insert into storage.objects(bucket_id,name) values('request-photos','$A/$R/1.jpg')"
+expect_err "A ne peut pas déposer dans le dossier de B" as $A "insert into storage.objects(bucket_id,name) values('request-photos','$B/x/1.jpg')"
+expect_eq  "B ne voit pas la photo de A" 0 as $B "select count(*) from storage.objects"
+expect_eq  "l'expert voit la photo" 1 as $X "select count(*) from storage.objects"
+
+echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

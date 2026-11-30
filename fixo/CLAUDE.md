@@ -41,7 +41,7 @@ puis ouvrir `exp://u.expo.dev/<projectId>/group/<updateGroupId>` dans Expo Go (o
 ## Prochaines étapes (dans l'ordre)
 
 1. Expo Router (`src/app/`) à la place du routeur maison.
-2. Supabase : Auth, tables `profiles`, `requests`, `calls`, `reports`, `quotes`, `payments`, `ratings`, RLS par rôle, Storage pour les photos, Realtime pour la file expert.
+2. Supabase : schéma prêt et testé dans `supabase/` (voir `supabase/README.md`) ; reste à brancher l'app (supabase-js, Auth). Tables `profiles`, `requests`, `calls`, `reports`, `quotes`, `payments`, `ratings`, RLS par rôle, Storage pour les photos, Realtime pour la file expert.
 3. Visio réelle (Daily / LiveKit / Agora) → development build EAS, plus Expo Go.
 4. Stripe PaymentSheet (empreinte avant l'appel, débit après, remboursement si devis signé).
 5. Expo Notifications (alerte expert à chaque nouvelle demande), export PDF du devis.

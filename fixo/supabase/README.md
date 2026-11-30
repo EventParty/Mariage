@@ -1,0 +1,62 @@
+# Base de données Supabase — allofix
+
+Le schéma complet est dans `migrations/20261130000000_init.sql` :
+
+- 7 tables : `profiles`, `requests`, `calls`, `reports`, `quotes`, `payments`, `ratings`, plus la vue `expert_ratings` (note moyenne) ;
+- sécurité RLS par rôle client / expert ;
+- bucket privé `request-photos` pour les photos ;
+- temps réel sur `requests`.
+
+## Installer (10 minutes, depuis ton PC)
+
+1. **Créer le projet**
+   - Va sur https://supabase.com/dashboard, puis **New project**.
+   - Nom : `allofix`. Région : **Paris (eu-west-3)**, pour le RGPD.
+   - Choisis un mot de passe de base de données et garde-le de côté.
+2. **Lancer le script**
+   - Ouvre **SQL Editor**, puis **New query**.
+   - Colle tout le contenu de `migrations/20261130000000_init.sql` et clique sur **Run**.
+   - Le résultat attendu est « Success. No rows returned ».
+3. **Créer le compte expert**
+   - Dans **Authentication**, puis **Users**, clique sur **Add user**.
+   - Saisis l'e-mail d'Alex et un mot de passe, et coche « Auto Confirm User ».
+   - De retour dans le **SQL Editor**, exécute la requête suivante :
+     ```sql
+     update public.profiles
+     set role = 'expert', full_name = 'Alex', company = 'Bornes&Co',
+         title = 'Électricien IRVE Q1/Q2', categories = '{elec,vmc,borne}',
+         zone = 'Lyon et alentours (30 km)', available = true
+     where email = 'EMAIL_D_ALEX';
+     ```
+4. **Récupérer les clés pour l'app**
+   - Ouvre **Project Settings**, puis **API**.
+   - Copie le **Project URL** et la clé **anon / publishable**. Elles ne sont pas secrètes : la RLS protège les données.
+   - Ne mets **jamais** la clé `service_role` dans l'app.
+
+## Règles appliquées (vérifiées par `tests/rls_test.sh`, 46 tests)
+
+| Qui | Peut | Ne peut pas |
+|---|---|---|
+| Client | Créer et modifier ses demandes tant qu'elles sont en brouillon, les annuler avant la visio, lire ses comptes rendus, devis et paiements, signer un devis (`sign_quote`), noter une visio terminée, déposer des photos dans son dossier | Voir les données d'un autre client, changer son rôle, faire avancer le statut, modifier un devis, écrire un paiement |
+| Expert | Voir et traiter toutes les demandes (MVP : un seul expert), lire le profil de ses clients et leurs photos, écrire appels, comptes rendus et devis | Écrire un paiement |
+| Serveur (`service_role`, Edge Functions / webhooks Stripe) | Tout : passer une demande en `payee` / `en_attente` après l'empreinte, écrire les paiements, rembourser | — |
+
+**Statuts d'une demande** :
+- parcours normal : `brouillon` → `payee` → `en_attente` → `acceptee` → `en_visio` → `terminee` → `devis_demande` → `devis_signe` ;
+- issues possibles en cours de route : `annulee` ou `remboursee`.
+
+## Relancer les tests en local
+
+Il faut un PostgreSQL 15 ou plus récent, avec une base vide nommée `allofix` :
+
+```bash
+psql -d allofix -f tests/supabase_stub.sql           # imite auth, storage et les rôles Supabase
+psql -d allofix -f migrations/20261130000000_init.sql
+PGHOST_DIR=/chemin/du/socket ./tests/rls_test.sh
+```
+
+## Reste à faire
+
+- Brancher l'app : `@supabase/supabase-js`, connexion, puis remplacer les données fictives.
+- Edge Function Stripe : empreinte, débit et remboursement, qui écrivent `payments` et les statuts.
+- RGPD : supprimer les photos après un délai défini (tâche planifiée `pg_cron`).
