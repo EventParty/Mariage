@@ -43,6 +43,8 @@ export type DbProfile = {
   visio_price_cents: number;
   available: boolean;
   photo_url: string | null;
+  terms_version: string | null;
+  terms_accepted_at: string | null;
 };
 
 export const toClientProfile = (p: DbProfile): ClientProfile => ({
@@ -316,6 +318,51 @@ export async function rateExpert(req: Request, me: string, stars: number, commen
   if (!req.expertId) throw new Error('Aucun expert sur cette demande');
   const { error } = await supabase.from('ratings').insert({ request_id: req.id, client_id: me, expert_id: req.expertId, stars, comment });
   if (error) throw error;
+}
+
+/* ---------- RGPD ---------- */
+
+export async function acceptTerms(version: string) {
+  const { error } = await supabase.rpc('accept_terms', { version });
+  if (error) throw error;
+}
+
+/** Toutes les données du compte, lisibles (droit d'accès et à la portabilité). */
+export async function exportMyData(me: string) {
+  const [{ data: profile }, { data: requests }, { data: payments }] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', me).maybeSingle(),
+    supabase
+      .from('requests')
+      .select('*, reports(*), quotes(*), ratings(*), calls(started_at, ended_at, duration_seconds)')
+      .eq('client_id', me)
+      .order('created_at', { ascending: false }),
+    supabase.from('payments').select('request_id, amount_cents, status, created_at'),
+  ]);
+  return {
+    exporte_le: new Date().toISOString(),
+    profil: profile,
+    demandes: requests ?? [],
+    paiements: payments ?? [],
+    note: 'Export Dépanéo (RGPD, art. 15 et 20). Les photos sont accessibles depuis l’app tant qu’elles sont conservées.',
+  };
+}
+
+/** Supprime les photos du client (Storage), puis le compte (RPC, cascade sur toutes ses données). */
+export async function deleteMyAccount(me: string) {
+  const bucket = supabase.storage.from('request-photos');
+  const { data: folders } = await bucket.list(me, { limit: 1000 });
+  const paths: string[] = [];
+  for (const f of folders ?? []) {
+    const { data: files } = await bucket.list(`${me}/${f.name}`, { limit: 100 });
+    for (const x of files ?? []) paths.push(`${me}/${f.name}/${x.name}`);
+  }
+  if (paths.length) {
+    const { error } = await bucket.remove(paths);
+    if (error) throw error;
+  }
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) throw error;
+  await supabase.auth.signOut();
 }
 
 /* ---------- Visio (LiveKit) ---------- */

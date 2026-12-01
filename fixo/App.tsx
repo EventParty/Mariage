@@ -20,12 +20,13 @@ import {
   PrepCall,
 } from './src/screens/client';
 import { ActivityIndicator, View } from 'react-native';
-import { AuthScreen } from './src/screens/auth';
+import { AuthScreen, TermsGate } from './src/screens/auth';
+import { LegalScreen } from './src/screens/legal';
 import { ClientProfileScreen, ExpertProfileScreen } from './src/screens/profile';
 import { E0Dashboard, E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
 
 function Router() {
-  const { route, canGoBack, back, booting, session, role } = useStore();
+  const { route, canGoBack, back, booting, session, role, needsTerms } = useStore();
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -53,6 +54,14 @@ function Router() {
       </>
     );
   }
+  if (needsTerms) {
+    return (
+      <>
+        <StatusBar style="dark" />
+        <TermsGate />
+      </>
+    );
+  }
 
   const video = route.name === 'C9' || route.name === 'E3';
   return (
@@ -75,6 +84,7 @@ function Router() {
           case 'E0': return <E0Dashboard />;
           case 'EP': return <ExpertProfileScreen />;
           case 'CP': return <ClientProfileScreen />;
+          case 'LEGAL': return <LegalScreen key={route.doc} doc={route.doc} />;
           case 'E1': return <E1Queue />;
           case 'E2': return <E2Detail requestId={route.requestId} />;
           case 'E3': return <E3Video requestId={route.requestId} />;

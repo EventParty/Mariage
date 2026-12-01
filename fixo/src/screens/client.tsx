@@ -17,6 +17,7 @@ import {
 } from '../data';
 import * as api from '../lib/api';
 import { attempt, useExpert, useRequest, useStore } from '../store';
+import { LegalLinks } from './legal';
 import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ago, fmtTime } from '../ui';
 import { VideoCall } from '../VideoCall';
 
@@ -167,6 +168,7 @@ export function C1Home() {
         <Ionicons name="construct-outline" size={16} color={C.primary} />
         <Text style={st.expertLinkText}>Je suis un expert</Text>
       </Pressable>
+      <LegalLinks onOpen={(doc) => push({ name: 'LEGAL', doc })} />
     </Screen>
   );
 }
@@ -511,6 +513,11 @@ export function C7Payment() {
       <Check checked={waiver} onPress={() => setWaiver(!waiver)}>
         Je demande l’exécution immédiate du service et renonce expressément à mon droit de rétractation.
       </Check>
+      <Pressable onPress={() => push({ name: 'LEGAL', doc: 'terms' })} hitSlop={6} accessibilityRole="link">
+        <Text style={{ color: C.muted, fontSize: 13, lineHeight: 19 }}>
+          En validant, vous acceptez les <Text style={{ textDecorationLine: 'underline', color: C.primary }}>conditions générales de vente</Text>.
+        </Text>
+      </Pressable>
     </Screen>
   );
 }

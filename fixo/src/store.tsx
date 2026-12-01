@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { CLIENT, CategoryId, ClientProfile, EXPERT, ExpertProfile, Request } from './data';
+import { LEGAL_VERSION } from './legal';
 import * as api from './lib/api';
 import { supabase } from './lib/supabase';
 
@@ -20,6 +21,7 @@ export type Route =
   | { name: 'E0' }
   | { name: 'EP' }
   | { name: 'CP' }
+  | { name: 'LEGAL'; doc: 'mentions' | 'privacy' | 'terms' }
   | { name: 'E1' }
   | { name: 'E2'; requestId: string }
   | { name: 'E3'; requestId: string }
@@ -64,6 +66,10 @@ type Store = {
   client: ClientProfile;
   setClient: (p: ClientProfile) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Vrai si le compte n'a pas accepté la version en vigueur des CGU / de la politique. */
+  needsTerms: boolean;
+  acceptTerms: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -79,6 +85,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [activeId, setActiveId] = useState<string | undefined>();
   const [expert, setExpertState] = useState<ExpertProfile>({ ...EXPERT, name: '…', company: '', bio: '' });
   const [client, setClientState] = useState<ClientProfile>(CLIENT);
+  const [termsVersion, setTermsVersion] = useState<string | null | undefined>();
   const me = session?.user.id;
   const mode: Mode = role === 'expert' ? 'expert' : 'client';
 
@@ -104,6 +111,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const [profile, exp, list] = await Promise.all([api.fetchMyProfile(uid), api.fetchExpert(), api.fetchRequests(uid)]);
       if (profile) {
         setRole(profile.role);
+        setTermsVersion('terms_version' in profile ? profile.terms_version : undefined);
         setClientState(api.toClientProfile(profile));
       }
       if (exp) setExpertState(exp);
@@ -117,6 +125,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!me) {
       setRole(undefined);
+      setTermsVersion(undefined);
       setRequests([]);
       setClientState(CLIENT);
       return;
@@ -126,6 +135,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const profile = await api.fetchMyProfile(me).catch(() => null);
       if (cancelled) return;
       setRole(profile?.role ?? 'client');
+      // Colonne absente (migration RGPD pas encore exécutée) : on ne bloque pas l'utilisateur.
+      setTermsVersion(profile && 'terms_version' in profile ? profile.terms_version : undefined);
       setStack([{ name: profile?.role === 'expert' ? 'E0' : 'C1' }]);
       await refresh().catch(() => undefined);
     })();
@@ -224,6 +235,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setActiveId(undefined);
   }, []);
 
+  const acceptTerms = useCallback(async () => {
+    await api.acceptTerms(LEGAL_VERSION);
+    setTermsVersion(LEGAL_VERSION);
+  }, []);
+
+  const deleteAccount = useCallback(async () => {
+    if (!me) return;
+    await api.deleteMyAccount(me);
+    setStack([{ name: 'C1' }]);
+    setDraftState({});
+    setActiveId(undefined);
+  }, [me]);
+
+  const needsTerms = !!me && termsVersion !== undefined && termsVersion !== LEGAL_VERSION;
+
   const value = useMemo<Store>(
     () => ({
       booting,
@@ -252,8 +278,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       client,
       setClient,
       signOut,
+      needsTerms,
+      acceptTerms,
+      deleteAccount,
     }),
-    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, client, setClient, signOut],
+    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

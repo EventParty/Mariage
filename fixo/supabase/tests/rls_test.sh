@@ -88,4 +88,17 @@ expect_ok  "l'expert dépose sa photo" as $X "insert into storage.objects(bucket
 expect_err "A ne peut pas déposer dans le dossier de l'expert" as $A "insert into storage.objects(bucket_id,name) values('avatars','$X/x.jpg')"
 expect_eq  "A voit la photo de l'expert" 1 as $A "select count(*) from storage.objects where bucket_id='avatars'"
 
+echo "--- RGPD : consentement et suppression de compte"
+C=$(Q -c "insert into auth.users(email,raw_user_meta_data) values('c@test.fr','{\"full_name\":\"Client C\",\"terms_version\":\"2026-12-01\"}') returning id" | head -1)
+expect_eq  "consentement enregistré à l'inscription" "2026-12-01|true" Q -c "select terms_version||'|'||(terms_accepted_at is not null) from profiles where id='$C'"
+expect_err "le client ne peut pas falsifier sa date d'acceptation" as $C "update profiles set terms_accepted_at='2020-01-01' where id='$C'"
+expect_ok  "accept_terms enregistre une nouvelle version" as $A "select accept_terms('2026-12-01')"
+expect_eq  "…pour A uniquement" "2026-12-01" Q -c "select terms_version from profiles where id='$A'"
+expect_err "l'expert ne peut pas supprimer son compte depuis l'app" as $X "select delete_my_account()"
+RC=$(as $C "insert into requests(client_id,category,symptom_id,symptom_label) values('$C','elec','x','Demande de C') returning id" | grep -E '^[0-9a-f-]{36}$')
+expect_ok  "C supprime son compte" as $C "select delete_my_account()"
+expect_eq  "compte Auth supprimé" 0 Q -c "select count(*) from auth.users where id='$C'"
+expect_eq  "profil et demandes de C supprimés" "0|0" Q -c "select (select count(*) from profiles where id='$C')||'|'||(select count(*) from requests where client_id='$C')"
+expect_eq  "les données de A sont intactes" 3 Q -c "select count(*) from requests where client_id='$A'"
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

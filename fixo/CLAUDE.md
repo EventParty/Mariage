@@ -20,6 +20,7 @@ App **branchée sur Supabase** (projet `qyzkknmmzbceoglugyck`), Expo SDK 58, Typ
 - `src/screens/auth.tsx` : connexion / inscription e-mail. `client.tsx` : C1 à C11 + `PrepCall`. `expert.tsx` : E0 (tableau de bord, statistiques réelles) puis E1 à E4. `profile.tsx` : `EP` / `CP` (+ déconnexion).
 - Cycle : le client paie (simulé, RPC `simulate_payment`) → l'expert voit la demande en temps réel (E1) → accepte (statut `en visio`) → la salle d'attente du client s'ouvre → l'expert raccroche (`calls` + `terminée`) → rédige le compte rendu (+ devis) → le client le voit, demande un devis (`request_quote`), signe (`sign_quote`), note.
 - Thème (`src/ui.tsx`) : bleu `primary` pour les boutons ; orange `accent` réservé aux éléments humains (avatar, étoiles, étapes). Icônes : `@expo/vector-icons`.
+- RGPD : textes juridiques dans `src/legal.ts` (brouillons, `COMPANY` à compléter, `LEGAL_VERSION` à changer à chaque évolution → réacceptation via `TermsGate`), écrans `src/screens/legal.tsx`, export / suppression de compte dans « Mon profil », purge nocturne `supabase/functions/purge-data`. Détails et registre des traitements : `docs/RGPD.md`.
 - Base : `supabase/migrations/*.sql` (à exécuter dans l'ordre dans le SQL Editor), tests RLS locaux `supabase/tests/`. Voir `supabase/README.md`.
 
 ## Lancer
