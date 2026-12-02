@@ -3,6 +3,10 @@ import { BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+
+// L'écran de démarrage reste affiché jusqu'au chargement de la police du logo (puis l'écran de chargement prend le relais).
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
 import { StoreProvider, useStore } from './src/store';
 import {
@@ -22,6 +26,7 @@ import {
 import { ActivityIndicator, View } from 'react-native';
 import { AuthScreen, TermsGate } from './src/screens/auth';
 import { LegalScreen } from './src/screens/legal';
+import { Logo } from './src/ui';
 import { ClientProfileScreen, ExpertProfileScreen } from './src/screens/profile';
 import { E0Dashboard, E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
 
@@ -39,10 +44,14 @@ function Router() {
     return () => sub.remove();
   }, [canGoBack, back]);
 
+  // Prend le relais de l'écran de démarrage natif (même fond blanc, même logo) pendant le chargement de la session.
   if (booting || (session && !role)) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5F7FA' }}>
-        <ActivityIndicator size="large" color="#0A5BFF" />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
+        <View style={{ transform: [{ scale: 1.6 }] }}>
+          <Logo />
+        </View>
+        <ActivityIndicator size="small" color="#1D4ED8" style={{ marginTop: 36 }} />
       </View>
     );
   }
@@ -98,7 +107,11 @@ function Router() {
 export default function App() {
   // Police du logo ; en cas d'erreur de chargement, on affiche l'app avec la police système.
   const [fontsLoaded, fontError] = useFonts({ PlusJakartaSans_800ExtraBold });
-  if (!fontsLoaded && !fontError) return null;
+  const ready = fontsLoaded || !!fontError;
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+  if (!ready) return null;
   return (
     <SafeAreaProvider>
       <StoreProvider>
