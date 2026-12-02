@@ -16,7 +16,7 @@ const euros = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\
 
 export function E0Dashboard() {
   const expert = useExpert();
-  const { requests, push, expertAvailable, setExpertAvailable } = useStore();
+  const { requests, push, reset, expertAvailable, setExpertAvailable } = useStore();
 
   // Statistiques calculées sur les demandes réelles (Supabase).
   const now = new Date();
@@ -49,7 +49,7 @@ export function E0Dashboard() {
 
   return (
     <Screen title="Tableau de bord">
-      <Pressable onPress={() => push({ name: 'EP' })} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }} accessibilityLabel="Mon profil">
+      <Pressable onPress={() => reset({ name: 'EP' })} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }} accessibilityLabel="Mon profil">
         <Avatar initial={expert.name[0]} size={48} uri={expert.photoUri} />
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={{ fontWeight: '800', fontSize: 18, color: C.text }}>Bonjour {expert.name}</Text>
@@ -62,7 +62,7 @@ export function E0Dashboard() {
       </Pressable>
 
       {/* Raccourcis */}
-      <Card onPress={() => push({ name: 'E1' })} style={{ backgroundColor: C.primary, borderColor: C.primary }}>
+      <Card onPress={() => reset({ name: 'E1' })} style={{ backgroundColor: C.primary, borderColor: C.primary }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Ionicons name="list-outline" size={24} color="#fff" />
           <View style={{ flex: 1, marginLeft: 12 }}>

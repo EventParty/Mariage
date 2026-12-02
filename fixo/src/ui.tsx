@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useExpert, useStore } from './store';
+import { isTabRoot, useExpert, useStore } from './store';
 
 export const C = {
   bg: '#F5F7FA',
@@ -47,7 +47,9 @@ export function Screen({
   right?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const { canGoBack, back, mode } = useStore();
+  const { canGoBack, back, mode, route } = useStore();
+  // La barre d'onglets gère déjà la marge du bas (encoche / barre d'accueil iPhone).
+  const tabRoot = isTabRoot(route);
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
       <View style={s.header}>
@@ -77,7 +79,7 @@ export function Screen({
       ) : (
         <View style={[s.content, { flex: 1 }]}>{children}</View>
       )}
-      {footer ? <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>{footer}</View> : null}
+      {footer ? <View style={[s.footer, { paddingBottom: (tabRoot ? 0 : insets.bottom) + 12 }]}>{footer}</View> : null}
     </View>
   );
 }

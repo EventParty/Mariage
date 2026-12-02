@@ -13,7 +13,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /* EP — Profil expert */
 export function ExpertProfileScreen() {
-  const { expert, setExpert, back, signOut } = useStore();
+  const { expert, setExpert, back, signOut, canGoBack } = useStore();
   const [form, setForm] = useState<ExpertProfile>(expert);
   const [busy, setBusy] = useState(false);
   const [price, setPrice] = useState(String(expert.price));
@@ -43,7 +43,10 @@ export function ExpertProfileScreen() {
       (m) => Alert.alert('Enregistrement impossible', m),
     );
     setBusy(false);
-    if (ok) back();
+    if (ok) {
+      if (canGoBack) back();
+      else Alert.alert('Profil enregistré');
+    }
   };
 
   return (
@@ -89,7 +92,7 @@ export function ExpertProfileScreen() {
 
 /* CP — Profil client */
 export function ClientProfileScreen() {
-  const { client, setClient, back, signOut, session } = useStore();
+  const { client, setClient, back, signOut, session, canGoBack } = useStore();
   const [form, setForm] = useState<ClientProfile>({ ...client, email: client.email || session?.user.email || '' });
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<ClientProfile>) => setForm((f) => ({ ...f, ...p }));
@@ -103,7 +106,10 @@ export function ClientProfileScreen() {
       (m) => Alert.alert('Enregistrement impossible', m),
     );
     setBusy(false);
-    if (ok) back();
+    if (ok) {
+      if (canGoBack) back();
+      else Alert.alert('Profil enregistré');
+    }
   };
 
   return (

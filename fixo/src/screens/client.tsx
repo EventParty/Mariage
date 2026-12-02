@@ -36,7 +36,7 @@ const HOW_IT_WORKS: { icon: React.ComponentProps<typeof Ionicons>['name']; text:
 
 export function C1Home() {
   const expert = useExpert();
-  const { push, requests, clearDraft, setDraft, expertAvailable, client, signOut, setActiveId } = useStore();
+  const { push, reset, requests, clearDraft, setDraft, expertAvailable, client, signOut, setActiveId } = useStore();
   const nextSlot = upcomingSlots(1)[0];
   const openRequest = (r: Request) => {
     if (isLive(r)) {
@@ -50,15 +50,6 @@ export function C1Home() {
     <Screen
       title="Dépanéo"
       titleNode={<Logo />}
-      right={
-        <Pressable onPress={() => push({ name: 'CP' })} hitSlop={10} accessibilityLabel="Mon profil">
-          {client.name ? (
-            <Avatar initial={client.name[0]} size={32} color={C.primary} />
-          ) : (
-            <Ionicons name="person-circle-outline" size={30} color={C.primary} />
-          )}
-        </Pressable>
-      }
     >
       <View style={st.hero}>
         <Text style={st.heroKicker}>Dépannage en visio</Text>
@@ -139,7 +130,7 @@ export function C1Home() {
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
             <H2>Mes dernières demandes</H2>
-            <Pressable onPress={() => push({ name: 'C11' })}>
+            <Pressable onPress={() => reset({ name: 'C11' })}>
               <Text style={{ color: C.primary, fontWeight: '600' }}>Tout voir</Text>
             </Pressable>
           </View>
@@ -806,7 +797,7 @@ export function C11Rating({ requestId }: { requestId?: string }) {
   const mine = requests.filter((x) => x.mine);
   const canRate = r && !r.rating;
   return (
-    <Screen title={canRate ? 'Votre avis' : 'Historique'}>
+    <Screen title={canRate ? 'Votre avis' : 'Mes demandes'}>
       {canRate ? (
         <Card>
           <H2>Comment s’est passée la visio avec {expert.name} ?</H2>
@@ -837,7 +828,7 @@ export function C11Rating({ requestId }: { requestId?: string }) {
           />
         </Card>
       ) : null}
-      <H2>Mes demandes</H2>
+      {canRate ? <H2>Mes demandes</H2> : null}
       {mine.length === 0 ? <P muted>Aucune demande pour l’instant.</P> : null}
       {mine.map((x) => (
         <Card

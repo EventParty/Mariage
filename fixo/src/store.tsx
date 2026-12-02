@@ -29,6 +29,10 @@ export type Route =
 
 export type Mode = 'client' | 'expert';
 
+/** Écrans racine des onglets du bas (la barre d'onglets n'apparaît que sur eux). */
+export const isTabRoot = (r: Route) =>
+  r.name === 'C1' || (r.name === 'C11' && !r.requestId) || r.name === 'CP' || r.name === 'E0' || r.name === 'E1' || r.name === 'EP';
+
 type Draft = Partial<Omit<Request, 'slot'>> & {
   category?: CategoryId;
   slot?: { kind: 'now' } | { kind: 'later'; label: string; at: string };

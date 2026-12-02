@@ -27,6 +27,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { AuthScreen, TermsGate } from './src/screens/auth';
 import { LegalScreen } from './src/screens/legal';
 import { Logo } from './src/ui';
+import { TabBar, isTabRoot } from './src/TabBar';
 import { ClientProfileScreen, ExpertProfileScreen } from './src/screens/profile';
 import { E0Dashboard, E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
 
@@ -74,8 +75,9 @@ function Router() {
 
   const video = route.name === 'C9' || route.name === 'E3';
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <StatusBar style={video ? 'light' : 'dark'} />
+      <View style={{ flex: 1 }}>
       {(() => {
         switch (route.name) {
           case 'C1': return <C1Home />;
@@ -100,7 +102,9 @@ function Router() {
           case 'E4': return <E4Report key={route.requestId} requestId={route.requestId} />;
         }
       })()}
-    </>
+      </View>
+      {isTabRoot(route) ? <TabBar /> : null}
+    </View>
   );
 }
 
