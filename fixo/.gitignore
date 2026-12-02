@@ -43,3 +43,4 @@ yarn-error.*
 # Sauvegardes locales (envoyées à l’utilisateur, pas versionnées)
 depaneo-prototype.zip
 depaneo-commits.bundle
+docs/captures/depaneo-captures.zip
