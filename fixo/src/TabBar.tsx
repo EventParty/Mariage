@@ -16,10 +16,11 @@ export function useTabs(): Tab[] {
   const { mode, requests } = useStore();
   if (mode === 'expert') {
     const pending = requests.filter((r) => ['payée', 'en attente', 'acceptée'].includes(r.status)).length;
+    const live = requests.filter((r) => r.status === 'en visio').length;
     const todo = requests.filter((r) => (r.status === 'terminée' && !r.report) || (r.status === 'devis demandé' && !r.quote)).length;
     return [
       { route: { name: 'E0' }, label: 'Tableau de bord', icon: 'grid-outline', iconActive: 'grid' },
-      { route: { name: 'E1' }, label: 'Demandes', icon: 'file-tray-full-outline', iconActive: 'file-tray-full', badge: pending + todo },
+      { route: { name: 'E1' }, label: 'Demandes', icon: 'file-tray-full-outline', iconActive: 'file-tray-full', badge: pending + todo + live },
       { route: { name: 'EP' }, label: 'Profil', icon: 'person-circle-outline', iconActive: 'person-circle', avatar: true },
     ];
   }

@@ -50,25 +50,56 @@ export function Screen({
   const { canGoBack, back, mode, route } = useStore();
   // La barre d'onglets gère déjà la marge du bas (encoche / barre d'accueil iPhone).
   const tabRoot = isTabRoot(route);
+  // Écrans à onglets : header de marque (logo à gauche, « Pro » pour l'expert) et grand titre dans le contenu.
+  if (tabRoot) {
+    const large = title && route.name !== 'C1' ? <Text style={s.largeTitle} maxFontSizeMultiplier={1.3}>{title}</Text> : null;
+    return (
+      <View style={[s.root, { paddingTop: insets.top }]}>
+        <View style={[s.header, { justifyContent: 'flex-start' }]}>
+          <Logo align="left" />
+          {mode === 'expert' ? (
+            <Text style={s.proTag} allowFontScaling={false}>
+              PRO
+            </Text>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          {right}
+        </View>
+        {scroll ? (
+          <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+            {large}
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[s.content, { flex: 1 }]}>
+            {large}
+            {children}
+          </View>
+        )}
+        {footer ? <View style={[s.footer, { paddingBottom: 12 }]}>{footer}</View> : null}
+      </View>
+    );
+  }
+
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
       <View style={s.header}>
         <View style={{ width: 70 }}>
           {canGoBack && !hideBack ? (
             <Pressable onPress={back} hitSlop={12}>
-              <Text style={s.back}>‹ Retour</Text>
+              <Text style={s.back} maxFontSizeMultiplier={1.2}>‹ Retour</Text>
             </Pressable>
           ) : null}
         </View>
         <View style={{ flex: 1 }}>
           {titleNode ?? (
-            <Text style={s.headerTitle} numberOfLines={1}>
+            <Text style={s.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
               {title ?? 'Dépanéo'}
             </Text>
           )}
         </View>
         <View style={{ width: 70, alignItems: 'flex-end' }}>
-          {right ?? (mode === 'expert' ? <Text style={s.expertTag}>EXPERT</Text> : null)}
+          {right ?? null}
         </View>
       </View>
       {priceBanner ? <PriceBanner /> : null}
@@ -79,7 +110,7 @@ export function Screen({
       ) : (
         <View style={[s.content, { flex: 1 }]}>{children}</View>
       )}
-      {footer ? <View style={[s.footer, { paddingBottom: (tabRoot ? 0 : insets.bottom) + 12 }]}>{footer}</View> : null}
+      {footer ? <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>{footer}</View> : null}
     </View>
   );
 }
@@ -151,9 +182,9 @@ export function Badge({ label, tone = 'info' }: { label: string; tone?: 'info' |
 }
 
 /** Logo texte « dépanéo » (Plus Jakarta Sans 800, chargée dans App.tsx). */
-export function Logo() {
+export function Logo({ align = 'center' }: { align?: 'center' | 'left' }) {
   return (
-    <Text style={s.logo} accessibilityRole="header" accessibilityLabel="Dépanéo">
+    <Text style={[s.logo, { textAlign: align }]} accessibilityRole="header" accessibilityLabel="Dépanéo" maxFontSizeMultiplier={1.15}>
       <Text style={{ color: '#1D4ED8' }}>dépa</Text>
       <Text style={{ color: '#EA580C' }}>néo</Text>
     </Text>
@@ -208,7 +239,8 @@ export const ago = (t: number) => {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   header: {
-    height: 52,
+    minHeight: 52,
+    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -220,6 +252,8 @@ const s = StyleSheet.create({
   back: { color: C.primary, fontSize: 16, fontWeight: '600' },
   headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: C.text },
   logo: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 26, lineHeight: 34, letterSpacing: -1, textAlign: 'center' },
+  proTag: { marginLeft: 8, fontSize: 10, fontWeight: '800', letterSpacing: 0.5, color: C.primary, backgroundColor: C.primarySoft, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
+  largeTitle: { fontSize: 28, fontWeight: '800', color: C.text, marginBottom: 14, letterSpacing: -0.3 },
   expertTag: { fontSize: 11, fontWeight: '800', color: '#fff', backgroundColor: C.dark, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
   priceBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 6, backgroundColor: C.primarySoft },
   priceBannerText: { color: C.primary, fontSize: 13, fontWeight: '600', marginLeft: 6 },

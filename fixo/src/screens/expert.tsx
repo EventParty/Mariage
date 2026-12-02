@@ -10,6 +10,8 @@ import { VideoCall } from '../VideoCall';
 import { statusTone } from './client';
 
 /* E0 — Tableau de bord expert */
+const ICON = (r: Request) => (r.category === 'borne' ? '🔌' : r.category === 'vmc' ? '🌀' : '⚡');
+
 const isToday = (t: number) => new Date(t).toDateString() === new Date().toDateString();
 // Séparateur de milliers fait main : Intl n'est pas homogène entre Hermes (iOS/Android) et le web.
 const euros = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0')}\u00A0€`;
@@ -17,173 +19,137 @@ const euros = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\
 export function E0Dashboard() {
   const expert = useExpert();
   const { requests, push, reset, expertAvailable, setExpertAvailable } = useStore();
+  const firstName = expert.name.split(' ')[0] || expert.name;
 
-  // Statistiques calculées sur les demandes réelles (Supabase).
-  const now = new Date();
-  const inMonth = (t: number) => {
-    const d = new Date(t);
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  };
-  const withCall = requests.filter((r) => r.callSeconds != null);
-  const today = withCall.filter((r) => isToday(r.createdAt));
-  const todayVisios = today.length;
-  const todayMinutes = Math.round(today.reduce((a, r) => a + (r.callSeconds ?? 0), 0) / 60);
-
-  const month = requests.filter((r) => inMonth(r.createdAt));
-  const monthVisios = month.filter((r) => r.callSeconds != null).length;
-  const monthQuotes = month.filter((r) => r.quote).length;
-  const signed = month.filter((r) => r.quote?.status === 'signe');
-  const monthSigned = signed.length;
-  const conversion = monthVisios ? monthQuotes / monthVisios : 0;
-  const visioRevenue = monthVisios * expert.price;
-  const worksRevenue = signed.reduce((a, r) => a + (r.quote?.amountHT ?? 0), 0);
-
+  // À traiter = exactement ce que compte la pastille de l'onglet « Demandes ».
+  const live = requests.filter((r) => r.status === 'en visio');
+  const todo = requests.filter((r) => (r.status === 'terminée' && !r.report) || (r.status === 'devis demandé' && !r.quote));
   const pending = requests.filter((r) => ['payée', 'en attente', 'acceptée'].includes(r.status));
-  const upcoming = pending.filter((r) => r.slot.kind === 'later').sort((a, b) => ((a.slot as any).at < (b.slot as any).at ? -1 : 1));
+  const queue = [...live, ...todo, ...pending];
 
-  const reviews = requests
-    .filter((r) => r.rating)
-    .slice(0, 3)
-    .map((r) => ({ stars: r.rating!.stars, comment: r.rating!.comment || 'Sans commentaire', author: r.clientName, ago: ago(r.createdAt) }));
-  const rating = expert.rating;
+  // Mois en cours, sur les données réelles.
+  const now = new Date();
+  const month = requests.filter((r) => {
+    const d = new Date(r.createdAt);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  });
+  const visios = month.filter((r) => r.callSeconds != null).length;
+  const quotes = month.filter((r) => r.quote).length;
+  const signed = month.filter((r) => r.quote?.status === 'signe');
+  const conversion = visios ? quotes / visios : 0;
+  const works = signed.reduce((a, r) => a + (r.quote?.amountHT ?? 0), 0);
+
+  const open = (r: Request) => {
+    if (r.status === 'en visio') push({ name: 'E3', requestId: r.id });
+    else if (todo.includes(r)) push({ name: 'E4', requestId: r.id });
+    else push({ name: 'E2', requestId: r.id });
+  };
+  const label = (r: Request) =>
+    r.status === 'en visio'
+      ? { tag: 'Visio en cours', tone: 'ok' as const }
+      : r.status === 'devis demandé'
+        ? { tag: 'Devis à faire', tone: 'warn' as const }
+        : r.status === 'terminée'
+          ? { tag: 'Compte rendu', tone: 'warn' as const }
+          : r.slot.kind === 'later'
+            ? { tag: r.slot.label, tone: 'info' as const }
+            : { tag: 'Maintenant', tone: 'warn' as const };
 
   return (
-    <Screen title="Tableau de bord">
-      <Pressable onPress={() => reset({ name: 'EP' })} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }} accessibilityLabel="Mon profil">
-        <Avatar initial={expert.name[0]} size={48} uri={expert.photoUri} />
-        <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={{ fontWeight: '800', fontSize: 18, color: C.text }}>Bonjour {expert.name}</Text>
-          <P muted>{expert.company} · {expert.title}</P>
+    <Screen title={`Bonjour ${firstName}`}>
+      {/* 1. Disponibilité */}
+      <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Avatar initial={expert.name[0]} size={44} uri={expert.photoUri} />
+        <View style={{ flex: 1, marginHorizontal: 12 }}>
+          <Text style={{ fontWeight: '700', fontSize: 16, color: expertAvailable ? C.ok : C.muted }}>
+            {expertAvailable ? 'Disponible' : 'Indisponible'}
+          </Text>
+          <P muted>{expertAvailable ? 'Les clients peuvent vous appeler maintenant.' : 'Seuls les créneaux sont proposés.'}</P>
         </View>
-        <View style={s.profileBtn}>
-          <Ionicons name="create-outline" size={16} color={C.primary} />
-          <Text style={{ color: C.primary, fontWeight: '700', marginLeft: 4, fontSize: 13 }}>Profil</Text>
-        </View>
-      </Pressable>
-
-      {/* Raccourcis */}
-      <Card onPress={() => reset({ name: 'E1' })} style={{ backgroundColor: C.primary, borderColor: C.primary }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Ionicons name="list-outline" size={24} color="#fff" />
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>File des demandes</Text>
-            <Text style={{ color: '#DCE6FF' }}>{pending.length} demande(s) en attente</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={22} color="#fff" />
-        </View>
-      </Card>
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Ionicons name={expertAvailable ? 'radio-button-on' : 'radio-button-off'} size={22} color={expertAvailable ? C.ok : C.muted} />
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={{ fontWeight: '700', fontSize: 15, color: C.text }}>Disponible pour les visios « maintenant »</Text>
-            <P muted>{expertAvailable ? 'Les clients peuvent vous appeler tout de suite.' : 'Les clients ne voient que les créneaux.'}</P>
-          </View>
-          <Switch value={expertAvailable} onValueChange={setExpertAvailable} />
-        </View>
+        <Switch value={expertAvailable} onValueChange={setExpertAvailable} accessibilityLabel="Disponible pour les visios immédiates" />
       </Card>
 
-      {/* Aujourd'hui */}
-      <H2>Aujourd’hui</H2>
-      <View style={s.kpiRow}>
-        <Kpi icon="videocam-outline" value={String(todayVisios)} label="visios" />
-        <Kpi icon="time-outline" value={`${todayMinutes} min`} label="en visio" />
-        <Kpi icon="calendar-outline" value={String(upcoming.length)} label="planifiées" />
-      </View>
-
-      {/* Agenda */}
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-          <Ionicons name="calendar-outline" size={18} color={C.primary} />
-          <Text style={{ fontWeight: '700', fontSize: 16, marginLeft: 6, color: C.text }}>Prochaines visios</Text>
-        </View>
-        {upcoming.length === 0 ? <P muted>Aucun créneau réservé.</P> : null}
-        {upcoming.map((r) => (
-          <Pressable key={r.id} onPress={() => push({ name: 'E2', requestId: r.id })} style={s.agendaRow}>
-            <Text style={s.agendaTime}>{r.slot.kind === 'later' ? r.slot.label : ''}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '600', color: C.text }}>{r.symptomLabel}</Text>
-              <P muted>{r.clientName} · {categoryLabel(r.category)}</P>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={C.muted} />
+      {/* 2. À traiter */}
+      <View style={s.sectionHead}>
+        <H2>À traiter{queue.length ? ` (${queue.length})` : ''}</H2>
+        {queue.length > 3 ? (
+          <Pressable onPress={() => reset({ name: 'E1' })} hitSlop={8}>
+            <Text style={{ color: C.primary, fontWeight: '600' }}>Tout voir</Text>
           </Pressable>
-        ))}
-      </Card>
-
-      {/* Ce mois-ci */}
-      <H2>Ce mois-ci</H2>
-      <View style={s.kpiRow}>
-        <Kpi icon="videocam-outline" value={String(monthVisios)} label="visios réalisées" />
-        <Kpi icon="document-text-outline" value={String(monthQuotes)} label="devis envoyés" />
-        <Kpi icon="checkmark-done-outline" value={String(monthSigned)} label="devis signés" />
+        ) : null}
       </View>
+      {queue.length === 0 ? (
+        <Card style={{ alignItems: 'center', paddingVertical: 22 }}>
+          <Ionicons name="checkmark-circle-outline" size={30} color={C.ok} />
+          <Text style={{ fontWeight: '700', fontSize: 15, color: C.text, marginTop: 6 }}>Rien à traiter pour le moment</Text>
+          <P muted>Les nouvelles demandes s’afficheront ici.</P>
+        </Card>
+      ) : (
+        <Card style={{ paddingVertical: 4 }}>
+          {queue.slice(0, 3).map((r, i) => {
+            const l = label(r);
+            return (
+              <Pressable key={r.id} onPress={() => open(r)} style={[s.queueRow, i > 0 && s.queueSep]}>
+                <View style={s.queueIcon}>
+                  <Text style={{ fontSize: 18 }}>{ICON(r)}</Text>
+                </View>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={{ fontWeight: '600', color: C.text }} numberOfLines={1}>
+                    {r.symptomLabel}
+                  </Text>
+                  <Text style={{ color: C.muted, fontSize: 13 }} numberOfLines={1}>
+                    {r.clientName} · {ago(r.createdAt)}
+                  </Text>
+                </View>
+                <Badge label={l.tag} tone={l.tone} />
+              </Pressable>
+            );
+          })}
+        </Card>
+      )}
+
+      {/* 3. Ce mois-ci */}
+      <H2>Ce mois-ci</H2>
       <Card>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <Text style={{ fontWeight: '700', fontSize: 15, color: C.text }}>Conversion visio → devis</Text>
-          <Text style={{ fontWeight: '800', fontSize: 20, color: conversion >= CONVERSION_TARGET ? C.ok : C.warn }}>
-            {Math.round(conversion * 100)} %
+        <View style={{ flexDirection: 'row' }}>
+          <Stat value={String(visios)} label="visios" />
+          <View style={s.statSep} />
+          <Stat value={String(signed.length)} label="devis signés" />
+          <View style={s.statSep} />
+          <Stat value={expert.rating != null ? `★ ${expert.rating.toFixed(1)}` : '—'} label={expert.reviews ? `${expert.reviews} avis` : 'note'} accent />
+        </View>
+        <View style={s.sep} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={{ color: C.text, fontWeight: '600' }}>Conversion en devis</Text>
+          <Text style={{ color: conversion >= CONVERSION_TARGET ? C.ok : C.muted, fontWeight: '700' }}>
+            {Math.round(conversion * 100)} % <Text style={{ color: C.muted, fontWeight: '400' }}>/ objectif {Math.round(CONVERSION_TARGET * 100)} %</Text>
           </Text>
         </View>
         <View style={s.progressTrack}>
-          <View style={[s.progressFill, { width: `${Math.min(100, conversion * 100)}%`, backgroundColor: conversion >= CONVERSION_TARGET ? C.ok : C.warn }]} />
-          <View style={[s.progressTarget, { left: `${CONVERSION_TARGET * 100}%` }]} />
+          <View style={[s.progressFill, { width: `${Math.min(100, conversion * 100)}%`, backgroundColor: conversion >= CONVERSION_TARGET ? C.ok : C.primary }]} />
         </View>
-        <P muted>Objectif : {Math.round(CONVERSION_TARGET * 100)} % · {conversion >= CONVERSION_TARGET ? 'atteint' : 'pas encore atteint'}</P>
+        <P muted>
+          {euros(visios * expert.price)} de visios · {euros(works)} HT de chantiers signés
+        </P>
       </Card>
-      <Card>
-        <Text style={{ fontWeight: '700', fontSize: 15, color: C.text, marginBottom: 8 }}>Chiffre d’affaires</Text>
-        <View style={s.revRow}>
-          <P>Visios ({monthVisios} × {expert.price} € TTC)</P>
-          <Text style={s.revValue}>{euros(visioRevenue)}</Text>
-        </View>
-        <View style={s.revRow}>
-          <P>Chantiers signés (HT)</P>
-          <Text style={s.revValue}>{euros(worksRevenue)}</Text>
-        </View>
-        <P muted>Estimation : hors frais Stripe et visios remboursées.</P>
-      </Card>
-
-      {/* Qualité */}
-      <H2>Qualité</H2>
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-          <Text style={{ fontSize: 28, fontWeight: '800', color: C.text, marginRight: 10 }}>{rating != null ? rating.toFixed(1) : '—'}</Text>
-          {rating != null ? <Stars value={rating} size={18} /> : <P muted>Pas encore d’avis</P>}
-        </View>
-        {reviews.map((r, i) => (
-          <View key={i} style={[s.review, i === 0 && { borderTopWidth: 0 }]}>
-            <Stars value={r.stars} size={12} />
-            <Text style={{ fontSize: 14, color: C.text, marginTop: 4, fontStyle: 'italic' }}>« {r.comment} »</Text>
-            <P muted>{r.author} · {r.ago}</P>
-          </View>
-        ))}
-      </Card>
-      <SignOutLink />
     </Screen>
   );
 }
 
-function SignOutLink() {
-  const { signOut } = useStore();
+function Stat({ value, label, accent }: { value: string; label: string; accent?: boolean }) {
   return (
-    <Pressable onPress={() => signOut()} style={{ alignSelf: 'center', padding: 12 }} hitSlop={8}>
-      <Text style={{ color: C.muted, fontWeight: '600' }}>Se déconnecter</Text>
-    </Pressable>
-  );
-}
-
-function Kpi({ icon, value, label }: { icon: React.ComponentProps<typeof Ionicons>['name']; value: string; label: string }) {
-  return (
-    <View style={s.kpi}>
-      <Ionicons name={icon} size={18} color={C.primary} />
-      <Text style={s.kpiValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      <Text style={s.kpiLabel}>{label}</Text>
+    <View style={{ flex: 1, alignItems: 'center' }}>
+      <Text style={[s.statValue, accent && { color: C.accent }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
+        {value}
+      </Text>
+      <Text style={s.statLabel} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
 
 /* E1 — File expert (temps réel) */
-const ICON = (r: Request) => (r.category === 'borne' ? '🔌' : r.category === 'vmc' ? '🌀' : '⚡');
 
 export function E1Queue() {
   const { requests, push, expertAvailable, loading, refresh } = useStore();
@@ -192,7 +158,7 @@ export function E1Queue() {
   const todo = requests.filter((r) => (r.status === 'terminée' && !r.report) || (r.status === 'devis demandé' && !r.quote));
   const done = requests.filter((r) => !pending.includes(r) && !live.includes(r) && !todo.includes(r) && r.status !== 'brouillon');
   return (
-    <Screen title="File des demandes">
+    <Screen title="Demandes">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
         <P muted>{pending.length} demande(s) en attente</P>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -481,6 +447,14 @@ const s = StyleSheet.create({
   input: { minHeight: 80, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12, fontSize: 15, textAlignVertical: 'top', color: C.text },
   inputLine: { height: 46, backgroundColor: C.bg, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, marginVertical: 6, color: C.text },
   profileBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.primarySoft, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
+  queueRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
+  queueSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  queueIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  statValue: { fontSize: 24, fontWeight: '800', color: C.text },
+  statLabel: { fontSize: 12, color: C.muted, marginTop: 2 },
+  statSep: { width: StyleSheet.hairlineWidth, backgroundColor: C.border, marginVertical: 4 },
+  sep: { height: StyleSheet.hairlineWidth, backgroundColor: C.border, marginVertical: 12 },
   kpiRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
   kpi: { flex: 1, backgroundColor: C.card, borderRadius: 16, padding: 12, marginHorizontal: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   kpiValue: { fontSize: 22, fontWeight: '800', color: C.text, marginTop: 6 },

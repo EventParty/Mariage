@@ -50,7 +50,7 @@ export function ExpertProfileScreen() {
   };
 
   return (
-    <Screen title="Mon profil expert" footer={<Btn label={busy ? 'Enregistrement…' : 'Enregistrer'} onPress={save} disabled={busy} />}>
+    <Screen title="Mon profil" footer={<Btn label={busy ? 'Enregistrement…' : 'Enregistrer'} onPress={save} disabled={busy} />}>
       <View style={{ alignItems: 'center', marginBottom: 16 }}>
         <Pressable onPress={pickPhoto} accessibilityLabel="Changer la photo">
           <Avatar initial={form.name[0] ?? '?'} size={96} uri={form.photoUri} />
