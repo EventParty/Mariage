@@ -32,13 +32,13 @@ export async function ensureNotificationPermission(): Promise<boolean> {
  * Programme « {expert} est prêt, rejoignez la visio » dans `seconds` secondes (0 = tout de suite).
  * Renvoie l'identifiant de la notification (pour l'annuler), ou null si impossible.
  */
-export async function scheduleExpertReady(requestId: string, expertName: string, seconds: number): Promise<string | null> {
+export async function scheduleExpertReady(requestId: string, expertName: string, seconds: number, body?: string): Promise<string | null> {
   if (Platform.OS === 'web') return null;
   try {
     return await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Dépanéo',
-        body: `${expertName} est prêt, rejoignez la visio`,
+        body: body ?? `${expertName} est prêt, rejoignez la visio`,
         data: { type: 'expert-ready', requestId },
         sound: true,
       },

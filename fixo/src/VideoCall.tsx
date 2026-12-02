@@ -18,6 +18,9 @@ export type VideoCallProps = {
   requestId?: string;
   /** Côté client : on voit en grand sa propre caméra (ce qu'on filme). Côté expert : la caméra du client. */
   side: 'client' | 'expert';
+  /** Numéro à appeler si la visio ne revient pas (expert : le client ; client : Bornes&Co). */
+  fallbackPhone?: string;
+  fallbackPhoneLabel?: string;
 };
 
 /** Vraie visio LiveKit dans l'app de test ; visio simulée dans Expo Go. */

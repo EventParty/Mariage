@@ -23,7 +23,8 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
    - Il ajoute le paiement simulé (`simulate_payment`), le devis en un clic (`request_quote`) et le bucket public `avatars`.
 4. **Lancer le 3ᵉ script (RGPD)** : `migrations/20261201000000_rgpd.sql` (consentement, suppression de compte). Voir aussi `docs/RGPD.md` pour la purge automatique.
 5. **Lancer le 4ᵉ script** : `migrations/20261203000000_public_expert.sql` (profil public de l'artisan, lisible sans connexion : sans lui, un visiteur ne voit pas la carte de l'artisan sur l'accueil).
-6. **Créer le compte expert**
+6. **Lancer le 5ᵉ script** : `migrations/20261204000000_call_outcome.sql` (issue de l'appel : abouti / coupé → rappel, créneau, remboursement). Facultatif : sans lui, l'app fonctionne mais n'enregistre pas l'issue.
+7. **Créer le compte expert**
    - Dans **Authentication**, puis **Users**, clique sur **Add user**.
    - Saisis l'e-mail d'Alex et un mot de passe, et coche « Auto Confirm User ».
    - De retour dans le **SQL Editor**, exécute la requête suivante :
@@ -34,12 +35,12 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
          zone = 'Lyon et alentours (30 km)', available = true
      where email = 'EMAIL_D_ALEX';
      ```
-7. **Récupérer les clés pour l'app**
+8. **Récupérer les clés pour l'app**
    - Ouvre **Project Settings**, puis **API**.
    - Copie le **Project URL** et la clé **anon / publishable**. Elles ne sont pas secrètes : la RLS protège les données.
    - Ne mets **jamais** la clé `service_role` dans l'app.
 
-## Règles appliquées (vérifiées par `tests/rls_test.sh`, 74 tests)
+## Règles appliquées (vérifiées par `tests/rls_test.sh`, 79 tests)
 
 | Qui | Peut | Ne peut pas |
 |---|---|---|
@@ -61,6 +62,7 @@ psql -d depaneo -f migrations/20261130000000_init.sql
 psql -d depaneo -f migrations/20261130010000_prototype.sql
 psql -d depaneo -f migrations/20261201000000_rgpd.sql
 psql -d depaneo -f migrations/20261203000000_public_expert.sql
+psql -d depaneo -f migrations/20261204000000_call_outcome.sql
 PGHOST_DIR=/chemin/du/socket ./tests/rls_test.sh
 ```
 

@@ -116,6 +116,10 @@ export type Request = {
   callSeconds?: number;
   /** Demande du client de cet appareil (historique « Mes demandes »). */
   mine?: boolean;
+  /** Fin du dernier appel (ms) : fenêtre de rappel de l'expert. */
+  lastCallEndedAt?: number;
+  /** Issue de la dernière visio saisie par l'expert (script SQL 5). */
+  callOutcome?: 'abouti' | 'coupe_rappel' | 'coupe_creneau' | 'coupe_rembourse';
   /** Coordonnées du client au moment de la demande (profil client). */
   contact?: { email: string; phone: string; address: string };
 };

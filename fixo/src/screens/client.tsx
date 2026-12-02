@@ -20,6 +20,7 @@ import { attempt, useExpert, useRequest, useStore } from '../store';
 import { LegalLinks } from './legal';
 import { LoginSheet } from './auth';
 import { shareReportPdf } from '../pdf';
+import { COMPANY } from '../legal';
 import { cancelNotification, ensureNotificationPermission, scheduleExpertReady } from '../notify';
 import { canUseLiveKit } from '../video/env';
 import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ago, fmtTime } from '../ui';
@@ -858,6 +859,8 @@ export function C9Video() {
       defaultFacing="back"
       side="client"
       requestId={activeId}
+      fallbackPhone={COMPANY.phone}
+      fallbackPhoneLabel={`Appeler ${COMPANY.brand}`}
       banner="Montrez-moi le tableau, sans l’ouvrir 👍"
       onHangUp={() => (activeId ? reset({ name: 'C10', requestId: activeId }) : reset({ name: 'C1' }))}
     />
@@ -867,7 +870,7 @@ export function C9Video() {
 /* C10 — Compte rendu */
 export function C10Report({ requestId }: { requestId: string }) {
   const expert = useExpert();
-  const { push, reset, refresh, client } = useStore();
+  const { push, reset, refresh, client, setActiveId } = useStore();
   const r = useRequest(requestId);
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -894,6 +897,19 @@ export function C10Report({ requestId }: { requestId: string }) {
       title="Compte rendu"
       footer={
         <>
+          {r.status === 'en visio' ? (
+            <>
+              <Text style={{ textAlign: 'center', color: C.ok, fontWeight: '700', marginBottom: 8 }}>{expert.name} vous rappelle</Text>
+              <Btn
+                label="Rejoindre l’appel"
+                onPress={() => {
+                  setActiveId(r.id);
+                  push({ name: 'C9' });
+                }}
+              />
+              <Gap h={10} />
+            </>
+          ) : null}
           {rep?.needsIntervention && r.status === 'terminée' && !r.quote ? (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>

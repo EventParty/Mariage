@@ -109,4 +109,13 @@ expect_eq  "un visiteur ne lit pas la table profiles" 0 anon "select count(*) fr
 expect_eq  "les clients n'apparaissent pas dans la vue" 0 anon "select count(*) from public_experts where id='$A'"
 expect_eq  "note moyenne incluse" "5.0|1" anon "select rating||'|'||reviews from public_experts"
 
+echo "--- Mode dégradé : issue de l'appel"
+RD=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Coupure test') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RD')" >/dev/null
+expect_ok  "l'expert lance, raccroche puis rappelle (statut repasse en visio)" as $X "update requests set status='en_visio', expert_id='$X' where id='$RD'; update requests set status='terminee' where id='$RD'; update requests set status='en_visio', call_outcome='coupe_rappel' where id='$RD'"
+expect_ok  "l'expert propose un nouveau créneau" as $X "update requests set status='en_attente', slot_kind='later', slot_at=now()+interval '1 day', call_outcome='coupe_creneau' where id='$RD'"
+expect_ok  "l'expert déclare un remboursement" as $X "update requests set status='remboursee', call_outcome='coupe_rembourse' where id='$RD'"
+expect_err "le client ne peut pas écrire l'issue de l'appel" as $A "update requests set call_outcome='abouti' where id='$RD'"
+expect_err "valeur d'issue inconnue refusée" as $X "update requests set call_outcome='nimporte' where id='$RD'"
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

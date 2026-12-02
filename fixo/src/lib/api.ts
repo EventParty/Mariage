@@ -166,6 +166,7 @@ type DbRequest = {
   quotes: any[];
   ratings: any;
   calls: { started_at: string | null; ended_at: string | null; duration_seconds: number | null }[];
+  call_outcome?: Request['callOutcome'] | null;
 };
 
 const one = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArray(x) ? x[0] : x ?? undefined);
@@ -176,6 +177,7 @@ function toRequest(r: DbRequest, me: string, photoUrls: Record<string, string>):
   const quote = quotes[0];
   const rating = one(r.ratings);
   const callSeconds = (r.calls ?? []).reduce((a, c) => a + (c.duration_seconds ?? 0), 0);
+  const lastEnd = Math.max(0, ...(r.calls ?? []).map((c) => (c.ended_at ? new Date(c.ended_at).getTime() : 0)));
   return {
     id: r.id,
     clientId: r.client_id,
@@ -194,6 +196,8 @@ function toRequest(r: DbRequest, me: string, photoUrls: Record<string, string>):
     status: TO_APP[r.status] ?? 'brouillon',
     createdAt: new Date(r.created_at).getTime(),
     callSeconds: r.calls?.length ? callSeconds : undefined,
+    lastCallEndedAt: lastEnd || undefined,
+    callOutcome: r.call_outcome ?? undefined,
     report: report
       ? { diagnosis: report.diagnosis, advice: report.advice ?? [], urgency: report.urgency as Urgency, needsIntervention: report.needs_intervention }
       : undefined,
@@ -313,6 +317,42 @@ export async function saveReport(req: Request, expertId: string, report: Report,
     // Toujours une mise à jour de la demande : le client est prévenu en temps réel.
     await setStatus(req.id, req.status === 'en visio' || req.status === 'acceptée' ? 'terminée' : req.status);
   }
+}
+
+/* ---------- Mode dégradé de la visio ---------- */
+
+/** Durée pendant laquelle l'expert peut rappeler le client après avoir raccroché. */
+export const RECALL_MINUTES = 30;
+
+export const canRecall = (r: Request, now = Date.now()) =>
+  r.status === 'terminée' && !!r.lastCallEndedAt && now - r.lastCallEndedAt < RECALL_MINUTES * 60_000;
+
+/** Enregistre l'issue de l'appel. Sans le script SQL 5, la colonne n'existe pas : on ignore l'erreur. */
+async function setOutcome(id: string, outcome: NonNullable<Request['callOutcome']>) {
+  const { error } = await supabase.from('requests').update({ call_outcome: outcome }).eq('id', id);
+  if (error && !/call_outcome|column|schema cache/i.test(error.message)) throw error;
+}
+
+/** L'appel a abouti : l'expert passe au compte rendu. */
+export const markCallOk = (id: string) => setOutcome(id, 'abouti');
+
+/** Appel coupé : l'expert rouvre la salle ; le client est prévenu (temps réel + notification). */
+export async function recallClient(id: string) {
+  await setStatus(id, 'en visio');
+  await setOutcome(id, 'coupe_rappel');
+}
+
+/** Appel coupé : nouveau créneau proposé au client (la demande repasse en attente). */
+export async function proposeNewSlot(id: string, at: string) {
+  const { error } = await supabase.from('requests').update({ status: 'en_attente', slot_kind: 'later', slot_at: at }).eq('id', id);
+  if (error) throw error;
+  await setOutcome(id, 'coupe_creneau');
+}
+
+/** Appel coupé : remboursement (statut remboursée ; le remboursement réel sera fait par Stripe). */
+export async function refundAfterDrop(id: string) {
+  await setStatus(id, 'remboursée');
+  await setOutcome(id, 'coupe_rembourse');
 }
 
 /* ---------- Actions client ---------- */

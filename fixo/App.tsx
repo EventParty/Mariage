@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -28,13 +28,25 @@ import { ActivityIndicator, View } from 'react-native';
 import { AuthScreen, TermsGate } from './src/screens/auth';
 import { LegalScreen } from './src/screens/legal';
 import { Logo } from './src/ui';
-import { listenExpertReady } from './src/notify';
+import { listenExpertReady, scheduleExpertReady } from './src/notify';
 import { TabBar, isTabRoot } from './src/TabBar';
 import { ClientProfileScreen, ExpertProfileScreen } from './src/screens/profile';
 import { E0Dashboard, E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
 
 function Router() {
-  const { route, canGoBack, back, reset, push, booting, session, role, needsTerms, setActiveId } = useStore();
+  const { route, canGoBack, back, reset, push, booting, session, role, needsTerms, setActiveId, requests, expert, mode } = useStore();
+
+  // Mode dégradé : l'expert rappelle (terminée → en visio) → notification au client.
+  const prevStatus = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (mode !== 'client') return;
+    for (const r of requests) {
+      if (!r.mine) continue;
+      const before = prevStatus.current.get(r.id);
+      if (before === 'terminée' && r.status === 'en visio') scheduleExpertReady(r.id, expert.name, 0, `${expert.name} vous rappelle, rejoignez la visio`);
+      prevStatus.current.set(r.id, r.status);
+    }
+  }, [requests, mode, expert.name]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {

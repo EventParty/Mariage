@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CONVERSION_TARGET, Request, Urgency, categoryLabel } from '../data';
+import { CONVERSION_TARGET, Request, Urgency, categoryLabel, upcomingSlots } from '../data';
 import * as api from '../lib/api';
 import { mockQuote, mockReport } from '../mockReport';
 import { attempt, useExpert, useRequest, useStore } from '../store';
@@ -273,6 +273,16 @@ export function E2Detail({ requestId }: { requestId: string }) {
         !open ? (
           r.status === 'en visio' ? (
             <Btn label="Reprendre la visio" onPress={() => push({ name: 'E3', requestId: r.id })} />
+          ) : api.canRecall(r) ? (
+            <View style={{ flexDirection: 'row' }}>
+              <Btn label="Compte rendu" variant="secondary" style={{ flex: 1, marginRight: 8 }} onPress={() => push({ name: 'E4', requestId: r.id })} />
+              <Btn
+                label={busy ? 'Patientez…' : 'Rappeler le client'}
+                style={{ flex: 1.4 }}
+                disabled={busy}
+                onPress={() => run(() => api.recallClient(r.id), () => push({ name: 'E3', requestId: r.id }))}
+              />
+            </View>
           ) : (
             <Btn label="Compte rendu" onPress={() => push({ name: 'E4', requestId: r.id })} />
           )
@@ -319,7 +329,7 @@ export function E2Detail({ requestId }: { requestId: string }) {
         {isAccepted(r) ? (
           <>
             {r.contact?.address ? <ContactLine icon="location-outline" text={r.contact.address} /> : null}
-            {r.contact?.phone ? <ContactLine icon="call-outline" text={r.contact.phone} /> : null}
+            {r.contact?.phone ? <ContactLine icon="call-outline" text={r.contact.phone} onPress={() => Linking.openURL(`tel:${r.contact!.phone.replace(/[^\d+]/g, '')}`)} /> : null}
             {r.contact?.email ? <ContactLine icon="mail-outline" text={r.contact.email} /> : null}
             <View style={s.privacyNote}>
               <Ionicons name="shield-checkmark-outline" size={14} color={C.muted} />
@@ -358,12 +368,34 @@ export function E2Detail({ requestId }: { requestId: string }) {
   );
 }
 
-/* E3 — Visio expert (simulée) */
+/* E3 — Visio expert. Après le raccrochage : « L'appel a-t-il abouti ? » (mode dégradé). */
 export function E3Video({ requestId }: { requestId: string }) {
   const { reset, push, refresh } = useStore();
   const r = useRequest(requestId);
+  const [ended, setEnded] = useState(false);
+  const [round, setRound] = useState(0); // nouvelle salle à chaque rappel
+
+  if (ended) {
+    return (
+      <View style={{ flex: 1, backgroundColor: C.dark }}>
+        <OutcomeSheet
+          request={r}
+          onDone={(next) => {
+            if (next === 'recall') {
+              setEnded(false);
+              setRound((x) => x + 1);
+            } else if (next === 'report') {
+              reset({ name: 'E0' });
+              push({ name: 'E4', requestId });
+            } else reset({ name: 'E0' });
+          }}
+        />
+      </View>
+    );
+  }
   return (
     <VideoCall
+      key={round}
       remoteName={r?.clientName ?? 'Client'}
       remoteSubtitle={r?.symptomLabel ?? ''}
       defaultFacing="front"
@@ -371,23 +403,90 @@ export function E3Video({ requestId }: { requestId: string }) {
       requestId={requestId}
       remoteColor={C.primary}
       banner="Vue client (caméra arrière)"
+      fallbackPhone={r?.contact?.phone}
+      fallbackPhoneLabel="Appeler le client par téléphone"
       onHangUp={async (sec) => {
         const ok = await attempt(async () => {
           await api.endCall(requestId, sec);
           await refresh();
         }, (m) => Alert.alert('Erreur', m));
-        if (ok) {
-          reset({ name: 'E0' });
-          push({ name: 'E4', requestId });
-        }
+        if (ok) setEnded(true);
       }}
     />
   );
 }
 
+/** Après raccrochage : l'appel a-t-il abouti ? Sinon rappeler, proposer un créneau ou rembourser. */
+function OutcomeSheet({ request: r, onDone }: { request?: Request; onDone: (next: 'report' | 'recall' | 'home') => void }) {
+  const { refresh } = useStore();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [slots, setSlots] = useState<{ label: string; at: string }[] | null>(null);
+  if (!r) return null;
+
+  const run = async (key: string, fn: () => Promise<unknown>, next: 'report' | 'recall' | 'home', msg?: string) => {
+    setBusy(key);
+    const ok = await attempt(async () => {
+      await fn();
+      await refresh();
+    }, (m) => Alert.alert('Erreur', m));
+    setBusy(null);
+    if (ok) {
+      if (msg) Alert.alert(msg);
+      onDone(next);
+    }
+  };
+
+  return (
+    <View style={s.outcomeWrap}>
+      <View style={s.outcomeCard}>
+        <Text style={s.outcomeTitle}>L’appel a-t-il abouti ?</Text>
+        <P muted>{clientLabel(r)} · {r.symptomLabel}</P>
+        <Gap />
+        <Btn label={busy === 'ok' ? 'Patientez…' : 'Oui, rédiger le compte rendu'} disabled={!!busy} onPress={() => run('ok', () => api.markCallOk(r.id), 'report')} />
+        <Gap h={14} />
+        <Text style={s.outcomeSub}>L’appel a été coupé</Text>
+        <OutcomeRow icon="call-outline" label="Rappeler le client maintenant" busy={busy === 'recall'} disabled={!!busy}
+          onPress={() => run('recall', () => api.recallClient(r.id), 'recall')} />
+        <OutcomeRow icon="calendar-outline" label="Proposer un autre créneau" disabled={!!busy} onPress={() => setSlots(upcomingSlots(4))} />
+        {slots ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4, marginBottom: 6 }}>
+            {slots.map((sl) => (
+              <Chip key={sl.at} label={busy === sl.at ? 'Envoi…' : sl.label}
+                onPress={() => run(sl.at, () => api.proposeNewSlot(r.id, sl.at), 'home', `Nouveau créneau proposé : ${sl.label}. Le client le voit dans « Mes demandes ».`)} />
+            ))}
+          </View>
+        ) : null}
+        <OutcomeRow icon="cash-outline" label="Rembourser le client" danger busy={busy === 'refund'} disabled={!!busy}
+          onPress={() =>
+            Alert.alert('Rembourser le client ?', 'La demande passe en « remboursée ». Le remboursement réel sera automatique avec Stripe.', [
+              { text: 'Annuler', style: 'cancel' },
+              { text: 'Rembourser', style: 'destructive', onPress: () => run('refund', () => api.refundAfterDrop(r.id), 'home') },
+            ])
+          } />
+        {r.contact?.phone ? (
+          <OutcomeRow icon="phone-portrait-outline" label={`Appeler par téléphone (${r.contact.phone})`} disabled={!!busy}
+            onPress={() => Linking.openURL(`tel:${r.contact!.phone.replace(/[^\d+]/g, '')}`)} />
+        ) : null}
+        <Text style={s.outcomeHint}>Vous pourrez aussi rappeler pendant {api.RECALL_MINUTES} min depuis la fiche de la demande.</Text>
+      </View>
+    </View>
+  );
+}
+
+function OutcomeRow({ icon, label, onPress, danger, busy, disabled }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void; danger?: boolean; busy?: boolean; disabled?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [s.outcomeRow, (pressed || (disabled && !busy)) && { opacity: 0.6 }]}>
+      <Ionicons name={icon} size={20} color={danger ? C.danger : C.primary} />
+      <Text style={[s.outcomeRowText, danger && { color: C.danger }]}>{label}</Text>
+      {busy ? <ActivityIndicator size="small" color={C.primary} /> : <Ionicons name="chevron-forward" size={18} color={C.muted} />}
+    </Pressable>
+  );
+}
+
 /* E4 — Compte rendu + devis */
 export function E4Report({ requestId }: { requestId: string }) {
-  const { back, me, refresh } = useStore();
+  const { back, me, refresh, push } = useStore();
+  const [recalling, setRecalling] = useState(false);
   const r = useRequest(requestId);
   // Suggestions (texte d'exemple) selon le symptôme, jamais pré-remplies : l'expert rédige.
   const hint = r ? mockReport(r.category, r.symptomId) : undefined;
@@ -431,11 +530,34 @@ export function E4Report({ requestId }: { requestId: string }) {
       <P muted>
         {clientLabel(r)} · {r.symptomLabel}
       </P>
+      {api.canRecall(r) ? (
+        <Card style={{ marginTop: 10, backgroundColor: C.warnSoft, borderColor: '#FCD34D' }}>
+          <Text style={{ fontWeight: '700', color: C.text, marginBottom: 4 }}>L’appel a été coupé ?</Text>
+          <P muted>
+            Vous pouvez rappeler le client encore {Math.max(1, Math.ceil((api.RECALL_MINUTES * 60_000 - (Date.now() - (r.lastCallEndedAt ?? 0))) / 60_000))} min.
+          </P>
+          <Gap h={8} />
+          <Btn
+            label={recalling ? 'Patientez…' : 'Rappeler le client'}
+            variant="secondary"
+            disabled={recalling}
+            onPress={async () => {
+              setRecalling(true);
+              const ok = await attempt(async () => {
+                await api.recallClient(r.id);
+                await refresh();
+              }, (m) => Alert.alert('Erreur', m));
+              setRecalling(false);
+              if (ok) push({ name: 'E3', requestId: r.id });
+            }}
+          />
+        </Card>
+      ) : null}
       {isAccepted(r) && (r.contact?.address || r.contact?.phone || r.contact?.email) ? (
         <Card style={{ marginTop: 10 }}>
           <H2>Coordonnées du client</H2>
           {r.contact?.address ? <ContactLine icon="location-outline" text={r.contact.address} /> : null}
-          {r.contact?.phone ? <ContactLine icon="call-outline" text={r.contact.phone} /> : null}
+          {r.contact?.phone ? <ContactLine icon="call-outline" text={r.contact.phone} onPress={() => Linking.openURL(`tel:${r.contact!.phone.replace(/[^\d+]/g, '')}`)} /> : null}
           {r.contact?.email ? <ContactLine icon="mail-outline" text={r.contact.email} /> : null}
           <View style={s.privacyNote}>
             <Ionicons name="shield-checkmark-outline" size={14} color={C.muted} />
@@ -484,12 +606,12 @@ export function E4Report({ requestId }: { requestId: string }) {
   );
 }
 
-function ContactLine({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }) {
+function ContactLine({ icon, text, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string; onPress?: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 4 }}>
+    <Pressable onPress={onPress} disabled={!onPress} style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 4 }} accessibilityRole={onPress ? 'link' : undefined}>
       <Ionicons name={icon} size={16} color={C.primary} style={{ marginTop: 3 }} />
-      <Text style={{ flex: 1, marginLeft: 8, fontSize: 15, lineHeight: 22, color: C.text }}>{text}</Text>
-    </View>
+      <Text style={{ flex: 1, marginLeft: 8, fontSize: 15, lineHeight: 22, color: onPress ? C.primary : C.text, fontWeight: onPress ? '600' : '400' }}>{text}</Text>
+    </Pressable>
   );
 }
 
@@ -499,6 +621,13 @@ const s = StyleSheet.create({
   input: { minHeight: 80, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12, fontSize: 15, textAlignVertical: 'top', color: C.text },
   inputLine: { height: 46, backgroundColor: C.bg, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, marginVertical: 6, color: C.text },
   profileBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.primarySoft, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  outcomeWrap: { flex: 1, justifyContent: 'flex-end' },
+  outcomeCard: { backgroundColor: C.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20, paddingBottom: 36 },
+  outcomeTitle: { fontSize: 21, fontWeight: '800', color: C.text, marginBottom: 4 },
+  outcomeSub: { fontSize: 13, fontWeight: '700', color: C.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
+  outcomeRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, marginBottom: 8 },
+  outcomeRowText: { flex: 1, marginLeft: 10, fontSize: 15, fontWeight: '600', color: C.text },
+  outcomeHint: { fontSize: 12, color: C.muted, marginTop: 6, textAlign: 'center' },
   privacyNote: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   privacyText: { flex: 1, marginLeft: 6, fontSize: 12, color: C.muted },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
