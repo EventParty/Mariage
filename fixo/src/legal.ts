@@ -5,15 +5,19 @@
 
 export const LEGAL_VERSION = '2026-12-01';
 
+// Éditeur : mêmes informations que les mentions légales de The Last Player (THE FRENCH DEV).
+// Les champs vides ('') ne sont pas affichés. Si THE FRENCH DEV est une société (SAS, SARL…),
+// renseigner `form`, `capital` et `rcs` ; si c'est une entreprise individuelle, `form: 'EI'`.
 export const COMPANY = {
   brand: 'Dépanéo',
-  legalName: 'Bornes&Co [forme juridique À COMPLÉTER : SAS, SARL, EI…]',
-  capital: '[capital social À COMPLÉTER]',
-  address: '[adresse du siège À COMPLÉTER]',
-  rcs: '[RCS / RNE + ville À COMPLÉTER]',
-  siret: '[SIRET À COMPLÉTER]',
-  vat: '[n° TVA intracommunautaire À COMPLÉTER]',
-  director: '[nom du directeur de la publication À COMPLÉTER]',
+  legalName: 'THE FRENCH DEV',
+  form: '',
+  capital: '',
+  address: '27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, France',
+  rcs: '',
+  siret: '934 415 621 00010',
+  vat: '',
+  director: 'Alexandre Lemerle',
   email: 'contact@bornesandco.fr',
   phone: '[téléphone À COMPLÉTER]',
   insurer: '[assureur RC professionnelle + n° de contrat À COMPLÉTER]',
@@ -34,6 +38,18 @@ export type LegalDoc = { id: LegalDocId; title: string; sections: LegalSection[]
 
 const c = COMPANY;
 
+/** « THE FRENCH DEV, SAS au capital de …, siège …, RCS …, SIRET …, TVA … » sans les champs vides. */
+const editorLine = [
+  [c.legalName, c.form].filter(Boolean).join(', '),
+  c.capital ? `au capital de ${c.capital}` : '',
+  `dont le siège est situé ${c.address}`,
+  c.rcs ? `immatriculée ${c.rcs}` : '',
+  `SIRET ${c.siret}`,
+  c.vat ? `TVA ${c.vat}` : '',
+]
+  .filter(Boolean)
+  .join(', ');
+
 export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
   mentions: {
     id: 'mentions',
@@ -42,9 +58,9 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
       {
         title: 'Éditeur',
         body: [
-          `L’application ${c.brand} est éditée par ${c.legalName}, au capital de ${c.capital}, dont le siège est situé ${c.address}, immatriculée ${c.rcs}, SIRET ${c.siret}, TVA ${c.vat}.`,
-          `Contact : ${c.email} · ${c.phone}.`,
-          `Directeur de la publication : ${c.director}.`,
+          `L’application ${c.brand} est éditée par ${editorLine}.`,
+          `Contact : ${[c.email, c.phone].filter(Boolean).join(' · ')}.`,
+          `Responsable de la publication : ${c.director}.`,
         ],
       },
       {
