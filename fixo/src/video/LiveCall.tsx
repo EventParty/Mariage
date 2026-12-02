@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import {
   AudioSession,
   LiveKitRoom,
@@ -196,11 +197,13 @@ function Stage({ side, remoteName, remoteSubtitle, remotePhoto, remoteColor = C.
       </View>
 
       <View style={[s.bar, { paddingBottom: insets.bottom + 16 }]}>
-        <Ctrl label={isMicrophoneEnabled ? '🎙️' : '🔇'} sub="Micro" onPress={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)} off={!isMicrophoneEnabled} />
-        <Ctrl label={isCameraEnabled ? '📷' : '🚫'} sub="Caméra" onPress={() => localParticipant.setCameraEnabled(!isCameraEnabled)} off={!isCameraEnabled} />
-        <Ctrl label="🔄" sub="Retourner" onPress={flip} />
+        {/* TODO (development build) : lampe torche, Photo et Annoter (annotations via le canal de données LiveKit),
+            comme dans la visio simulée (src/VideoCall.tsx). */}
+        <Ctrl icon={isMicrophoneEnabled ? 'mic' : 'mic-off'} sub="Micro" onPress={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)} off={!isMicrophoneEnabled} />
+        <Ctrl icon={isCameraEnabled ? 'videocam' : 'videocam-off'} sub="Caméra" onPress={() => localParticipant.setCameraEnabled(!isCameraEnabled)} off={!isCameraEnabled} />
+        <Ctrl icon="camera-reverse-outline" sub="Retourner" onPress={flip} />
         <Pressable style={s.hang} onPress={hangUp} accessibilityLabel="Raccrocher">
-          <Text style={{ fontSize: 24 }}>📞</Text>
+          <Ionicons name="call" size={26} color="#fff" />
         </Pressable>
       </View>
     </View>

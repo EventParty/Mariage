@@ -2,7 +2,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { ClientProfile, ExpertProfile, Request, categoryLabel } from './data';
+import { Capture, ClientProfile, ExpertProfile, Request, categoryLabel } from './data';
 import { COMPANY } from './legal';
 
 const esc = (v: unknown) =>
@@ -16,7 +16,7 @@ const euros = (n: number) => `${n.toFixed(2).replace('.', ',').replace(/\B(?=(\d
 const dateFr = (t: number) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const URGENCY: Record<string, string> = { faible: '#16A34A', moyenne: '#D97706', haute: '#DC2626' };
 
-export function reportHtml(r: Request, expert: ExpertProfile, client: ClientProfile): string {
+export function reportHtml(r: Request, expert: ExpertProfile, client: ClientProfile, captures: Capture[] = []): string {
   const rep = r.report;
   const q = r.quote;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8" />
@@ -35,6 +35,11 @@ export function reportHtml(r: Request, expert: ExpertProfile, client: ClientProf
   .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 11pt; }
   .quote { border: 1.5px solid #1D4ED8; border-radius: 10px; padding: 12px 16px; margin-top: 8px; }
   .total { font-size: 15pt; font-weight: 800; margin-top: 6px; }
+  .caps { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .cap { width: 150px; }
+  .cap img, .cap .ph { width: 150px; height: 200px; object-fit: cover; border-radius: 8px; border: 1px solid #E2E8F0; }
+  .cap .ph { display: flex; align-items: center; justify-content: center; background: #F1F5F9; color: #64748B; font-size: 10pt; }
+  .cap div.l { font-size: 9.5pt; color: #64748B; margin-top: 3px; }
   .foot { margin-top: 34px; font-size: 9.5pt; color: #64748B; border-top: 1px solid #E2E8F0; padding-top: 10px; }
 </style></head><body>
   <p class="logo"><span class="a">dépa</span><span class="b">néo</span></p>
@@ -51,6 +56,9 @@ export function reportHtml(r: Request, expert: ExpertProfile, client: ClientProf
   ${rep?.advice.length ? `<h2>Gestes conseillés</h2><ul>${rep.advice.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}
   ${rep ? `<h2>Niveau d’urgence</h2><span class="pill" style="background:${URGENCY[rep.urgency] ?? '#64748B'}">${esc(rep.urgency)}</span>
   <span class="muted">&nbsp;${rep.needsIntervention ? 'Une intervention sur place est recommandée.' : 'Pas d’intervention nécessaire pour le moment.'}</span>` : ''}
+  ${captures.length ? `<h2>Captures de la visio</h2><div class="caps">${captures
+    .map((c, i) => `<div class="cap">${c.uri ? `<img src="${esc(c.uri)}" />` : `<div class="ph">Capture n° ${i + 1}</div>`}<div class="l">n° ${i + 1} · ${new Date(c.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</div></div>`)
+    .join('')}</div>` : ''}
   ${q ? `<h2>Devis</h2><div class="quote"><div>${esc(q.label)}</div>
     <div class="total">${euros(q.amountHT)} HT · ${euros(q.amountHT * 1.2)} TTC</div>
     <div class="muted">TVA 20 % · ${q.status === 'signe' ? 'devis signé' : 'en attente de signature'}</div></div>` : ''}
@@ -60,8 +68,8 @@ export function reportHtml(r: Request, expert: ExpertProfile, client: ClientProf
 }
 
 /** Génère le PDF du compte rendu et ouvre la feuille de partage (Fichiers, Mail, WhatsApp…). */
-export async function shareReportPdf(r: Request, expert: ExpertProfile, client: ClientProfile) {
-  const html = reportHtml(r, expert, client);
+export async function shareReportPdf(r: Request, expert: ExpertProfile, client: ClientProfile, captures: Capture[] = []) {
+  const html = reportHtml(r, expert, client, captures);
   if (Platform.OS === 'web') {
     await Print.printAsync({ html });
     return;

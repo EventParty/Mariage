@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, ScrollView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -9,6 +9,7 @@ import {
   HOUSING,
   PREP_CHECKLIST,
   REVIEW,
+  Capture,
   Request,
   SYMPTOMS,
   categoryLabel,
@@ -21,6 +22,7 @@ import { LegalLinks } from './legal';
 import { LoginSheet } from './auth';
 import { shareReportPdf } from '../pdf';
 import { COMPANY } from '../legal';
+import { GOOGLE_REVIEW_ONLY_5_STARS, GOOGLE_REVIEW_URL } from '../config';
 import { cancelNotification, ensureNotificationPermission, scheduleExpertReady } from '../notify';
 import { canUseLiveKit } from '../video/env';
 import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ago, fmtTime } from '../ui';
@@ -170,6 +172,28 @@ export function C1Home() {
       </Pressable>
       <LegalLinks onOpen={(doc) => push({ name: 'LEGAL', doc })} />
     </Screen>
+  );
+}
+
+/** Captures prises par l'expert pendant la visio (jointes au compte rendu et au PDF). */
+export function CapturesCard({ captures }: { captures: Capture[] }) {
+  return (
+    <Card>
+      <H2>Captures de la visio ({captures.length})</H2>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {captures.map((c, i) =>
+          c.uri ? (
+            <Image key={c.id} source={{ uri: c.uri }} style={st.capThumb} />
+          ) : (
+            <View key={c.id} style={[st.capThumb, { alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }]}>
+              <Ionicons name="image-outline" size={22} color={C.muted} />
+              <Text style={{ color: C.muted, fontSize: 11, fontWeight: '700' }}>n° {i + 1}</Text>
+            </View>
+          ),
+        )}
+      </ScrollView>
+      <P muted>Jointes automatiquement au compte rendu PDF.</P>
+    </Card>
   );
 }
 
@@ -870,15 +894,16 @@ export function C9Video() {
 /* C10 — Compte rendu */
 export function C10Report({ requestId }: { requestId: string }) {
   const expert = useExpert();
-  const { push, reset, refresh, client, setActiveId } = useStore();
+  const { push, reset, refresh, client, setActiveId, callShared } = useStore();
   const r = useRequest(requestId);
+  const captures = callShared(requestId).captures;
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   if (!r) return null;
   const rep = r.report;
   const downloadPdf = async () => {
     setPdfBusy(true);
-    await attempt(() => shareReportPdf(r, expert, client), (m) => Alert.alert('PDF impossible', m));
+    await attempt(() => shareReportPdf(r, expert, client, captures), (m) => Alert.alert('PDF impossible', m));
     setPdfBusy(false);
   };
   const tone = rep?.urgency === 'haute' ? 'danger' : rep?.urgency === 'moyenne' ? 'warn' : 'ok';
@@ -992,6 +1017,7 @@ export function C10Report({ requestId }: { requestId: string }) {
           <P muted>La visio ({expert.price} €) est remboursée si vous signez.</P>
         </Card>
       ) : null}
+      {captures.length ? <CapturesCard captures={captures} /> : null}
       {rep ? (
         <Btn label={pdfBusy ? 'Préparation du PDF…' : 'Télécharger en PDF'} variant="secondary" disabled={pdfBusy} onPress={downloadPdf} />
       ) : null}
@@ -1072,8 +1098,48 @@ export function C11Rating({ requestId }: { requestId?: string }) {
   const r = requests.find((x) => x.id === requestId);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
+  const [thanks, setThanks] = useState<null | 'google' | 'simple'>(null);
   const mine = requests.filter((x) => x.mine);
   const canRate = r && !r.rating;
+  const low = stars > 0 && stars <= 4;
+
+  // Après l'envoi : avis Google proposé (5 étoiles, ou à tous selon GOOGLE_REVIEW_ONLY_5_STARS).
+  if (thanks) {
+    return (
+      <Screen title="Merci !" hideBack>
+        <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
+          <Stars value={stars} size={26} />
+          <Gap h={12} />
+          {thanks === 'google' ? (
+            <>
+              <Text style={st.thanksTitle}>Merci ! Un petit avis Google aiderait beaucoup {expert.name}</Text>
+              <P muted>30 secondes suffisent, et cela aide d’autres particuliers à trouver un pro de confiance.</P>
+              <Gap h={16} />
+              <Pressable
+                style={st.googleBtn}
+                onPress={() => Linking.openURL(GOOGLE_REVIEW_URL).catch(() => Alert.alert('Lien indisponible')).finally(() => reset({ name: 'C1' }))}
+                accessibilityRole="link"
+              >
+                <Ionicons name="logo-google" size={20} color="#fff" />
+                <Text style={st.googleText}>Laisser un avis Google</Text>
+              </Pressable>
+              <Pressable onPress={() => reset({ name: 'C1' })} style={{ padding: 14 }} hitSlop={6}>
+                <Text style={{ color: C.muted, fontWeight: '600' }}>Plus tard</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={st.thanksTitle}>Merci pour votre retour</Text>
+              <P muted>Il est transmis à {expert.name} uniquement et nous aide à nous améliorer.</P>
+              <Gap h={16} />
+              <Btn label="Retour à l’accueil" onPress={() => reset({ name: 'C1' })} style={{ alignSelf: 'stretch' }} />
+            </>
+          )}
+        </Card>
+      </Screen>
+    );
+  }
+
   return (
     <Screen title={canRate ? 'Votre avis' : 'Mes demandes'}>
       {canRate ? (
@@ -1081,12 +1147,20 @@ export function C11Rating({ requestId }: { requestId?: string }) {
           <H2>Comment s’est passée la visio avec {expert.name} ?</H2>
           <View style={{ flexDirection: 'row', justifyContent: 'center', marginVertical: 12 }}>
             {[1, 2, 3, 4, 5].map((n) => (
-              <Pressable key={n} onPress={() => setStars(n)} hitSlop={6}>
+              <Pressable key={n} onPress={() => setStars(n)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${n} étoile${n > 1 ? 's' : ''}`}>
                 <Ionicons name={n <= stars ? 'star' : 'star-outline'} size={40} color={C.accent} style={{ marginHorizontal: 2 }} />
               </Pressable>
             ))}
           </View>
-          <TextInput style={st.input} multiline placeholder="Un commentaire (facultatif)" placeholderTextColor={C.muted} value={comment} onChangeText={setComment} />
+          {low ? <Text style={st.improveLabel}>Qu’aurait-on pu mieux faire ?</Text> : null}
+          <TextInput
+            style={st.input}
+            multiline
+            placeholder={low ? 'Dites-nous ce qui n’a pas été (retour interne, non publié)' : 'Un commentaire (facultatif)'}
+            placeholderTextColor={C.muted}
+            value={comment}
+            onChangeText={setComment}
+          />
           <Gap />
           <Btn
             label={busy ? 'Envoi…' : 'Envoyer'}
@@ -1098,10 +1172,7 @@ export function C11Rating({ requestId }: { requestId?: string }) {
                 await refresh();
               }, (m) => Alert.alert('Erreur', m));
               setBusy(false);
-              if (ok) {
-                Alert.alert('Merci !', 'Votre avis aide les autres clients.');
-                reset({ name: 'C1' });
-              }
+              if (ok) setThanks(stars === 5 || !GOOGLE_REVIEW_ONLY_5_STARS ? 'google' : 'simple');
             }}
           />
         </Card>
@@ -1153,6 +1224,11 @@ const st = StyleSheet.create({
   etaClock: { fontSize: 34, fontWeight: '800', color: C.text, marginTop: 4, fontVariant: ['tabular-nums'] },
   leaveHint: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
   leaveText: { color: C.muted, fontSize: 13, marginLeft: 6 },
+  capThumb: { width: 72, height: 96, borderRadius: 8, marginRight: 8, marginBottom: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  thanksTitle: { fontSize: 19, fontWeight: '800', color: C.text, textAlign: 'center', marginBottom: 6 },
+  improveLabel: { fontSize: 15, fontWeight: '700', color: C.text, marginBottom: 8 },
+  googleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', height: 52, borderRadius: 14, backgroundColor: '#1A73E8' },
+  googleText: { color: '#fff', fontSize: 16, fontWeight: '700', marginLeft: 10 },
   sumRow: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 2 },
   payBtn: { height: 52, borderRadius: 12, backgroundColor: '#000', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   payText: { color: '#fff', fontSize: 18, fontWeight: '600', letterSpacing: -0.2 },

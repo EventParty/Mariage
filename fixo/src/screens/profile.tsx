@@ -105,6 +105,7 @@ function GuestProfile() {
   return (
     <Screen title="Mon profil">
       <GuestCard text="Connectez-vous pour enregistrer vos coordonnées et suivre vos demandes. Vous pouvez aussi continuer sans compte jusqu’au paiement." onPress={() => push({ name: 'AUTH' })} />
+      <ProEntry />
       <H2>Informations</H2>
       <Row icon="document-text-outline" label="Politique de confidentialité" onPress={() => push({ name: 'LEGAL', doc: 'privacy' })} />
       <Row icon="reader-outline" label="Conditions générales (CGU / CGV)" onPress={() => push({ name: 'LEGAL', doc: 'terms' })} />
@@ -204,6 +205,7 @@ function ClientProfileForm() {
           <Chip key={h} label={h} selected={form.housing === h} onPress={() => set({ housing: form.housing === h ? undefined : h })} />
         ))}
       </View>
+      <ProEntry />
       <MyData />
       <SignOut onPress={signOut} />
     </Screen>
@@ -258,6 +260,23 @@ function MyData({ expert }: { expert?: boolean }) {
         <Row icon="trash-outline" label="Supprimer mon compte" danger onPress={confirmDelete} busy={busy === 'delete'} />
       )}
     </View>
+  );
+}
+
+/** Accès à l'offre Dépanéo Pro (agences, syndics, gestionnaires). */
+function ProEntry() {
+  const { push } = useStore();
+  return (
+    <Pressable onPress={() => push({ name: 'PRO' })} style={({ pressed }) => [st.proEntry, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+      <View style={st.proIcon}>
+        <Ionicons name="business-outline" size={22} color="#1D4ED8" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: '700', fontSize: 15, color: C.text }}>Vous êtes une agence ou un syndic ?</Text>
+        <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>Découvrez Dépanéo Pro pour vos locataires</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={C.muted} />
+    </Pressable>
   );
 }
 
@@ -321,6 +340,8 @@ const st = StyleSheet.create({
   input: { minHeight: 48, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, fontSize: 15, color: C.text },
   camBadge: { position: 'absolute', right: 0, bottom: 0, width: 30, height: 30, borderRadius: 15, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' },
   data: { marginTop: 8 },
+  proEntry: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, padding: 14, marginTop: 8, marginBottom: 14, borderWidth: 1, borderColor: C.primarySoft },
+  proIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   row: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, marginBottom: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   rowText: { flex: 1, marginLeft: 10, fontSize: 15, fontWeight: '600', color: C.text },
   signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 14, marginTop: 8 },

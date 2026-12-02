@@ -208,3 +208,56 @@ export function upcomingSlots(n = 5, now = new Date()): { label: string; at: str
   }
   return out;
 }
+
+/* ---------- Visio : annotations et captures (simulées, partagées localement) ---------- */
+
+/** Coordonnées normalisées (0 à 1) : s'affichent au même endroit quelle que soit la taille d'écran. */
+export type Annotation = { id: string; kind: 'arrow' | 'circle'; x1: number; y1: number; x2: number; y2: number };
+/** Capture prise par l'expert pendant la visio. `uri` : image (data URI) ; absente = vignette simulée. */
+export type Capture = { id: string; at: number; uri?: string };
+export type CallShared = { annotations: Annotation[]; captures: Capture[] };
+export const EMPTY_CALL: CallShared = { annotations: [], captures: [] };
+
+/* ---------- Comptes professionnels (agences, syndics, gestionnaires) ---------- */
+
+/**
+ * Type de compte. « particulier » : client actuel. « pro » : agence, syndic ou gestionnaire qui couvre
+ * plusieurs logements (offre Dépanéo Pro, facture mensuelle).
+ * TODO : écran de gestion des logements, rattachement des locataires, table SQL `pro_accounts` /
+ * `dwellings` avec RLS, et rôle « pro » dans profiles. Pour l'instant : modèle seulement.
+ */
+export type AccountType = 'particulier' | 'pro';
+
+export type ProStructureKind = 'agence' | 'syndic' | 'gestionnaire';
+
+/** Logement couvert par un compte pro (un locataire peut y déclarer une panne). */
+export type Dwelling = {
+  id: string;
+  label: string; // ex. « Résidence Les Tilleuls — Apt 12 »
+  address: string; // format « rue, CP ville » (voir src/lib/address.ts)
+  tenantName?: string;
+  tenantEmail?: string;
+  housing?: 'Maison' | 'Appartement' | 'Local pro';
+};
+
+export type ProAccount = {
+  id: string;
+  type: 'pro';
+  kind: ProStructureKind;
+  structureName: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  planId: string; // voir PRO_PLANS dans src/config.ts
+  dwellings: Dwelling[];
+};
+
+/** Demande de rappel envoyée depuis l'écran « Dépanéo Pro ». */
+export type ProLead = {
+  structure: string;
+  name: string;
+  email: string;
+  phone: string;
+  dwellings: string;
+  at: string;
+};

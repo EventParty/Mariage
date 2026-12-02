@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { CLIENT, CategoryId, ClientProfile, EXPERT, ExpertProfile, Request } from './data';
+import { Annotation, CLIENT, CallShared, Capture, CategoryId, ClientProfile, EMPTY_CALL, EXPERT, ExpertProfile, Request } from './data';
 import { LEGAL_VERSION } from './legal';
 import * as api from './lib/api';
 import { supabase } from './lib/supabase';
@@ -23,6 +23,8 @@ export type Route =
   | { name: 'CP' }
   | { name: 'LEGAL'; doc: 'mentions' | 'privacy' | 'terms' }
   | { name: 'AUTH' }
+  | { name: 'PRO' }
+  | { name: 'PRO_CONTACT' }
   | { name: 'SIGN'; requestId: string }
   | { name: 'E1' }
   | { name: 'E2'; requestId: string }
@@ -78,6 +80,15 @@ type Store = {
   deleteAccount: () => Promise<void>;
   /** PROTOTYPE : connexion simulée Apple / Google / e-mail (compte client fictif). */
   demoSignIn: (provider: api.DemoProvider) => Promise<void>;
+  /**
+   * Annotations et captures de la visio, par demande. PROTOTYPE : partagées seulement sur ce téléphone
+   * (en mémoire). TODO : diffuser les annotations via le canal de données LiveKit et envoyer les captures
+   * dans le stockage Supabase quand le vrai SDK sera branché.
+   */
+  callShared: (requestId?: string) => CallShared;
+  addAnnotation: (requestId: string, a: Annotation) => void;
+  clearAnnotations: (requestId: string) => void;
+  addCapture: (requestId: string, c: Capture) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -94,6 +105,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [expert, setExpertState] = useState<ExpertProfile>({ ...EXPERT, name: '…', company: '', bio: '' });
   const [client, setClientState] = useState<ClientProfile>(CLIENT);
   const [termsVersion, setTermsVersion] = useState<string | null | undefined>();
+  const [calls, setCalls] = useState<Record<string, CallShared>>({});
   const me = session?.user.id;
   const mode: Mode = role === 'expert' ? 'expert' : 'client';
 
@@ -264,6 +276,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await api.demoSignIn(provider, LEGAL_VERSION);
   }, []);
 
+  const callShared = useCallback((id?: string) => (id && calls[id]) || EMPTY_CALL, [calls]);
+  const patchCall = useCallback(
+    (id: string, f: (c: CallShared) => CallShared) => setCalls((all) => ({ ...all, [id]: f(all[id] ?? EMPTY_CALL) })),
+    [],
+  );
+  const addAnnotation = useCallback((id: string, a: Annotation) => patchCall(id, (c) => ({ ...c, annotations: [...c.annotations, a] })), [patchCall]);
+  const clearAnnotations = useCallback((id: string) => patchCall(id, (c) => ({ ...c, annotations: [] })), [patchCall]);
+  const addCapture = useCallback((id: string, cap: Capture) => patchCall(id, (c) => ({ ...c, captures: [...c.captures, cap] })), [patchCall]);
+
   const needsTerms = !!me && termsVersion !== undefined && termsVersion !== LEGAL_VERSION;
 
   const value = useMemo<Store>(
@@ -298,8 +319,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       acceptTerms,
       deleteAccount,
       demoSignIn,
+      callShared,
+      addAnnotation,
+      clearAnnotations,
+      addCapture,
     }),
-    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount, demoSignIn],
+    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount, demoSignIn, callShared, addAnnotation, clearAnnotations, addCapture],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

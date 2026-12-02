@@ -7,7 +7,7 @@ import { mockQuote, mockReport } from '../mockReport';
 import { attempt, useExpert, useRequest, useStore } from '../store';
 import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, P, Screen, Stars, ago } from '../ui';
 import { VideoCall } from '../VideoCall';
-import { statusTone } from './client';
+import { CapturesCard, statusTone } from './client';
 
 /* E0 — Tableau de bord expert */
 /* Confidentialité : avant acceptation, l'expert ne voit que « Karim B. · Rezé ».
@@ -485,8 +485,9 @@ function OutcomeRow({ icon, label, onPress, danger, busy, disabled }: { icon: Re
 
 /* E4 — Compte rendu + devis */
 export function E4Report({ requestId }: { requestId: string }) {
-  const { back, me, refresh, push } = useStore();
+  const { back, me, refresh, push, callShared } = useStore();
   const [recalling, setRecalling] = useState(false);
+  const captures = callShared(requestId).captures;
   const r = useRequest(requestId);
   // Suggestions (texte d'exemple) selon le symptôme, jamais pré-remplies : l'expert rédige.
   const hint = r ? mockReport(r.category, r.symptomId) : undefined;
@@ -566,6 +567,7 @@ export function E4Report({ requestId }: { requestId: string }) {
         </Card>
       ) : null}
       <Gap />
+      {captures.length ? <CapturesCard captures={captures} /> : null}
       <H2>Diagnostic</H2>
       <TextInput style={s.input} multiline value={diagnosis} onChangeText={setDiagnosis} placeholder={hint ? `Ex : ${hint.diagnosis}` : undefined} placeholderTextColor={C.muted} />
       <Gap />

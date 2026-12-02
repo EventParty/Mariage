@@ -27,6 +27,7 @@ import {
 import { ActivityIndicator, View } from 'react-native';
 import { AuthScreen, TermsGate } from './src/screens/auth';
 import { LegalScreen } from './src/screens/legal';
+import { ProContactScreen, ProScreen } from './src/screens/pro';
 import { Logo } from './src/ui';
 import { listenExpertReady, scheduleExpertReady } from './src/notify';
 import { TabBar, isTabRoot } from './src/TabBar';
@@ -117,6 +118,8 @@ function Router() {
           case 'LEGAL': return <LegalScreen key={route.doc} doc={route.doc} />;
           case 'AUTH': return <AuthScreen onClose={back} onDone={() => reset({ name: 'C1' })} />;
           case 'SIGN': return <SignQuote requestId={route.requestId} />;
+          case 'PRO': return <ProScreen />;
+          case 'PRO_CONTACT': return <ProContactScreen />;
           case 'E1': return <E1Queue />;
           case 'E2': return <E2Detail requestId={route.requestId} />;
           case 'E3': return <E3Video requestId={route.requestId} />;
