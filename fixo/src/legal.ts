@@ -5,18 +5,17 @@
 
 export const LEGAL_VERSION = '2026-12-01';
 
-// Éditeur : mêmes informations que les mentions légales de The Last Player (THE FRENCH DEV).
-// Les champs vides ('') ne sont pas affichés. Si THE FRENCH DEV est une société (SAS, SARL…),
-// renseigner `form`, `capital` et `rcs` ; si c'est une entreprise individuelle, `form: 'EI'`.
+// Éditeur : THE FRENCH DEV (mêmes informations que The Last Player). Les champs vides ('') ne sont pas affichés.
+// TVA : clé calculée depuis le SIREN (12 + 3 × (SIREN mod 97)) mod 97 = 31 — à vérifier sur une facture.
 export const COMPANY = {
   brand: 'Dépanéo',
   legalName: 'THE FRENCH DEV',
-  form: '',
-  capital: '',
+  form: 'EURL',
+  capital: '1 €',
   address: '27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, France',
-  rcs: '',
+  rcs: 'au RCS de Nantes sous le n° 934 415 621',
   siret: '934 415 621 00010',
-  vat: '',
+  vat: 'FR31 934 415 621',
   director: 'Alexandre Lemerle',
   email: 'contact@bornesandco.fr',
   phone: '[téléphone À COMPLÉTER]',
