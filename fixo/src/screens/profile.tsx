@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES, CategoryId, ClientProfile, ExpertProfile, HOUSING } from '../data';
 import { exportMyData } from '../lib/api';
+import { GuestCard } from './client';
 import { attempt, useStore } from '../store';
 import { Avatar, Btn, C, Card, Chip, Gap, H2, P, Screen } from '../ui';
 
@@ -77,7 +78,7 @@ export function ExpertProfileScreen() {
       <Gap h={8} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {open.map((c) => (
-          <Chip key={c.id} label={`${c.emoji} ${c.label}`} selected={form.categories.includes(c.id as CategoryId)} onPress={() => toggleCat(c.id as CategoryId)} />
+          <Chip key={c.id} label={c.label} selected={form.categories.includes(c.id as CategoryId)} onPress={() => toggleCat(c.id as CategoryId)} />
         ))}
       </View>
       <Gap />
@@ -92,6 +93,26 @@ export function ExpertProfileScreen() {
 
 /* CP — Profil client */
 export function ClientProfileScreen() {
+  const { session } = useStore();
+  if (!session) return <GuestProfile />;
+  return <ClientProfileForm />;
+}
+
+/* Visiteur sans compte : invitation à se connecter + documents juridiques. */
+function GuestProfile() {
+  const { push } = useStore();
+  return (
+    <Screen title="Mon profil">
+      <GuestCard text="Connectez-vous pour enregistrer vos coordonnées et suivre vos demandes. Vous pouvez aussi continuer sans compte jusqu’au paiement." onPress={() => push({ name: 'AUTH' })} />
+      <H2>Informations</H2>
+      <Row icon="document-text-outline" label="Politique de confidentialité" onPress={() => push({ name: 'LEGAL', doc: 'privacy' })} />
+      <Row icon="reader-outline" label="Conditions générales (CGU / CGV)" onPress={() => push({ name: 'LEGAL', doc: 'terms' })} />
+      <Row icon="information-circle-outline" label="Mentions légales" onPress={() => push({ name: 'LEGAL', doc: 'mentions' })} />
+    </Screen>
+  );
+}
+
+function ClientProfileForm() {
   const { client, setClient, back, signOut, session, canGoBack } = useStore();
   const [form, setForm] = useState<ClientProfile>({ ...client, email: client.email || session?.user.email || '' });
   const [busy, setBusy] = useState(false);

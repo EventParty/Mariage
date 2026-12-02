@@ -5,12 +5,30 @@ import { CONVERSION_TARGET, Request, Urgency, categoryLabel } from '../data';
 import * as api from '../lib/api';
 import { mockQuote, mockReport } from '../mockReport';
 import { attempt, useExpert, useRequest, useStore } from '../store';
-import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, Stars, ago } from '../ui';
+import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, P, Screen, Stars, ago } from '../ui';
 import { VideoCall } from '../VideoCall';
 import { statusTone } from './client';
 
 /* E0 — Tableau de bord expert */
-const ICON = (r: Request) => (r.category === 'borne' ? '🔌' : r.category === 'vmc' ? '🌀' : '⚡');
+/* Confidentialité : avant acceptation, l'expert ne voit que « Karim B. · Rezé ».
+   Les coordonnées complètes n'apparaissent qu'après « Accepter et lancer la visio » (expert_id posé).
+   NB : masquage à l'affichage ; un masquage côté serveur (vue dédiée) est prévu avant la mise en production. */
+const isAccepted = (r: Request) => !!r.expertId && !['payée', 'en attente', 'acceptée'].includes(r.status);
+const cityOf = (address?: string) => {
+  if (!address) return undefined;
+  const m = address.match(/\b\d{5}\s+([^,\n]+)/);
+  if (m) return m[1].trim();
+  const parts = address.split(',').map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 ? parts[parts.length - 1] : undefined;
+};
+const shortName = (full: string) => {
+  const parts = full.trim().split(/\s+/);
+  if (parts.length < 2) return parts[0] || 'Client';
+  return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
+};
+/** Nom affiché à l'expert : complet après acceptation, sinon prénom + initiale + ville. */
+export const clientLabel = (r: Request) =>
+  isAccepted(r) ? r.clientName : [shortName(r.clientName), cityOf(r.contact?.address)].filter(Boolean).join(' · ');
 
 const isToday = (t: number) => new Date(t).toDateString() === new Date().toDateString();
 // Séparateur de milliers fait main : Intl n'est pas homogène entre Hermes (iOS/Android) et le web.
@@ -90,15 +108,15 @@ export function E0Dashboard() {
             const l = label(r);
             return (
               <Pressable key={r.id} onPress={() => open(r)} style={[s.queueRow, i > 0 && s.queueSep]}>
-                <View style={s.queueIcon}>
-                  <Text style={{ fontSize: 18 }}>{ICON(r)}</Text>
+                <View style={{ marginRight: 10 }}>
+                  <CategoryIcon id={r.category} size={38} />
                 </View>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={{ fontWeight: '600', color: C.text }} numberOfLines={1}>
                     {r.symptomLabel}
                   </Text>
                   <Text style={{ color: C.muted, fontSize: 13 }} numberOfLines={1}>
-                    {r.clientName} · {ago(r.createdAt)}
+                    {clientLabel(r)} · {ago(r.createdAt)}
                   </Text>
                 </View>
                 <Badge label={l.tag} tone={l.tone} />
@@ -170,9 +188,9 @@ export function E1Queue() {
         </View>
       </View>
       {live.map((r) => (
-        <Card key={r.id} onPress={() => push({ name: 'E3', requestId: r.id })} style={{ borderColor: C.ok, borderWidth: 1 }}>
+        <Card key={r.id} onPress={() => push({ name: 'E2', requestId: r.id })} style={{ borderColor: C.ok, borderWidth: 1 }}>
           <Text style={{ fontWeight: '700' }}>🎥 Visio en cours · {r.symptomLabel}</Text>
-          <P muted>{r.clientName} · touchez pour reprendre</P>
+          <P muted>{r.clientName} · touchez pour la fiche et reprendre la visio</P>
         </Card>
       ))}
       {todo.length ? (
@@ -194,14 +212,14 @@ export function E1Queue() {
             {r.photos[0] ? (
               <Image source={{ uri: r.photos[0] }} style={s.thumb} />
             ) : (
-              <View style={[s.thumb, { alignItems: 'center', justifyContent: 'center', backgroundColor: C.primarySoft }]}>
-                <Text style={{ fontSize: 24 }}>{ICON(r)}</Text>
+              <View style={{ marginRight: 12 }}>
+                <CategoryIcon id={r.category} size={56} />
               </View>
             )}
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700' }}>{r.symptomLabel}</Text>
               <P muted>
-                {r.clientName} · {categoryLabel(r.category)} · {r.housing}
+                {clientLabel(r)} · {r.housing}
               </P>
               <View style={{ flexDirection: 'row', marginTop: 4 }}>
                 <Badge label={r.slot.kind === 'now' ? 'Maintenant' : r.slot.label} tone={r.slot.kind === 'now' ? 'warn' : 'info'} />
@@ -222,7 +240,7 @@ export function E1Queue() {
                 <Badge label={r.status} tone={statusTone(r.status) as any} />
               </View>
               <P muted>
-                {r.clientName} · {ago(r.createdAt)}
+                {clientLabel(r)} · {ago(r.createdAt)}
               </P>
             </Card>
           ))}
@@ -295,12 +313,25 @@ export function E2Detail({ requestId }: { requestId: string }) {
       <Card>
         <H2>Client</H2>
         <P>
-          {r.clientName} · {r.housing}
+          {clientLabel(r)} · {r.housing}
         </P>
         <P muted>Créneau : {r.slot.kind === 'now' ? 'maintenant' : r.slot.label}</P>
-        {r.contact?.address ? <P muted>📍 {r.contact.address}</P> : null}
-        {r.contact?.phone ? <P muted>📞 {r.contact.phone}</P> : null}
-        {r.contact?.email ? <P muted>✉️ {r.contact.email}</P> : null}
+        {isAccepted(r) ? (
+          <>
+            {r.contact?.address ? <ContactLine icon="location-outline" text={r.contact.address} /> : null}
+            {r.contact?.phone ? <ContactLine icon="call-outline" text={r.contact.phone} /> : null}
+            {r.contact?.email ? <ContactLine icon="mail-outline" text={r.contact.email} /> : null}
+            <View style={s.privacyNote}>
+              <Ionicons name="shield-checkmark-outline" size={14} color={C.muted} />
+              <Text style={s.privacyText}>Coordonnées visibles car vous avez accepté la demande.</Text>
+            </View>
+          </>
+        ) : (
+          <View style={s.privacyNote}>
+            <Ionicons name="lock-closed-outline" size={14} color={C.muted} />
+            <Text style={s.privacyText}>Adresse et téléphone visibles après « Accepter et lancer la visio ».</Text>
+          </View>
+        )}
       </Card>
       <Card>
         <H2>Description</H2>
@@ -398,8 +429,20 @@ export function E4Report({ requestId }: { requestId: string }) {
       footer={<Btn label={busy ? 'Envoi…' : needs && !hasQuote && qLabel ? 'Envoyer compte rendu + devis' : 'Envoyer le compte rendu'} onPress={save} disabled={!diagnosis.trim() || busy} />}
     >
       <P muted>
-        {r.clientName} · {r.symptomLabel}
+        {clientLabel(r)} · {r.symptomLabel}
       </P>
+      {isAccepted(r) && (r.contact?.address || r.contact?.phone || r.contact?.email) ? (
+        <Card style={{ marginTop: 10 }}>
+          <H2>Coordonnées du client</H2>
+          {r.contact?.address ? <ContactLine icon="location-outline" text={r.contact.address} /> : null}
+          {r.contact?.phone ? <ContactLine icon="call-outline" text={r.contact.phone} /> : null}
+          {r.contact?.email ? <ContactLine icon="mail-outline" text={r.contact.email} /> : null}
+          <View style={s.privacyNote}>
+            <Ionicons name="shield-checkmark-outline" size={14} color={C.muted} />
+            <Text style={s.privacyText}>Coordonnées visibles car vous avez accepté la demande.</Text>
+          </View>
+        </Card>
+      ) : null}
       <Gap />
       <H2>Diagnostic</H2>
       <TextInput style={s.input} multiline value={diagnosis} onChangeText={setDiagnosis} placeholder={hint ? `Ex : ${hint.diagnosis}` : undefined} placeholderTextColor={C.muted} />
@@ -441,12 +484,23 @@ export function E4Report({ requestId }: { requestId: string }) {
   );
 }
 
+function ContactLine({ icon, text }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 4 }}>
+      <Ionicons name={icon} size={16} color={C.primary} style={{ marginTop: 3 }} />
+      <Text style={{ flex: 1, marginLeft: 8, fontSize: 15, lineHeight: 22, color: C.text }}>{text}</Text>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   thumb: { width: 56, height: 56, borderRadius: 10, marginRight: 12 },
   photo: { width: 96, height: 96, borderRadius: 10, marginRight: 8 },
   input: { minHeight: 80, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, padding: 12, fontSize: 15, textAlignVertical: 'top', color: C.text },
   inputLine: { height: 46, backgroundColor: C.bg, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, marginVertical: 6, color: C.text },
   profileBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.primarySoft, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  privacyNote: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  privacyText: { flex: 1, marginLeft: 6, fontSize: 12, color: C.muted },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   queueRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   queueSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },

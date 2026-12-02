@@ -74,7 +74,9 @@
             "backgroundColor": "#FFFFFF"
           }
         }
-      ]
+      ],
+      "expo-sharing",
+      "expo-notifications"
     ],
     "owner": "gato50",
     "runtimeVersion": {

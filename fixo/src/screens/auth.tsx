@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LEGAL_VERSION, LegalDocId } from '../legal';
-import { errorMessage } from '../lib/api';
+import { DemoProvider, errorMessage } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useStore } from '../store';
 import { Btn, C, Gap, Logo, P } from '../ui';
 import { LegalLinks, LegalModal } from './legal';
 
 /* Connexion / inscription par e-mail (Supabase Auth). */
-export function AuthScreen() {
+/* Connexion / inscription e-mail. Ouvert depuis Profil ou « Vous êtes artisan ? » (route AUTH). */
+export function AuthScreen({ onClose, onDone }: { onClose?: () => void; onDone?: () => void }) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<'in' | 'up'>('in');
   const [name, setName] = useState('');
@@ -29,6 +30,7 @@ export function AuthScreen() {
       if (tab === 'in') {
         const { error } = await supabase.auth.signInWithPassword({ email: mail, password });
         if (error) throw error;
+        onDone?.();
       } else {
         if (!name.trim()) throw new Error('Indiquez votre prénom et nom.');
         if (!accepted) throw new Error('Acceptez les conditions générales et la politique de confidentialité pour créer votre compte.');
@@ -41,6 +43,7 @@ export function AuthScreen() {
         if (error) throw error;
         // Si la confirmation d'e-mail est activée dans Supabase, aucune session n'est ouverte tout de suite.
         if (!data.session) setSent(true);
+        else onDone?.();
       }
     } catch (e) {
       Alert.alert(tab === 'in' ? 'Connexion impossible' : 'Inscription impossible', errorMessage(e));
@@ -51,7 +54,12 @@ export function AuthScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[st.root, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[st.root, { paddingTop: insets.top + (onClose ? 8 : 40), paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
+        {onClose ? (
+          <Pressable onPress={onClose} hitSlop={12} style={{ alignSelf: 'flex-start', paddingVertical: 8, marginBottom: 16 }} accessibilityLabel="Retour">
+            <Text style={{ color: C.primary, fontSize: 16, fontWeight: '600' }}>‹ Retour</Text>
+          </Pressable>
+        ) : null}
         <View style={{ alignItems: 'center' }}>
           <View style={{ transform: [{ scale: 1.6 }] }}>
             <Logo />
@@ -197,9 +205,89 @@ const st = StyleSheet.create({
   label: { fontSize: 14, fontWeight: '700', color: C.text, marginBottom: 6 },
   hint: { fontSize: 12, color: C.muted, marginTop: 4 },
   input: { height: 48, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.border, paddingHorizontal: 12, fontSize: 15, color: C.text },
+  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)' },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 10 },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.border, marginBottom: 14 },
+  sheetTitle: { fontSize: 21, fontWeight: '800', color: C.text, textAlign: 'center' },
+  sheetText: { fontSize: 14, lineHeight: 20, color: C.muted, textAlign: 'center', marginTop: 6, marginBottom: 18 },
+  sheetBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, marginBottom: 10 },
+  sheetBtnText: { fontSize: 16, fontWeight: '700', color: C.text, marginLeft: 10 },
+  sheetLegal: { fontSize: 12, lineHeight: 17, color: C.muted, textAlign: 'center', marginTop: 6 },
+  demo: { fontSize: 11, color: C.warn, textAlign: 'center', marginTop: 8 },
   consent: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 },
   consentText: { flex: 1, marginLeft: 10, fontSize: 14, lineHeight: 20, color: C.text },
   inlineLink: { color: C.primary, textDecorationLine: 'underline', fontWeight: '600' },
   expertNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   expertText: { color: C.muted, fontSize: 13, marginLeft: 6, flexShrink: 1, textAlign: 'center' },
 });
+
+/* ---------- Feuille « Pour suivre votre demande » (au paiement) ---------- */
+
+/**
+ * Connexion demandée seulement au moment du paiement. PROTOTYPE : les trois options sont simulées
+ * (un appui crée et connecte un compte client fictif, voir api.demoSignIn). La saisie du parcours
+ * (brouillon dans le store) n'est pas touchée.
+ */
+export function LoginSheet({ visible, onClose, onSignedIn }: { visible: boolean; onClose: () => void; onSignedIn: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { demoSignIn } = useStore();
+  const [busy, setBusy] = useState<DemoProvider | null>(null);
+  const [doc, setDoc] = useState<LegalDocId | null>(null);
+
+  const go = async (p: DemoProvider) => {
+    setBusy(p);
+    try {
+      await demoSignIn(p);
+      onSignedIn();
+    } catch (e) {
+      Alert.alert('Connexion impossible', errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={st.backdrop} onPress={busy ? undefined : onClose} accessibilityLabel="Fermer" />
+      <View style={[st.sheet, { paddingBottom: insets.bottom + 16 }]}>
+        <View style={st.grabber} />
+        <Text style={st.sheetTitle}>Pour suivre votre demande</Text>
+        <Text style={st.sheetText}>
+          Créez votre accès en un geste : vous serez prévenu quand l’artisan est prêt et retrouverez votre compte rendu.
+        </Text>
+        {Platform.OS === 'ios' ? (
+          <SheetBtn label="Continuer avec Apple" icon="logo-apple" dark busy={busy === 'apple'} disabled={!!busy} onPress={() => go('apple')} />
+        ) : null}
+        <SheetBtn label="Continuer avec Google" icon="logo-google" busy={busy === 'google'} disabled={!!busy} onPress={() => go('google')} />
+        <SheetBtn label="Recevoir un lien par e-mail" icon="mail-outline" busy={busy === 'email'} disabled={!!busy} onPress={() => go('email')} />
+        <Text style={st.sheetLegal}>
+          En continuant, vous acceptez les{' '}
+          <Text style={st.inlineLink} onPress={() => setDoc('terms')}>
+            conditions générales
+          </Text>{' '}
+          et la{' '}
+          <Text style={st.inlineLink} onPress={() => setDoc('privacy')}>
+            politique de confidentialité
+          </Text>
+          .
+        </Text>
+        <Text style={st.demo}>Démo : connexion simulée, aucun compte Apple ou Google n’est utilisé.</Text>
+      </View>
+      <LegalModal doc={doc} onClose={() => setDoc(null)} />
+    </Modal>
+  );
+}
+
+function SheetBtn({ label, icon, dark, busy, disabled, onPress }: { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; dark?: boolean; busy?: boolean; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [st.sheetBtn, dark ? { backgroundColor: '#000', borderColor: '#000' } : null, (pressed || (disabled && !busy)) && { opacity: 0.6 }]}
+      accessibilityRole="button"
+    >
+      {busy ? <ActivityIndicator color={dark ? '#fff' : C.text} /> : <Ionicons name={icon} size={20} color={dark ? '#fff' : C.text} />}
+      <Text style={[st.sheetBtnText, dark && { color: '#fff' }]}>{label}</Text>
+    </Pressable>
+  );
+}

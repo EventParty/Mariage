@@ -22,7 +22,8 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
    - Colle `migrations/20261130010000_prototype.sql`, puis clique sur **Run**.
    - Il ajoute le paiement simulé (`simulate_payment`), le devis en un clic (`request_quote`) et le bucket public `avatars`.
 4. **Lancer le 3ᵉ script (RGPD)** : `migrations/20261201000000_rgpd.sql` (consentement, suppression de compte). Voir aussi `docs/RGPD.md` pour la purge automatique.
-5. **Créer le compte expert**
+5. **Lancer le 4ᵉ script** : `migrations/20261203000000_public_expert.sql` (profil public de l'artisan, lisible sans connexion : sans lui, un visiteur ne voit pas la carte de l'artisan sur l'accueil).
+6. **Créer le compte expert**
    - Dans **Authentication**, puis **Users**, clique sur **Add user**.
    - Saisis l'e-mail d'Alex et un mot de passe, et coche « Auto Confirm User ».
    - De retour dans le **SQL Editor**, exécute la requête suivante :
@@ -33,12 +34,12 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
          zone = 'Lyon et alentours (30 km)', available = true
      where email = 'EMAIL_D_ALEX';
      ```
-6. **Récupérer les clés pour l'app**
+7. **Récupérer les clés pour l'app**
    - Ouvre **Project Settings**, puis **API**.
    - Copie le **Project URL** et la clé **anon / publishable**. Elles ne sont pas secrètes : la RLS protège les données.
    - Ne mets **jamais** la clé `service_role` dans l'app.
 
-## Règles appliquées (vérifiées par `tests/rls_test.sh`, 69 tests)
+## Règles appliquées (vérifiées par `tests/rls_test.sh`, 74 tests)
 
 | Qui | Peut | Ne peut pas |
 |---|---|---|
@@ -59,6 +60,7 @@ psql -d depaneo -f tests/supabase_stub.sql           # imite auth, storage et le
 psql -d depaneo -f migrations/20261130000000_init.sql
 psql -d depaneo -f migrations/20261130010000_prototype.sql
 psql -d depaneo -f migrations/20261201000000_rgpd.sql
+psql -d depaneo -f migrations/20261203000000_public_expert.sql
 PGHOST_DIR=/chemin/du/socket ./tests/rls_test.sh
 ```
 

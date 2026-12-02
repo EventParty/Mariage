@@ -101,4 +101,12 @@ expect_eq  "compte Auth supprimé" 0 Q -c "select count(*) from auth.users where
 expect_eq  "profil et demandes de C supprimés" "0|0" Q -c "select (select count(*) from profiles where id='$C')||'|'||(select count(*) from requests where client_id='$C')"
 expect_eq  "les données de A sont intactes" 3 Q -c "select count(*) from requests where client_id='$A'"
 
+echo "--- Profil public de l'artisan (sans connexion)"
+anon() { Q -c "begin; set local role anon; $*; commit;" 2>&1; }
+expect_eq  "un visiteur voit l'artisan" "Alex|Bornes&Co" anon "select full_name||'|'||company from public_experts"
+expect_eq  "la vue n'expose ni e-mail ni téléphone ni adresse" 0 Q -c "select count(*) from information_schema.columns where table_name='public_experts' and column_name in ('email','phone','address')"
+expect_eq  "un visiteur ne lit pas la table profiles" 0 anon "select count(*) from profiles"
+expect_eq  "les clients n'apparaissent pas dans la vue" 0 anon "select count(*) from public_experts where id='$A'"
+expect_eq  "note moyenne incluse" "5.0|1" anon "select rating||'|'||reviews from public_experts"
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

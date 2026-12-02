@@ -10,7 +10,7 @@ Nom de l'app : **Dépanéo** (anciennement Fixo puis allofix). Slug Expo `depane
 
 App **branchée sur Supabase** (projet `qyzkknmmzbceoglugyck`), Expo SDK 58, TypeScript. Paiement encore **simulé**. Visio : **LiveKit** dans l'app de test EAS (profil `preview`), **simulée** dans Expo Go (`src/video/env.ts` → `canUseLiveKit`). Mise en place : `docs/VISIO.md`.
 
-- `App.tsx` : routeur maison (pile d'écrans en mémoire, bouton retour Android) ; écran de connexion si pas de session.
+- `App.tsx` : routeur maison (pile d'écrans en mémoire, bouton retour Android). **Pas de connexion obligatoire** : le visiteur arrive sur l'accueil ; la connexion est demandée au paiement (feuille `LoginSheet` « Pour suivre votre demande », Apple iOS / Google / lien e-mail **simulés** → `api.demoSignIn` crée un compte client fictif `demo-…@depaneo-demo.fr`). Écran de connexion e-mail = route `AUTH` (Profil, « Vous êtes artisan ? »). Le store ne réinitialise pas la navigation à la connexion d'un client (saisie conservée) ; seul l'expert est renvoyé vers E0.
 - `src/lib/supabase.ts` : client Supabase (URL + clé publishable, session dans AsyncStorage). `src/lib/api.ts` : conversion base ⇄ app (statuts `en_attente` ⇄ `en attente`…) et toutes les actions (créer une demande + photos + paiement simulé, accepter, raccrocher, compte rendu, devis, signature, note).
 - `src/store.tsx` : session, rôle (le **mode client / expert vient du rôle du compte** dans `profiles`), demandes rechargées à chaque changement temps réel sur `requests`, profils. `attempt()` pour les actions réseau avec alerte d'erreur.
 - `src/data.ts` : catégories, symptômes (dangereux → C4), types, créneaux calculés (`upcomingSlots`).
@@ -19,6 +19,10 @@ App **branchée sur Supabase** (projet `qyzkknmmzbceoglugyck`), Expo SDK 58, Typ
 - Natif : plugins `@livekit/react-native-expo-plugin` + `@config-plugins/react-native-webrtc` ; `eas.json` (`development`, `preview` → canal `preview`, `production`) ; bundle id `com.bornesandco.depaneo`. Toute nouvelle dépendance native impose de refabriquer l'app de test (et d'augmenter `version` pour changer de runtime).
 - `src/screens/auth.tsx` : connexion / inscription e-mail. `client.tsx` : C1 à C11 + `PrepCall`. `expert.tsx` : E0 (tableau de bord, statistiques réelles) puis E1 à E4. `profile.tsx` : `EP` / `CP` (+ déconnexion).
 - Cycle : le client paie (simulé, RPC `simulate_payment`) → l'expert voit la demande en temps réel (E1) → accepte (statut `en visio`) → la salle d'attente du client s'ouvre → l'expert raccroche (`calls` + `terminée`) → rédige le compte rendu (+ devis) → le client le voit, demande un devis (`request_quote`), signe (`sign_quote`), note.
+- Artisan visible sans compte : vue SQL `public_experts` (script 4), champs publics uniquement. Côté expert, identité client réduite (« Karim B. · Rezé », `clientLabel`) tant que la demande n'est pas acceptée ; coordonnées complètes ensuite (E2, E4). Masquage à l'affichage seulement : une vue serveur est à prévoir avant production.
+- Paiement C7 : un seul bouton principal (noir « Payer avec Apple Pay » iOS / « Google Pay » Android), carte repliée derrière « Payer par carte bancaire ». Catégories C2 : 3 tuiles actives + ligne « Bientôt … · Me prévenir » (e-mail en AsyncStorage `depaneo.notifyCategories`). Icônes de catégorie : `CategoryIcon` (Ionicons) dans `src/ui.tsx`, plus d'emojis.
+- Salle d'attente C8 : estimation ~3 min calée sur l'heure de la demande ; notification locale « Alex est prêt » (`src/notify.ts`, expo-notifications) programmée à l'échéance en visio simulée, envoyée au passage réel en `en visio` avec LiveKit ; appui → visio. En production : push serveur.
+- Compte rendu C10 : « Télécharger en PDF » (`src/pdf.ts`, expo-print + expo-sharing) ; « Signer le devis » ouvre l'écran `SIGN` (récapitulatif + case d'acceptation ; TODO Yousign en production).
 - Thème (`src/ui.tsx`) : bleu `primary` pour les boutons ; orange `accent` réservé aux éléments humains (avatar, étoiles, étapes). Icônes : `@expo/vector-icons`.
 - Écrans à onglets : header de marque (logo « dépanéo » à gauche, étiquette « PRO » côté expert) et grand titre en tête du contenu (géré par `Screen` via `isTabRoot`). E0 = 3 blocs : disponibilité, « À traiter » (= pastille de l'onglet Demandes : visios en cours + comptes rendus/devis à faire + demandes en attente), « Ce mois-ci ». Textes d'en-tête plafonnés (`maxFontSizeMultiplier`) pour les grandes tailles de texte iOS.
 - Barre d'onglets (`src/TabBar.tsx`, style Facebook) : client Accueil (C1) · Mes demandes (C11) · Profil (CP) ; expert Tableau de bord (E0) · Demandes (E1) · Profil (EP). Visible seulement sur ces écrans racine (`isTabRoot` dans le store) ; changer d'onglet = `reset(route)`. Pastilles : actions client (visio à rejoindre, devis à signer), demandes en attente + à faire côté expert.
@@ -44,10 +48,10 @@ puis ouvrir `exp://u.expo.dev/<projectId>/group/<updateGroupId>` dans Expo Go (o
 ## Prochaines étapes (dans l'ordre)
 
 1. Expo Router (`src/app/`) à la place du routeur maison.
-2. Supabase : fait (schéma, RLS, Auth e-mail, photos, temps réel). Reste : connexion Apple / Google, suppression RGPD des photos.
+2. Supabase : fait (schéma, RLS, Auth e-mail, photos, temps réel). Reste : vraie connexion Apple / Google / lien magique (remplacer `demoSignIn`), masquage serveur des coordonnées client avant acceptation.
 3. Visio réelle : LiveKit intégré (voir `docs/VISIO.md`) ; reste à valider sur appareils réels.
 4. Stripe PaymentSheet (empreinte avant l'appel, débit après, remboursement si devis signé).
-5. Expo Notifications (alerte expert à chaque nouvelle demande), export PDF du devis.
+5. Notifications push serveur (alerte expert à chaque nouvelle demande, « expert prêt » app fermée) ; signature Yousign ; export PDF fait.
 
 ## Règles de sécurité à ne jamais casser
 

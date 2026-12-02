@@ -66,4 +66,7 @@ Responsable du traitement : THE FRENCH DEV, EURL au capital de 1 €, RCS Nantes
 - [ ] **Remplacer le faux avis** de la page d'accueil (« Sophie, Lyon ») par de vrais avis, ou le retirer. Un avis fictif présenté comme réel est une pratique commerciale trompeuse.
 - [ ] **Pièces comptables** : avec Stripe, conserver paiements et devis signés pendant 10 ans dans une archive, **avant** la suppression d'un compte. Aujourd'hui, la suppression les efface aussi, ce qui ne pose pas de problème tant qu'il n'y a pas de vrais paiements.
 - [ ] **Formulaires des stores** : renseigner les « App Privacy » d'Apple et la « Data safety » de Google Play à partir du registre ci-dessus. Il faut aussi une **URL publique** de la politique de confidentialité, par exemple sur bornesandco.fr.
+- [ ] **Comptes de démonstration** : les connexions Apple / Google / e-mail simulées créent des comptes `demo-…@depaneo-demo.fr`. Les supprimer régulièrement (Authentication > Users, filtrer « depaneo-demo ») et remplacer la simulation par la vraie connexion avant le lancement.
+- [ ] **« Me prévenir » (plomberie, chauffage)** : l'e-mail est seulement gardé sur le téléphone (AsyncStorage). Avant d'en faire une vraie liste d'attente, ajouter la finalité au registre et à la politique de confidentialité.
+- [ ] **Coordonnées client** : masquées à l'affichage avant acceptation ; ajouter un masquage côté serveur (vue dédiée) avant le lancement.
 - [ ] **Procédure en cas de violation de données** : notification à la CNIL sous 72 h, et information des personnes si le risque est élevé.

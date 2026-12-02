@@ -76,8 +76,21 @@ export async function fetchMyProfile(userId: string): Promise<DbProfile | null> 
   return data as DbProfile | null;
 }
 
-/** Le premier expert (MVP : un seul expert, Alex). */
+/** Le premier expert (MVP : un seul expert, Alex). Lisible sans connexion via la vue public_experts. */
 export async function fetchExpert(): Promise<ExpertProfile | null> {
+  const pub = await supabase.from('public_experts').select('*').order('created_at').limit(1).maybeSingle();
+  if (!pub.error && pub.data) {
+    const d = pub.data as any;
+    return toExpertProfile(
+      { ...d, role: 'expert', email: null, phone: null, address: null, housing: null, terms_version: null, terms_accepted_at: null } as DbProfile,
+      d.rating != null ? { rating: Number(d.rating), reviews: d.reviews } : undefined,
+    );
+  }
+  return fetchExpertFromProfiles();
+}
+
+/** Repli (script SQL 4 pas encore exécuté) : lecture directe, possible seulement une fois connecté. */
+async function fetchExpertFromProfiles(): Promise<ExpertProfile | null> {
   const { data, error } = await supabase.from('profiles').select('*').eq('role', 'expert').order('created_at').limit(1).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -318,6 +331,27 @@ export async function rateExpert(req: Request, me: string, stars: number, commen
   if (!req.expertId) throw new Error('Aucun expert sur cette demande');
   const { error } = await supabase.from('ratings').insert({ request_id: req.id, client_id: me, expert_id: req.expertId, stars, comment });
   if (error) throw error;
+}
+
+/* ---------- Connexion simulée (prototype) ---------- */
+
+export type DemoProvider = 'apple' | 'google' | 'email';
+
+/**
+ * PROTOTYPE : « Continuer avec Apple / Google » et « Recevoir un lien par e-mail » sont simulés.
+ * Un appui crée un compte client fictif (e-mail et mot de passe aléatoires) et ouvre sa session,
+ * pour que la demande, les photos et le paiement simulé soient enregistrés normalement.
+ * Nécessite « Confirm email » désactivé dans Supabase. À remplacer par signInWithIdToken (Apple / Google)
+ * et signInWithOtp (lien magique) avant la mise en production.
+ */
+export async function demoSignIn(provider: DemoProvider, termsVersion: string) {
+  const rand = Math.random().toString(36).slice(2, 10);
+  const email = `demo-${provider}-${Date.now().toString(36)}-${rand}@depaneo-demo.fr`;
+  const password = `Demo-${rand}-${Math.random().toString(36).slice(2, 10)}`;
+  const names: Record<DemoProvider, string> = { apple: 'Client Apple (démo)', google: 'Client Google (démo)', email: 'Client e-mail (démo)' };
+  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: names[provider], terms_version: termsVersion } } });
+  if (error) throw error;
+  if (!data.session) throw new Error('Connexion de démonstration impossible : désactivez « Confirm email » dans Supabase (Authentication > Sign In / Providers > Email).');
 }
 
 /* ---------- RGPD ---------- */

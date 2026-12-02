@@ -191,6 +191,23 @@ export function Logo({ align = 'center' }: { align?: 'center' | 'left' }) {
   );
 }
 
+/** Icônes de catégorie (Ionicons, bleu #1D4ED8 sur carré bleu clair) : remplacent les emojis partout. */
+export const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
+  elec: 'flash-outline',
+  vmc: 'aperture-outline',
+  borne: 'car-sport-outline',
+  plomberie: 'water-outline',
+  chauffage: 'flame-outline',
+};
+
+export function CategoryIcon({ id, size = 44 }: { id: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.26, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={CATEGORY_ICON[id] ?? 'construct-outline'} size={Math.round(size * 0.55)} color="#1D4ED8" />
+    </View>
+  );
+}
+
 export function PriceBanner() {
   const expert = useExpert();
   return (

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Modal, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -18,7 +18,12 @@ import {
 import * as api from '../lib/api';
 import { attempt, useExpert, useRequest, useStore } from '../store';
 import { LegalLinks } from './legal';
-import { Avatar, Badge, Btn, C, Card, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ago, fmtTime } from '../ui';
+import { LoginSheet } from './auth';
+import { shareReportPdf } from '../pdf';
+import { cancelNotification, ensureNotificationPermission, scheduleExpertReady } from '../notify';
+import { canUseLiveKit } from '../video/env';
+import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ago, fmtTime } from '../ui';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VideoCall } from '../VideoCall';
 
 /** Une demande « vivante » (avant ou pendant la visio) rouvre la salle d'attente ; sinon le compte rendu. */
@@ -36,7 +41,7 @@ const HOW_IT_WORKS: { icon: React.ComponentProps<typeof Ionicons>['name']; text:
 
 export function C1Home() {
   const expert = useExpert();
-  const { push, reset, requests, clearDraft, setDraft, expertAvailable, client, signOut, setActiveId } = useStore();
+  const { push, reset, requests, clearDraft, setDraft, expertAvailable, client, signOut, setActiveId, session } = useStore();
   const nextSlot = upcomingSlots(1)[0];
   const openRequest = (r: Request) => {
     if (isLive(r)) {
@@ -147,63 +152,141 @@ export function C1Home() {
 
       <Pressable
         onPress={() =>
-          Alert.alert('Espace expert', 'L’espace expert s’ouvre avec un compte expert. Déconnectez-vous, puis connectez-vous avec le compte expert.', [
-            { text: 'Annuler', style: 'cancel' },
-            { text: 'Se déconnecter', onPress: () => signOut() },
-          ])
+          // Visiteur : écran de connexion directement. Client connecté : il faut d'abord se déconnecter.
+          !session
+            ? push({ name: 'AUTH' })
+            : Alert.alert('Espace artisan', 'L’espace artisan s’ouvre avec un compte expert. Déconnectez-vous, puis connectez-vous avec le compte expert.', [
+                { text: 'Annuler', style: 'cancel' },
+                { text: 'Se déconnecter', onPress: () => signOut().then(() => push({ name: 'AUTH' })) },
+              ])
         }
         style={st.expertLink}
         accessibilityRole="link"
         hitSlop={8}
       >
         <Ionicons name="construct-outline" size={16} color={C.primary} />
-        <Text style={st.expertLinkText}>Je suis un expert</Text>
+        <Text style={st.expertLinkText}>Vous êtes artisan ?</Text>
       </Pressable>
       <LegalLinks onOpen={(doc) => push({ name: 'LEGAL', doc })} />
     </Screen>
   );
 }
 
-export function RequestRow({ r, onPress }: { r: Request; onPress?: () => void }) {
+/** Invitation à se connecter (visiteur sans compte). */
+export function GuestCard({ text, onPress }: { text: string; onPress: () => void }) {
   return (
-    <Card onPress={onPress}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ fontWeight: '700', flex: 1 }}>{r.symptomLabel}</Text>
-        <Badge label={r.status} tone={statusTone(r.status) as any} />
-      </View>
-      <P muted>
-        {categoryLabel(r.category)} · {ago(r.createdAt)}
-      </P>
+    <Card style={{ alignItems: 'center', paddingVertical: 22 }}>
+      <Ionicons name="lock-closed-outline" size={28} color={C.primary} />
+      <Gap h={8} />
+      <P muted>{text}</P>
+      <Gap h={12} />
+      <Btn label="Se connecter" onPress={onPress} style={{ alignSelf: 'stretch' }} />
     </Card>
   );
 }
 
-/* C2 — Catégorie */
+export function RequestRow({ r, onPress }: { r: Request; onPress?: () => void }) {
+  return (
+    <Card onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <CategoryIcon id={r.category} size={40} />
+      <View style={{ flex: 1, marginLeft: 12 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ fontWeight: '700', flex: 1, marginRight: 8, color: C.text }} numberOfLines={1}>
+            {r.symptomLabel}
+          </Text>
+          <Badge label={r.status} tone={statusTone(r.status) as any} />
+        </View>
+        <P muted>
+          {categoryLabel(r.category)} · {ago(r.createdAt)}
+        </P>
+        {r.rating ? <Stars value={r.rating.stars} size={14} /> : null}
+      </View>
+    </Card>
+  );
+}
+
+/* C2 — Catégorie : seulement les catégories actives ; les prochaines sur une ligne « Me prévenir » */
+const NOTIFY_KEY = 'depaneo.notifyCategories';
+
 export function C2Category() {
   const { push, setDraft, expert } = useStore();
-  // Une catégorie est ouverte si elle existe ET si l'expert la traite (profil expert).
-  const isOpen = (id: string) => CATEGORIES.some((c) => c.id === id && c.available) && expert.categories.includes(id as CategoryId);
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const active = CATEGORIES.filter((c) => c.available);
+  const soon = CATEGORIES.filter((c) => !c.available);
+  // Ouverte si l'expert la traite (profil expert) ; sinon tuile grisée.
+  const handled = (id: string) => expert.categories.includes(id as CategoryId);
   return (
     <Screen title="Catégorie" priceBanner>
-      <H1>Quel est le domaine ?</H1>
+      <H1>Quel est le domaine ?</H1>
       <View style={st.grid}>
-        {CATEGORIES.map((c) => (
+        {active.map((c) => (
           <Pressable
             key={c.id}
-            disabled={!isOpen(c.id)}
+            disabled={!handled(c.id)}
             onPress={() => {
               setDraft({ category: c.id as CategoryId });
               push({ name: 'C3' });
             }}
-            style={({ pressed }) => [st.tile, !isOpen(c.id) && { opacity: 0.4 }, pressed && { opacity: 0.8 }]}
+            style={({ pressed }) => [st.tile, !handled(c.id) && { opacity: 0.4 }, pressed && { opacity: 0.8 }]}
+            accessibilityRole="button"
+            accessibilityLabel={c.label}
           >
-            <Text style={{ fontSize: 36 }}>{c.emoji}</Text>
+            <CategoryIcon id={c.id} size={64} />
             <Text style={st.tileLabel}>{c.label}</Text>
-            {!isOpen(c.id) ? <Badge label="Bientôt" tone="muted" /> : null}
+            {!handled(c.id) ? <Badge label="Bientôt" tone="muted" /> : null}
           </Pressable>
         ))}
       </View>
+      {soon.length ? (
+        <Pressable onPress={() => setNotifyOpen(true)} style={st.soonLine} accessibilityRole="button">
+          <Text style={st.soonText}>
+            Bientôt : {soon.map((c) => c.label.toLowerCase()).join(', ')} · <Text style={{ color: C.primary, fontWeight: '700' }}>Me prévenir</Text>
+          </Text>
+        </Pressable>
+      ) : null}
+      <NotifyModal visible={notifyOpen} labels={soon.map((c) => c.label.toLowerCase())} onClose={() => setNotifyOpen(false)} />
     </Screen>
+  );
+}
+
+/** Petite modale « Me prévenir » : l'e-mail est gardé sur le téléphone (AsyncStorage) en attendant un vrai envoi. */
+function NotifyModal({ visible, labels, onClose }: { visible: boolean; labels: string[]; onClose: () => void }) {
+  const [email, setEmail] = useState('');
+  const save = async () => {
+    const mail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return Alert.alert('E-mail invalide', 'Vérifiez votre adresse e-mail.');
+    try {
+      const prev = JSON.parse((await AsyncStorage.getItem(NOTIFY_KEY)) ?? '[]');
+      await AsyncStorage.setItem(NOTIFY_KEY, JSON.stringify([...prev, { email: mail, categories: labels, at: new Date().toISOString() }]));
+    } catch {
+      // stockage indisponible : on confirme quand même, rien de bloquant
+    }
+    setEmail('');
+    onClose();
+    Alert.alert('C’est noté', `Nous vous préviendrons dès que ${labels.join(' et ')} ${labels.length > 1 ? 'seront disponibles' : 'sera disponible'}.`);
+  };
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={st.modalBackdrop}>
+        <View style={st.modalCard}>
+          <Text style={st.modalTitle}>Me prévenir</Text>
+          <P muted>Laissez votre e-mail : nous vous écrirons à l’ouverture de {labels.join(' et ')}.</P>
+          <TextInput
+            style={[st.inputSmall, { marginTop: 12 }]}
+            value={email}
+            onChangeText={setEmail}
+            placeholder="vous@exemple.fr"
+            placeholderTextColor={C.muted}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+          />
+          <Gap />
+          <Btn label="Me prévenir" onPress={save} />
+          <Btn label="Annuler" variant="ghost" onPress={onClose} />
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -438,34 +521,70 @@ export function C6Slot() {
   );
 }
 
-/* C7 — Paiement (simulé) */
+/* C7 — Paiement (simulé) : un seul bouton principal (Apple Pay / Google Pay), carte repliée.
+   La connexion n'est demandée qu'ici (feuille « Pour suivre votre demande »), la saisie est conservée. */
 export function C7Payment() {
   const expert = useExpert();
-  const { push, draft, submitDraft } = useStore();
+  const { push, draft, submitDraft, session } = useStore();
   const [card, setCard] = useState('4242 4242 4242 4242');
+  const [cardOpen, setCardOpen] = useState(false);
   const [safety, setSafety] = useState(false);
   const [waiver, setWaiver] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [payAfterLogin, setPayAfterLogin] = useState(false);
   const ok = safety && waiver;
 
   // Prototype : la demande est créée en base, les photos envoyées, puis l'empreinte est simulée côté serveur.
   const pay = async () => {
+    if (!session) {
+      setSheet(true);
+      return;
+    }
     setLoading(true);
-    const ok = await attempt(submitDraft, (m) => Alert.alert('Paiement impossible', m));
+    const done = await attempt(submitDraft, (m) => Alert.alert('Paiement impossible', m));
     setLoading(false);
-    if (ok) push({ name: 'PREP' });
+    if (done) push({ name: 'PREP' });
   };
+
+  // Une fois connecté depuis la feuille, le paiement reprend tout seul.
+  useEffect(() => {
+    if (payAfterLogin && session) {
+      setPayAfterLogin(false);
+      pay();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payAfterLogin, session]);
+
+  const wallet = Platform.OS === 'ios' ? 'Apple Pay' : 'Google Pay';
+  const walletIcon = Platform.OS === 'ios' ? 'logo-apple' : 'logo-google';
 
   return (
     <Screen
       title="Paiement"
       priceBanner
       footer={
-        <>
-          <Btn label={Platform.OS === 'ios' ? 'Payer avec Apple Pay' : 'Payer avec Google Pay'} variant="primary" style={{ backgroundColor: '#000' }} disabled={!ok || loading} onPress={pay} />
-          <Gap h={10} />
+        cardOpen ? (
           <Btn label={loading ? 'Empreinte en cours…' : `Valider l’empreinte de ${expert.price} €`} disabled={!ok || loading} onPress={pay} />
-        </>
+        ) : (
+          <Pressable
+            onPress={pay}
+            disabled={!ok || loading}
+            style={({ pressed }) => [st.payBtn, (!ok || loading) && { opacity: 0.35 }, pressed && { opacity: 0.8 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Payer avec ${wallet}`}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Text style={st.payText}>Payer avec </Text>
+                <Ionicons name={walletIcon} size={20} color="#fff" style={{ marginRight: 3, marginTop: -2 }} />
+                <Text style={st.payText}>Pay</Text>
+              </>
+            )}
+          </Pressable>
+        )
       }
     >
       <Card>
@@ -489,15 +608,6 @@ export function C7Payment() {
       </View>
       <P muted>Vous n’êtes débité qu’après l’appel.</P>
       <Gap />
-      <Card>
-        <H2>Carte bancaire</H2>
-        <TextInput style={st.inputLine} value={card} onChangeText={setCard} keyboardType="number-pad" />
-        <View style={{ flexDirection: 'row' }}>
-          <TextInput style={[st.inputLine, { flex: 1, minWidth: 0, marginRight: 8 }]} defaultValue="12/28" />
-          <TextInput style={[st.inputLine, { flex: 1, minWidth: 0 }]} defaultValue="123" secureTextEntry />
-        </View>
-        <Badge label="Paiement simulé — aucun débit" tone="warn" />
-      </Card>
       <Check checked={safety} onPress={() => setSafety(!safety)}>
         J’accepte les règles de sécurité : je n’ouvrirai pas de tableau électrique, je ne toucherai aucun conducteur et je couperai le courant si l’expert me le demande.
       </Check>
@@ -509,6 +619,36 @@ export function C7Payment() {
           En validant, vous acceptez les <Text style={{ textDecorationLine: 'underline', color: C.primary }}>conditions générales de vente</Text>.
         </Text>
       </Pressable>
+      <Gap />
+      {cardOpen ? (
+        <Card>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <H2>Carte bancaire</H2>
+            <Pressable onPress={() => setCardOpen(false)} hitSlop={8}>
+              <Text style={{ color: C.primary, fontWeight: '600' }}>{wallet}</Text>
+            </Pressable>
+          </View>
+          <TextInput style={st.inputLine} value={card} onChangeText={setCard} keyboardType="number-pad" />
+          <View style={{ flexDirection: 'row' }}>
+            <TextInput style={[st.inputLine, { flex: 1, minWidth: 0, marginRight: 8 }]} defaultValue="12/28" />
+            <TextInput style={[st.inputLine, { flex: 1, minWidth: 0 }]} defaultValue="123" secureTextEntry />
+          </View>
+          <Badge label="Paiement simulé — aucun débit" tone="warn" />
+        </Card>
+      ) : (
+        <Pressable onPress={() => setCardOpen(true)} style={st.cardLink} accessibilityRole="button">
+          <Ionicons name="card-outline" size={18} color={C.primary} />
+          <Text style={{ color: C.primary, fontWeight: '600', marginLeft: 6 }}>Payer par carte bancaire</Text>
+        </Pressable>
+      )}
+      <LoginSheet
+        visible={sheet}
+        onClose={() => setSheet(false)}
+        onSignedIn={() => {
+          setSheet(false);
+          setPayAfterLogin(true);
+        }}
+      />
     </Screen>
   );
 }
@@ -566,22 +706,70 @@ export function PrepCall() {
   );
 }
 
-/* C8 — Salle d'attente : suit le statut de la demande en temps réel */
+/* C8 — Salle d'attente : estimation qui avance, puis « Alex est prêt » (+ notification locale). */
+const ETA_SECONDS = 180;
+/** Notifications déjà programmées par demande (évite les doublons si on revient sur l'écran). */
+const scheduledReady = new Map<string, string | null>();
+
 export function C8Waiting() {
   const expert = useExpert();
   const { push, activeId, reset } = useStore();
   const r = useRequest(activeId);
   const [busy, setBusy] = useState(false);
-  const ready = r?.status === 'en visio';
+  const [now, setNow] = useState(Date.now());
+  const notified = useRef(false);
+
+  // Estimation calée sur l'heure de la demande : elle continue d'avancer si on quitte l'écran.
+  const startedAt = r?.createdAt ?? now;
+  const remaining = Math.max(0, Math.round((startedAt + ETA_SECONDS * 1000 - now) / 1000));
+  const instant = r?.slot.kind !== 'later';
+  const realReady = r?.status === 'en visio';
+  // Visio simulée (Expo Go) : l'expert est « prêt » à la fin du compte à rebours.
+  // Vraie visio : seulement quand l'expert a réellement accepté (statut en visio).
+  const simReady = !canUseLiveKit && instant && remaining === 0 && !!r && isLive(r);
+  const ready = realReady || simReady;
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Autorisation + notification programmée à l'heure estimée (simulé), pour prévenir même app quittée.
+  useEffect(() => {
+    if (!r || !instant || !isLive(r) || scheduledReady.has(r.id)) return;
+    scheduledReady.set(r.id, null);
+    (async () => {
+      if (!(await ensureNotificationPermission())) return;
+      if (!canUseLiveKit) scheduledReady.set(r.id, await scheduleExpertReady(r.id, expert.name, remaining));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r?.id]);
+
+  // Vraie visio : l'expert vient d'accepter → notification immédiate (si l'app est encore active).
+  useEffect(() => {
+    if (realReady && r && !notified.current && canUseLiveKit) {
+      notified.current = true;
+      scheduleExpertReady(r.id, expert.name, 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [realReady]);
+
+  const join = () => {
+    if (r) cancelNotification(scheduledReady.get(r.id));
+    push({ name: 'C9' });
+  };
+
+  const mm = String(Math.floor(remaining / 60)).padStart(2, '0');
+  const ss = String(remaining % 60).padStart(2, '0');
   const label = !r
     ? 'Chargement…'
     : ready
-      ? `${expert.name} vous attend en visio`
-      : r.status === 'acceptée'
-        ? 'Demande acceptée'
-        : r.slot.kind === 'later'
-          ? `Visio prévue ${r.slot.label}`
-          : `${expert.name} lit votre demande…`;
+      ? `${expert.name} est prêt`
+      : !instant
+        ? `Visio prévue ${r.slot.kind === 'later' ? r.slot.label : ''}`
+        : remaining > 0
+          ? `${expert.name} arrive dans ~${Math.max(1, Math.ceil(remaining / 60))} min`
+          : `${expert.name} arrive d’un instant à l’autre`;
   const cancellable = r && ['payée', 'en attente'].includes(r.status);
   const ended = r && !isLive(r);
   return (
@@ -593,7 +781,7 @@ export function C8Waiting() {
           <Btn
             label={ready ? `Rejoindre ${expert.name} en visio` : ended ? 'Voir le compte rendu' : 'En attente de l’expert…'}
             disabled={!ready && !ended}
-            onPress={() => (ended && r ? reset({ name: 'C10', requestId: r.id }) : push({ name: 'C9' }))}
+            onPress={() => (ended && r ? reset({ name: 'C10', requestId: r.id }) : join())}
           />
           <Gap h={10} />
           <Btn label="Retour à l’accueil" variant="ghost" onPress={() => reset({ name: 'C1' })} />
@@ -608,12 +796,20 @@ export function C8Waiting() {
         </H2>
         <P muted>{expert.bio}</P>
         <Gap h={8} />
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          {!ready && !ended ? <ActivityIndicator size="small" color={C.primary} style={{ marginRight: 8 }} /> : null}
-          <Badge label={label} tone={ready ? 'ok' : 'info'} />
+        <View style={[st.etaBox, ready && { backgroundColor: C.okSoft, borderColor: '#86EFAC' }]}>
+          <Text style={[st.etaLabel, ready && { color: C.ok }]}>{label}</Text>
+          {instant && !ready && !ended && remaining > 0 ? (
+            <Text style={st.etaClock} accessibilityLabel={`${Math.ceil(remaining / 60)} minutes restantes`}>
+              {mm}:{ss}
+            </Text>
+          ) : null}
+          {!ready && !ended && (remaining === 0 || !instant) ? <ActivityIndicator size="small" color={C.primary} style={{ marginTop: 6 }} /> : null}
         </View>
-        {r?.slot.kind === 'later' && !ready ? (
-          <P muted>Vous pouvez quitter cet écran : votre demande reste dans « Mes demandes ».</P>
+        {!ready && !ended ? (
+          <View style={st.leaveHint}>
+            <Ionicons name="notifications-outline" size={16} color={C.muted} />
+            <Text style={st.leaveText}>Vous pouvez quitter l’app, on vous prévient.</Text>
+          </View>
         ) : null}
       </View>
       <Card>
@@ -637,6 +833,7 @@ export function C8Waiting() {
                 onPress: async () => {
                   setBusy(true);
                   const ok = await attempt(() => api.cancelRequest(r!.id), (m) => Alert.alert('Erreur', m));
+                  if (ok) cancelNotification(scheduledReady.get(r!.id));
                   setBusy(false);
                   if (ok) reset({ name: 'C1' });
                 },
@@ -670,11 +867,17 @@ export function C9Video() {
 /* C10 — Compte rendu */
 export function C10Report({ requestId }: { requestId: string }) {
   const expert = useExpert();
-  const { push, reset, refresh } = useStore();
+  const { push, reset, refresh, client } = useStore();
   const r = useRequest(requestId);
   const [busy, setBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   if (!r) return null;
   const rep = r.report;
+  const downloadPdf = async () => {
+    setPdfBusy(true);
+    await attempt(() => shareReportPdf(r, expert, client), (m) => Alert.alert('PDF impossible', m));
+    setPdfBusy(false);
+  };
   const tone = rep?.urgency === 'haute' ? 'danger' : rep?.urgency === 'moyenne' ? 'warn' : 'ok';
   const run = async (fn: () => Promise<unknown>, done?: () => void) => {
     setBusy(true);
@@ -703,16 +906,7 @@ export function C10Report({ requestId }: { requestId: string }) {
           ) : null}
           {r.quote?.status === 'envoye' && r.quote.id ? (
             <>
-              <Btn
-                label={busy ? 'Signature…' : 'Signer le devis'}
-                disabled={busy}
-                onPress={() =>
-                  run(
-                    () => api.signQuote(r.quote!.id!),
-                    () => Alert.alert('Devis signé ✅', `Votre visio de ${expert.price} € vous sera remboursée.`),
-                  )
-                }
-              />
+              <Btn label="Signer le devis" onPress={() => push({ name: 'SIGN', requestId: r.id })} />
               <Gap h={10} />
             </>
           ) : null}
@@ -782,6 +976,74 @@ export function C10Report({ requestId }: { requestId: string }) {
           <P muted>La visio ({expert.price} €) est remboursée si vous signez.</P>
         </Card>
       ) : null}
+      {rep ? (
+        <Btn label={pdfBusy ? 'Préparation du PDF…' : 'Télécharger en PDF'} variant="secondary" disabled={pdfBusy} onPress={downloadPdf} />
+      ) : null}
+    </Screen>
+  );
+}
+
+/* SIGN — Confirmation avant signature du devis */
+export function SignQuote({ requestId }: { requestId: string }) {
+  const expert = useExpert();
+  const { back, refresh, push } = useStore();
+  const r = useRequest(requestId);
+  const [accepted, setAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const q = r?.quote;
+  if (!r || !q?.id) return null;
+
+  // TODO(production) : la signature passera par Yousign (signature électronique avec valeur probante :
+  // identité, horodatage, dossier de preuve). Ici, signature simple via la fonction sign_quote.
+  const sign = async () => {
+    setBusy(true);
+    const ok = await attempt(async () => {
+      await api.signQuote(q.id!);
+      await refresh();
+    }, (m) => Alert.alert('Signature impossible', m));
+    setBusy(false);
+    if (ok) {
+      back();
+      Alert.alert('Devis signé ✅', `Votre visio de ${expert.price} € vous sera remboursée. ${expert.name} vous recontacte pour fixer l’intervention.`);
+    }
+  };
+
+  return (
+    <Screen
+      title="Signer le devis"
+      footer={<Btn label={busy ? 'Signature…' : 'Signer'} disabled={!accepted || busy} onPress={sign} />}
+    >
+      <Card style={{ borderColor: C.primary, borderWidth: 1 }}>
+        <Text style={{ color: C.muted, fontWeight: '600' }}>Devis {expert.company || expert.name}</Text>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: C.text, marginTop: 6 }}>{q.label}</Text>
+        <View style={st.sep} />
+        <View style={st.sumRow}>
+          <P>Montant HT</P>
+          <P>{q.amountHT.toFixed(2).replace('.', ',')} €</P>
+        </View>
+        <View style={st.sumRow}>
+          <P muted>TVA 20 %</P>
+          <P muted>{(q.amountHT * 0.2).toFixed(2).replace('.', ',')} €</P>
+        </View>
+        <View style={st.sumRow}>
+          <Text style={{ fontWeight: '800', fontSize: 18, color: C.text }}>Total TTC</Text>
+          <Text style={{ fontWeight: '800', fontSize: 18, color: C.text }}>{(q.amountHT * 1.2).toFixed(2).replace('.', ',')} €</Text>
+        </View>
+      </Card>
+      <View style={st.refundCard}>
+        <RefundLine text={`Votre visio de ${expert.price} € vous sera remboursée`} />
+      </View>
+      <P muted>
+        Demande : {r.symptomLabel} · {categoryLabel(r.category)}. L’intervention sera planifiée avec {expert.name} après signature.
+      </P>
+      <Gap />
+      <Check checked={accepted} onPress={() => setAccepted(!accepted)}>
+        J’accepte le devis et les{' '}
+        <Text style={{ color: C.primary, textDecorationLine: 'underline' }} onPress={() => push({ name: 'LEGAL', doc: 'terms' })}>
+          conditions
+        </Text>
+        .
+      </Check>
     </Screen>
   );
 }
@@ -789,7 +1051,7 @@ export function C10Report({ requestId }: { requestId: string }) {
 /* C11 — Note + historique */
 export function C11Rating({ requestId }: { requestId?: string }) {
   const expert = useExpert();
-  const { requests, push, reset, me, refresh, setActiveId } = useStore();
+  const { requests, push, reset, me, refresh, setActiveId, session } = useStore();
   const [busy, setBusy] = useState(false);
   const r = requests.find((x) => x.id === requestId);
   const [stars, setStars] = useState(0);
@@ -829,26 +1091,22 @@ export function C11Rating({ requestId }: { requestId?: string }) {
         </Card>
       ) : null}
       {canRate ? <H2>Mes demandes</H2> : null}
-      {mine.length === 0 ? <P muted>Aucune demande pour l’instant.</P> : null}
+      {!session ? (
+        <GuestCard text="Connectez-vous pour retrouver vos demandes, vos comptes rendus et vos devis." onPress={() => push({ name: 'AUTH' })} />
+      ) : mine.length === 0 ? (
+        <P muted>Aucune demande pour l’instant.</P>
+      ) : null}
       {mine.map((x) => (
-        <Card
+        <RequestRow
           key={x.id}
+          r={x}
           onPress={() => {
             if (isLive(x)) {
               setActiveId(x.id);
               push({ name: 'C8' });
             } else push({ name: 'C10', requestId: x.id });
           }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ fontWeight: '700', flex: 1 }}>{x.symptomLabel}</Text>
-            <Badge label={x.status} tone={statusTone(x.status) as any} />
-          </View>
-          <P muted>
-            {categoryLabel(x.category)} · {ago(x.createdAt)}
-          </P>
-          {x.rating ? <Stars value={x.rating.stars} size={14} /> : null}
-        </Card>
+        />
       ))}
     </Screen>
   );
@@ -874,6 +1132,20 @@ const st = StyleSheet.create({
   firstSlot: { marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: C.okSoft, borderWidth: 1, borderColor: C.okSoft },
   refundCard: { backgroundColor: C.okSoft, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: '#86EFAC', marginBottom: 8 },
   prepIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  etaBox: { alignSelf: 'stretch', alignItems: 'center', backgroundColor: C.primarySoft, borderRadius: 16, paddingVertical: 14, marginTop: 4, borderWidth: 1, borderColor: C.primarySoft },
+  etaLabel: { fontSize: 17, fontWeight: '800', color: C.primary },
+  etaClock: { fontSize: 34, fontWeight: '800', color: C.text, marginTop: 4, fontVariant: ['tabular-nums'] },
+  leaveHint: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  leaveText: { color: C.muted, fontSize: 13, marginLeft: 6 },
+  sumRow: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 2 },
+  payBtn: { height: 52, borderRadius: 12, backgroundColor: '#000', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  payText: { color: '#fff', fontSize: 18, fontWeight: '600', letterSpacing: -0.2 },
+  cardLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10 },
+  soonLine: { alignItems: 'center', paddingVertical: 14 },
+  soonText: { color: C.muted, fontSize: 14, textAlign: 'center' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', padding: 24 },
+  modalCard: { backgroundColor: C.card, borderRadius: 18, padding: 20 },
+  modalTitle: { fontSize: 19, fontWeight: '800', color: C.text, marginBottom: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   tile: { width: '48%', aspectRatio: 1, backgroundColor: C.card, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, padding: 8 },
   tileLabel: { fontWeight: '700', fontSize: 15, marginTop: 8, marginBottom: 6, textAlign: 'center', color: C.text },

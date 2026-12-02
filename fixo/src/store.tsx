@@ -22,6 +22,8 @@ export type Route =
   | { name: 'EP' }
   | { name: 'CP' }
   | { name: 'LEGAL'; doc: 'mentions' | 'privacy' | 'terms' }
+  | { name: 'AUTH' }
+  | { name: 'SIGN'; requestId: string }
   | { name: 'E1' }
   | { name: 'E2'; requestId: string }
   | { name: 'E3'; requestId: string }
@@ -74,6 +76,8 @@ type Store = {
   needsTerms: boolean;
   acceptTerms: () => Promise<void>;
   deleteAccount: () => Promise<void>;
+  /** PROTOTYPE : connexion simulée Apple / Google / e-mail (compte client fictif). */
+  demoSignIn: (provider: api.DemoProvider) => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -128,10 +132,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // À la connexion : charger puis ouvrir l'écran d'accueil du rôle.
   useEffect(() => {
     if (!me) {
+      // Visiteur (sans compte) : mode client, profil public de l'artisan seulement.
       setRole(undefined);
       setTermsVersion(undefined);
       setRequests([]);
       setClientState(CLIENT);
+      api.fetchExpert().then((e) => e && setExpertState(e)).catch(() => undefined);
       return;
     }
     let cancelled = false;
@@ -141,7 +147,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setRole(profile?.role ?? 'client');
       // Colonne absente (migration RGPD pas encore exécutée) : on ne bloque pas l'utilisateur.
       setTermsVersion(profile && 'terms_version' in profile ? profile.terms_version : undefined);
-      setStack([{ name: profile?.role === 'expert' ? 'E0' : 'C1' }]);
+      // L'expert arrive sur son tableau de bord. Le client, lui, garde son parcours en cours
+      // (la connexion peut avoir lieu au moment du paiement, la saisie doit être conservée).
+      if (profile?.role === 'expert') setStack([{ name: 'E0' }]);
       await refresh().catch(() => undefined);
     })();
     return () => {
@@ -252,6 +260,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setActiveId(undefined);
   }, [me]);
 
+  const demoSignIn = useCallback(async (provider: api.DemoProvider) => {
+    await api.demoSignIn(provider, LEGAL_VERSION);
+  }, []);
+
   const needsTerms = !!me && termsVersion !== undefined && termsVersion !== LEGAL_VERSION;
 
   const value = useMemo<Store>(
@@ -285,8 +297,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       needsTerms,
       acceptTerms,
       deleteAccount,
+      demoSignIn,
     }),
-    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount],
+    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount, demoSignIn],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

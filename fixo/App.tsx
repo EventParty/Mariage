@@ -22,17 +22,19 @@ import {
   C8Waiting,
   C9Video,
   PrepCall,
+  SignQuote,
 } from './src/screens/client';
 import { ActivityIndicator, View } from 'react-native';
 import { AuthScreen, TermsGate } from './src/screens/auth';
 import { LegalScreen } from './src/screens/legal';
 import { Logo } from './src/ui';
+import { listenExpertReady } from './src/notify';
 import { TabBar, isTabRoot } from './src/TabBar';
 import { ClientProfileScreen, ExpertProfileScreen } from './src/screens/profile';
 import { E0Dashboard, E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
 
 function Router() {
-  const { route, canGoBack, back, booting, session, role, needsTerms } = useStore();
+  const { route, canGoBack, back, reset, push, booting, session, role, needsTerms, setActiveId } = useStore();
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -45,8 +47,20 @@ function Router() {
     return () => sub.remove();
   }, [canGoBack, back]);
 
+  // Appui sur la notification « Alex est prêt » : ouvre la visio de la demande.
+  useEffect(
+    () =>
+      listenExpertReady((requestId) => {
+        setActiveId(requestId);
+        reset({ name: 'C8' });
+        push({ name: 'C9' });
+      }),
+    [setActiveId, reset, push],
+  );
+
   // Prend le relais de l'écran de démarrage natif (même fond blanc, même logo) pendant le chargement de la session.
-  if (booting || (session && !role)) {
+  // Seulement au démarrage : une connexion en plein parcours (paiement) ne doit pas démonter l'écran en cours.
+  if (booting || (session && !role && !canGoBack)) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}>
         <View style={{ transform: [{ scale: 1.6 }] }}>
@@ -56,14 +70,7 @@ function Router() {
       </View>
     );
   }
-  if (!session) {
-    return (
-      <>
-        <StatusBar style="dark" />
-        <AuthScreen />
-      </>
-    );
-  }
+  // Pas de connexion obligatoire : le visiteur arrive sur l'accueil (connexion demandée au paiement).
   if (needsTerms) {
     return (
       <>
@@ -96,6 +103,8 @@ function Router() {
           case 'EP': return <ExpertProfileScreen />;
           case 'CP': return <ClientProfileScreen />;
           case 'LEGAL': return <LegalScreen key={route.doc} doc={route.doc} />;
+          case 'AUTH': return <AuthScreen onClose={back} onDone={() => reset({ name: 'C1' })} />;
+          case 'SIGN': return <SignQuote requestId={route.requestId} />;
           case 'E1': return <E1Queue />;
           case 'E2': return <E2Detail requestId={route.requestId} />;
           case 'E3': return <E3Video requestId={route.requestId} />;
