@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardTypeOptions, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES, CategoryId, ClientProfile, ExpertProfile, HOUSING } from '../data';
 import { exportMyData } from '../lib/api';
+import { AddressParts, citiesForPostalCode, isPostalCode, joinAddress, splitAddress } from '../lib/address';
 import { GuestCard } from './client';
 import { attempt, useStore } from '../store';
 import { Avatar, Btn, C, Card, Chip, Gap, H2, P, Screen } from '../ui';
@@ -115,15 +116,42 @@ function GuestProfile() {
 function ClientProfileForm() {
   const { client, setClient, back, signOut, session, canGoBack } = useStore();
   const [form, setForm] = useState<ClientProfile>({ ...client, email: client.email || session?.user.email || '' });
+  const [addr, setAddr] = useState<AddressParts>(() => splitAddress(client.address));
+  const [cities, setCities] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<ClientProfile>) => setForm((f) => ({ ...f, ...p }));
+
+  // Code postal complet → communes correspondantes (une seule : ville remplie automatiquement).
+  useEffect(() => {
+    let alive = true;
+    if (!isPostalCode(addr.postalCode)) {
+      setCities([]);
+      return;
+    }
+    citiesForPostalCode(addr.postalCode).then((list) => {
+      if (!alive) return;
+      setCities(list);
+      if (list.length === 1) setAddr((a) => ({ ...a, city: list[0] }));
+      // Plusieurs communes : on garde la ville si elle en fait partie (casse ignorée), sinon on laisse choisir.
+      else if (list.length > 1)
+        setAddr((a) => {
+          const match = list.find((c) => c.toLowerCase() === a.city.trim().toLowerCase());
+          return { ...a, city: match ?? '' };
+        });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [addr.postalCode]);
 
   const save = async () => {
     const email = form.email.trim();
     if (email && !EMAIL_RE.test(email)) return Alert.alert('E-mail invalide', 'Vérifiez votre adresse e-mail.');
+    if (addr.postalCode.trim() && !isPostalCode(addr.postalCode)) return Alert.alert('Code postal invalide', 'Le code postal doit comporter 5 chiffres.');
+    if ((addr.street.trim() || addr.postalCode.trim()) && !addr.city.trim()) return Alert.alert('Ville manquante', 'Indiquez la ville.');
     setBusy(true);
     const ok = await attempt(
-      () => setClient({ name: form.name.trim(), email, phone: form.phone.trim(), address: form.address.trim(), housing: form.housing }),
+      () => setClient({ name: form.name.trim(), email, phone: form.phone.trim(), address: joinAddress(addr), housing: form.housing }),
       (m) => Alert.alert('Enregistrement impossible', m),
     );
     setBusy(false);
@@ -144,7 +172,30 @@ function ClientProfileForm() {
       <Field label="Prénom et nom" value={form.name} onChangeText={(v) => set({ name: v })} autoCapitalize="words" />
       <Field label="E-mail" value={form.email} onChangeText={(v) => set({ email: v })} keyboardType="email-address" autoCapitalize="none" />
       <Field label="Téléphone" value={form.phone} onChangeText={(v) => set({ phone: v })} keyboardType="phone-pad" />
-      <Field label="Adresse" value={form.address} onChangeText={(v) => set({ address: v })} multiline hint="Utilisée seulement si une intervention est nécessaire." />
+      <Field label="Adresse" value={addr.street} onChangeText={(v) => setAddr((a) => ({ ...a, street: v }))} placeholder="N° et rue" autoComplete="street-address" />
+      <View style={{ flexDirection: 'row' }}>
+        <View style={{ width: '38%', marginRight: 10 }}>
+          <Field
+            label="Code postal"
+            value={addr.postalCode}
+            onChangeText={(v) => setAddr((a) => ({ ...a, postalCode: v.replace(/\D/g, '').slice(0, 5) }))}
+            keyboardType="number-pad"
+            maxLength={5}
+            autoComplete="postal-code"
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Field label="Ville" value={addr.city} onChangeText={(v) => setAddr((a) => ({ ...a, city: v }))} autoCapitalize="words" />
+        </View>
+      </View>
+      {cities.length > 1 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: -6, marginBottom: 8 }}>
+          {cities.map((c) => (
+            <Chip key={c} label={c} selected={addr.city === c} onPress={() => setAddr((a) => ({ ...a, city: c }))} />
+          ))}
+        </View>
+      ) : null}
+      <Text style={[st.hint, { marginTop: -8, marginBottom: 14 }]}>Utilisée seulement si une intervention est nécessaire.</Text>
       <H2>Type de logement</H2>
       <P muted>Prérempli dans vos prochaines demandes.</P>
       <Gap h={8} />
@@ -252,6 +303,8 @@ function Field({
   multiline?: boolean;
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: 'none' | 'words' | 'sentences';
+  maxLength?: number;
+  autoComplete?: React.ComponentProps<typeof TextInput>['autoComplete'];
 }) {
   return (
     <View style={{ marginBottom: 14 }}>
