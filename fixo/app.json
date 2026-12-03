@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Dépanéo",
+    "name": "Depaneo",
     "slug": "depaneo",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,7 +11,8 @@
       "bundleIdentifier": "com.bornesandco.depaneo",
       "bitcode": false,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "Dépanéo"
       },
       "config": {
         "usesNonExemptEncryption": false
@@ -82,7 +83,13 @@
         }
       ],
       "expo-sharing",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "./plugins/withAndroidAppLabel",
+        {
+          "label": "Dépanéo"
+        }
+      ]
     ],
     "owner": "gato50",
     "runtimeVersion": {

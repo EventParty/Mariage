@@ -6,7 +6,7 @@ Cahier des charges : `docs/cahier-des-charges.md`. Voir aussi `AGENTS.md` (règl
 
 ## État actuel
 
-Nom de l'app : **Dépanéo** (anciennement Fixo puis allofix). Slug Expo `depaneo` (projet EAS `@gato50/depaneo`), bundle id `com.bornesandco.depaneo`. Le dossier `fixo/`, la branche git et l'identifiant SQL interne `allofix.trusted` gardent l'ancien nom (internes, ne pas renommer `allofix.trusted` : utilisé en base).
+Nom de l'app : **Dépanéo** (anciennement Fixo puis allofix). `expo.name` = « Depaneo » **sans accents** (les accents cassent la fabrication iOS sur EAS : cible Xcode « Dpano » introuvable) ; nom affiché « Dépanéo » via `ios.infoPlist.CFBundleDisplayName` et le plugin `plugins/withAndroidAppLabel.js`. Slug Expo `depaneo` (projet EAS `@gato50/depaneo`), bundle id `com.bornesandco.depaneo`. Le dossier `fixo/`, la branche git et l'identifiant SQL interne `allofix.trusted` gardent l'ancien nom (internes, ne pas renommer `allofix.trusted` : utilisé en base).
 
 App **branchée sur Supabase** (projet `qyzkknmmzbceoglugyck`), Expo SDK 58, TypeScript. Paiement encore **simulé**. Visio : **LiveKit** dans l'app de test EAS (profil `preview`), **simulée** dans Expo Go (`src/video/env.ts` → `canUseLiveKit`). Mise en place : `docs/VISIO.md`.
 
