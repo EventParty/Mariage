@@ -4,6 +4,20 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { AccessToken } from 'npm:livekit-server-sdk@2';
 
+/** Clé Supabase : ancienne variable si présente, sinon la première des nouvelles clés (format JSON {nom: clé}). */
+function supabaseKey(legacy: string, modern: string): string {
+  const old = Deno.env.get(legacy);
+  if (old) return old;
+  try {
+    const keys = JSON.parse(Deno.env.get(modern) ?? '{}') as Record<string, string>;
+    const first = keys.default ?? Object.values(keys)[0];
+    if (first) return first;
+  } catch {
+    // variable absente ou illisible
+  }
+  throw new Error(`Clé Supabase introuvable (${legacy} / ${modern})`);
+}
+
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -31,7 +45,7 @@ Deno.serve(async (req) => {
   // Client Supabase « au nom de l'utilisateur » : la RLS s'applique à toutes les lectures ci-dessous.
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY')!,
+    supabaseKey('SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEYS'),
     { global: { headers: { Authorization: authorization } } },
   );
 

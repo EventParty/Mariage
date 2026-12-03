@@ -3,11 +3,25 @@
 //  - comptes CLIENTS sans connexion depuis INACTIVE_YEARS ans : supprimés (cascade sur leurs données).
 // Appelée chaque nuit par une tâche planifiée (voir docs/RGPD.md). Protégée par le secret PURGE_SECRET
 // (en-tête « x-purge-secret ») : à déployer avec « Verify JWT » DÉSACTIVÉ.
-// Secrets : PURGE_SECRET (à créer). SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis par Supabase.
+// Secrets : PURGE_SECRET (à créer). SUPABASE_URL et la clé secrète (SUPABASE_SECRET_KEYS ou l'ancienne SUPABASE_SERVICE_ROLE_KEY) sont fournies par Supabase.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const PHOTO_DAYS = 90; // doit rester aligné avec RETENTION.photosDays (src/legal.ts)
 const INACTIVE_YEARS = 3; // RETENTION.inactiveAccountYears
+
+/** Clé Supabase : ancienne variable si présente, sinon la première des nouvelles clés (format JSON {nom: clé}). */
+function supabaseKey(legacy: string, modern: string): string {
+  const old = Deno.env.get(legacy);
+  if (old) return old;
+  try {
+    const keys = JSON.parse(Deno.env.get(modern) ?? '{}') as Record<string, string>;
+    const first = keys.default ?? Object.values(keys)[0];
+    if (first) return first;
+  } catch {
+    // variable absente ou illisible
+  }
+  throw new Error(`Clé Supabase introuvable (${legacy} / ${modern})`);
+}
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -16,7 +30,7 @@ Deno.serve(async (req) => {
   const secret = Deno.env.get('PURGE_SECRET');
   if (!secret || req.headers.get('x-purge-secret') !== secret) return json(401, { error: 'Non autorisé' });
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, supabaseKey('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS'), {
     auth: { persistSession: false },
   });
   const report = { photosDeleted: 0, requestsCleaned: 0, accountsDeleted: 0, errors: [] as string[] };
