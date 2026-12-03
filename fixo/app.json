@@ -9,7 +9,13 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.bornesandco.depaneo",
-      "bitcode": false
+      "bitcode": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
