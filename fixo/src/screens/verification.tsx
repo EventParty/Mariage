@@ -171,11 +171,13 @@ function PendingScreen({ title, app, justSent, onReload }: { title: string; app?
 function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; title: string; refused?: ProApplication; onSent: () => void }) {
   const { me, client, pro, expert, role } = useStore();
   const isRenewal = !!renewal && role === 'expert';
+  // SIRET demandé à l'inscription, et au renouvellement s'il n'a jamais été enregistré (artisan créé avant le script 6).
+  const needSiret = !isRenewal || !pro.siret;
   const [name, setName] = useState(isRenewal ? expert.name : client.name);
   const [phone, setPhone] = useState(client.phone);
   const [siret, setSiret] = useState(api.formatSiret(pro.siret ?? refused?.siret ?? ''));
   const [check, setCheck] = useState<api.SiretCheck | 'loading' | null>(null);
-  const [company, setCompany] = useState(refused?.company ?? '');
+  const [company, setCompany] = useState(refused?.company ?? (isRenewal ? expert.company : ''));
   const [trade, setTrade] = useState(refused?.trade ?? '');
   const [cats, setCats] = useState<CategoryId[]>(refused?.categories?.length ? refused.categories : []);
   const [insurer, setInsurer] = useState(pro.insurer ?? refused?.insurer ?? '');
@@ -187,7 +189,7 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
 
   // SIRET complet et valide → vérification automatique dans l'annuaire des entreprises.
   useEffect(() => {
-    if (isRenewal) return;
+    if (!needSiret) return;
     if (digits.length !== 14 || !api.isValidSiret(digits)) {
       setCheck(null);
       return;
@@ -202,7 +204,7 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
     return () => {
       alive = false;
     };
-  }, [digits, isRenewal]);
+  }, [digits, needSiret]);
 
   const pickDoc = () =>
     Alert.alert('Attestation RC Pro', 'Photographiez l’attestation à plat, bien éclairée, en entier.', [
@@ -228,11 +230,13 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
   const submit = async () => {
     if (!me) return;
     const iso = parseFrDate(expires);
-    if (!isRenewal) {
-      if (!name.trim()) return Alert.alert('Nom manquant', 'Indiquez votre prénom et nom.');
+    if (!isRenewal && !name.trim()) return Alert.alert('Nom manquant', 'Indiquez votre prénom et nom.');
+    if (needSiret) {
       if (!api.isValidSiret(digits)) return Alert.alert('SIRET invalide', 'Le SIRET comporte 14 chiffres (sur votre Kbis ou avis de situation INSEE).');
       if (check && check !== 'loading' && check.status === 'closed') return Alert.alert('Établissement fermé', 'Ce SIRET correspond à un établissement fermé. Indiquez celui de votre activité actuelle.');
       if (check && check !== 'loading' && check.status === 'not_found') return Alert.alert('SIRET introuvable', 'Ce SIRET n’existe pas dans l’annuaire des entreprises. Vérifiez-le.');
+    }
+    if (!isRenewal) {
       if (!company.trim()) return Alert.alert('Entreprise manquante', 'Indiquez le nom de votre entreprise.');
       if (!trade.trim()) return Alert.alert('Métier manquant', 'Indiquez votre métier et vos qualifications.');
       if (!cats.length) return Alert.alert('Aucune catégorie', 'Choisissez au moins une catégorie.');
@@ -251,7 +255,7 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
           kind: isRenewal ? 'renouvellement' : 'inscription',
           fullName: name.trim(),
           phone: phone.trim(),
-          siret: isRenewal ? pro.siret ?? digits : digits,
+          siret: needSiret ? digits : pro.siret!,
           company: company.trim(),
           naf: check && check !== 'loading' && check.status === 'ok' ? check.naf : undefined,
           siretChecked: !!check && check !== 'loading' && check.status === 'ok',
@@ -278,6 +282,21 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
       ) : (
         <ArtisanPitch />
       )}
+
+      {isRenewal && needSiret ? (
+        <>
+          <H2>Votre entreprise</H2>
+          <Field
+            label="SIRET (14 chiffres)"
+            value={siret}
+            onChangeText={(v) => setSiret(api.formatSiret(v))}
+            keyboardType="number-pad"
+            placeholder="934 415 621 00010"
+            hint={digits.length === 14 && !api.isValidSiret(digits) ? 'Ce numéro n’est pas un SIRET valide : vérifiez les chiffres.' : 'Pas encore enregistré : il sera vérifié dans l’annuaire officiel des entreprises.'}
+          />
+          <SiretResult check={check} />
+        </>
+      ) : null}
 
       {refused ? (
         <Card style={{ backgroundColor: C.dangerSoft, borderColor: C.dangerSoft }}>
@@ -566,7 +585,7 @@ function ApplicationCard({ a, onZoom, onDone }: { a: ProApplication; onZoom: (u:
         <Text style={st.infoLabel}>SIRET</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text style={st.infoValue}>{api.formatSiret(a.siret)}</Text>
-          {a.kind === 'inscription' ? <Badge label={a.siretChecked ? 'actif ✓' : 'à contrôler'} tone={a.siretChecked ? 'ok' : 'warn'} /> : null}
+          {a.kind === 'inscription' || a.siretChecked ? <Badge label={a.siretChecked ? 'actif ✓' : 'à contrôler'} tone={a.siretChecked ? 'ok' : 'warn'} /> : null}
         </View>
       </View>
       <Pressable onPress={() => Linking.openURL(`https://annuaire-entreprises.data.gouv.fr/etablissement/${a.siret}`)} hitSlop={6}>
