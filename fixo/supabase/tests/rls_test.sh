@@ -33,6 +33,8 @@ expect_ok  "serveur : paiement OK → demande en attente" Q -c "update requests 
 expect_err "A ne peut pas passer sa demande en terminée" as $A "update requests set status='terminee' where id='$R'"
 expect_err "A ne peut plus modifier le texte après paiement" as $A "update requests set description='autre' where id='$R'"
 expect_ok  "A annule son autre demande" as $A "update requests set status='annulee' where id='$R2'"
+expect_err "expert sans attestation validée : électricité/borne refusée" as $X "update requests set status='en_visio', expert_id='$X' where id='$R'"
+expect_ok  "éditeur SQL : Alex vérifié (attestation à jour) et administrateur" Q -c "update profiles set is_admin=true, verified_at=now(), rc_pro_expires_on=current_date+365, siret='93441562100010' where id='$X'"
 expect_ok  "l'expert accepte et lance la visio" as $X "update requests set status='en_visio', expert_id='$X' where id='$R'"
 expect_eq  "l'expert lit le profil de son client" 1 as $X "select count(*) from profiles where id='$A'"
 
@@ -117,5 +119,43 @@ expect_ok  "l'expert propose un nouveau créneau" as $X "update requests set sta
 expect_ok  "l'expert déclare un remboursement" as $X "update requests set status='remboursee', call_outcome='coupe_rembourse' where id='$RD'"
 expect_err "le client ne peut pas écrire l'issue de l'appel" as $A "update requests set call_outcome='abouti' where id='$RD'"
 expect_err "valeur d'issue inconnue refusée" as $X "update requests set call_outcome='nimporte' where id='$RD'"
+
+echo "--- Vérification des artisans (candidature, attestation, badge)"
+P=$(Q -c "insert into auth.users(email,raw_user_meta_data) values('pro@test.fr','{\"full_name\":\"Paul Artisan\"}') returning id" | head -1)
+expect_err "un client ne peut pas se donner le badge lui-même" as $P "update profiles set verified_at=now(), rc_pro_expires_on='2030-01-01' where id='$P'"
+expect_err "un client ne peut pas se nommer administrateur" as $P "update profiles set is_admin=true where id='$P'"
+expect_ok  "Paul dépose son attestation dans son dossier" as $P "insert into storage.objects(bucket_id,name) values('pro-documents','$P/rc-pro.jpg')"
+expect_err "Paul ne peut pas déposer dans le dossier d'un autre" as $P "insert into storage.objects(bucket_id,name) values('pro-documents','$A/rc-pro.jpg')"
+expect_err "SIRET mal formé refusé" as $P "insert into pro_applications(user_id,siret,rc_pro_path,rc_pro_expires_on) values('$P','123','$P/rc-pro.jpg',current_date+200)"
+expect_err "attestation déjà expirée refusée" as $P "insert into pro_applications(user_id,siret,rc_pro_path,rc_pro_expires_on) values('$P','93441562100010','$P/rc-pro.jpg',current_date-1)"
+expect_err "candidature déjà « validée » refusée" as $P "insert into pro_applications(user_id,siret,rc_pro_path,rc_pro_expires_on,status) values('$P','93441562100010','$P/rc-pro.jpg',current_date+200,'validee')"
+AP=$(as $P "insert into pro_applications(user_id,full_name,siret,company,trade,categories,insurer,rc_pro_path,rc_pro_expires_on) values('$P','Paul Artisan','93441562100010','Paul Élec','Électricien','{elec}','AXA','$P/rc-pro.jpg',current_date+200) returning id" | grep -E '^[0-9a-f-]{36}$')
+[ -n "$AP" ] && { pass=$((pass+1)); echo "OK    Paul envoie sa candidature"; } || { fail=$((fail+1)); echo "FAIL  candidature"; }
+expect_err "une seule candidature en attente à la fois" as $P "insert into pro_applications(user_id,siret,rc_pro_path,rc_pro_expires_on) values('$P','93441562100010','$P/rc-pro.jpg',current_date+200)"
+expect_eq  "Paul ne peut pas valider sa candidature (0 ligne)" 0 as $P "with u as (update pro_applications set status='validee' where id='$AP' returning 1) select count(*) from u"
+expect_err "Paul ne peut pas appeler la validation" as $P "select review_pro_application('$AP', true)"
+expect_eq  "A (client) ne voit pas la candidature" 0 as $A "select count(*) from pro_applications"
+expect_eq  "A ne voit pas l'attestation" 0 as $A "select count(*) from storage.objects where bucket_id='pro-documents'"
+expect_eq  "l'administrateur voit la candidature" 1 as $X "select count(*) from pro_applications where status='en_attente'"
+expect_eq  "l'administrateur voit l'attestation" 1 as $X "select count(*) from storage.objects where bucket_id='pro-documents'"
+expect_err "refus sans motif impossible" as $X "select review_pro_application('$AP', false, '  ')"
+expect_ok  "l'administrateur valide" as $X "select review_pro_application('$AP', true)"
+expect_eq  "Paul devient expert vérifié (SIRET, métier, catégories)" "expert|93441562100010|Électricien|{elec}|true" Q -c "select role||'|'||siret||'|'||title||'|'||categories::text||'|'||is_verified_pro(id) from profiles where id='$P'"
+expect_err "candidature déjà traitée" as $X "select review_pro_application('$AP', false, 'non')"
+expect_eq  "badge visible sans connexion" "t" anon "select verified from public_experts where id='$P'"
+expect_eq  "badge d'Alex visible" "t" anon "select verified from public_experts where id='$X'"
+RV=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Test badge') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RV')" >/dev/null
+Q -c "update profiles set rc_pro_expires_on=current_date-1 where id='$P'" >/dev/null
+expect_eq  "attestation expirée : badge retiré" "f" anon "select verified from public_experts where id='$P'"
+expect_err "attestation expirée : Paul ne peut plus accepter une demande en électricité" as $P "update requests set status='en_visio', expert_id='$P' where id='$RV'"
+expect_err "Paul ne peut pas prolonger lui-même son attestation" as $P "update profiles set rc_pro_expires_on='2030-01-01' where id='$P'"
+AR=$(as $P "insert into pro_applications(user_id,kind,siret,rc_pro_path,rc_pro_expires_on) values('$P','renouvellement','93441562100010','$P/rc-pro-2027.jpg',current_date+365) returning id" | grep -E '^[0-9a-f-]{36}$')
+expect_ok  "renouvellement envoyé puis validé" as $X "select review_pro_application('$AR', true)"
+expect_eq  "badge rétabli, catégories inchangées" "true|{elec}" anon "select verified||'|'||categories::text from public_experts where id='$P'"
+expect_ok  "Paul accepte à nouveau la demande" as $P "update requests set status='en_visio', expert_id='$P' where id='$RV'"
+R4=$(as $B "insert into pro_applications(user_id,siret,rc_pro_path,rc_pro_expires_on) values('$B','93441562100010','$B/x.jpg',current_date+30) returning id" | grep -E '^[0-9a-f-]{36}$')
+expect_ok  "refus motivé" as $X "select review_pro_application('$R4', false, 'Attestation illisible')"
+expect_eq  "B reste client et voit le motif" "client|Attestation illisible" as $B "select (select role::text from profiles where id='$B')||'|'||review_note from pro_applications"
 
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

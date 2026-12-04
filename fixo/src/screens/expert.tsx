@@ -6,6 +6,7 @@ import * as api from '../lib/api';
 import { mockQuote, mockReport } from '../mockReport';
 import { attempt, useExpert, useRequest, useStore } from '../store';
 import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, P, Screen, Stars, ago } from '../ui';
+import { ProDashboardAlerts } from './verification';
 import { VideoCall } from '../VideoCall';
 import { CapturesCard, statusTone } from './client';
 
@@ -75,6 +76,7 @@ export function E0Dashboard() {
 
   return (
     <Screen title={`Bonjour ${firstName}`}>
+      <ProDashboardAlerts />
       {/* 1. Disponibilité */}
       <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Avatar initial={expert.name[0]} size={44} uri={expert.photoUri} />

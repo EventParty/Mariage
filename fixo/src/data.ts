@@ -124,6 +124,44 @@ export type Request = {
   contact?: { email: string; phone: string; address: string };
 };
 
+/**
+ * Catégories réservées aux pros vérifiés (risque électrique ou gaz). Doit rester identique à
+ * public.is_pro_only() dans supabase/migrations/20261205000000_pro_verification.sql.
+ */
+export const PRO_ONLY_CATEGORIES = ['elec', 'vmc', 'borne', 'chauffage'];
+export const isProOnly = (id: string) => PRO_ONLY_CATEGORIES.includes(id);
+
+/** Vérification de l'artisan (profil connecté). */
+export type ProStatus = {
+  isAdmin: boolean;
+  siret?: string;
+  insurer?: string;
+  /** Date de fin de l'attestation RC Pro (AAAA-MM-JJ). */
+  expiresOn?: string;
+  verified: boolean;
+};
+
+export type ProApplication = {
+  id: string;
+  userId: string;
+  kind: 'inscription' | 'renouvellement';
+  fullName: string;
+  phone?: string;
+  siret: string;
+  company: string;
+  naf?: string;
+  siretChecked: boolean;
+  trade: string;
+  categories: CategoryId[];
+  insurer: string;
+  /** URL signée (1 h) de l'attestation, pour l'administrateur. */
+  documentUrl?: string;
+  expiresOn: string;
+  status: 'en_attente' | 'validee' | 'refusee';
+  reviewNote?: string;
+  createdAt: number;
+};
+
 export const categoryLabel = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
 
 export type ExpertProfile = {
@@ -143,6 +181,8 @@ export type ExpertProfile = {
   reviews?: number;
   available?: boolean;
   id?: string;
+  /** Badge « Pro vérifié » : SIRET contrôlé et attestation RC Pro à jour, validés par Dépanéo. */
+  verified?: boolean;
 };
 
 export const EXPERT: ExpertProfile = {

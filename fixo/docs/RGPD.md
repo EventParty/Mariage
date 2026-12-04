@@ -16,7 +16,7 @@
 | Durées de conservation | Edge Function `purge-data`, chaque nuit : photos effacées après **90 jours**, comptes clients inactifs depuis **3 ans** supprimés. |
 | Pas d'enregistrement vidéo | LiveKit : aucun enregistrement activé, le flux passe en direct. |
 | Pas de traceurs | Aucun cookie, aucune publicité, aucune mesure d'audience : **pas de bandeau de consentement nécessaire**. |
-| Sécurité | HTTPS, mots de passe chiffrés (Supabase Auth), RLS testée (69 tests, `supabase/tests/`), photos dans un bucket privé avec liens temporaires d'une heure. |
+| Sécurité | HTTPS, mots de passe chiffrés (Supabase Auth), RLS testée (110 tests, `supabase/tests/`), photos dans un bucket privé avec liens temporaires d'une heure. |
 
 ## 2. Mise en place côté Supabase
 
@@ -52,6 +52,7 @@
 | Visioconférence | Diagnostic à distance | Contrat | Clients, expert | Flux audio et vidéo **non enregistré**, horaires, durée | LiveKit | Flux : aucune conservation ; horaires : durée du compte | LiveKit Inc. (États-Unis) : Data Privacy Framework ou clauses contractuelles types, à vérifier dans son DPA |
 | Comptes rendus et devis | Suite du diagnostic | Contrat ; obligation légale pour les devis signés | Clients | Diagnostic, conseils, urgence, devis | Client, expert | Durée du compte ; devis signés 10 ans (comptabilité) | — |
 | Paiements | Encaissement et remboursement | Contrat et obligation légale | Clients | Montant, statut, identifiant de paiement (jamais la carte) | Prestataire de paiement (Stripe, à venir) | 10 ans | Stripe : Data Privacy Framework |
+| Vérification des artisans | Sécurité des clients (catégories à risque réservées aux pros assurés) | Contrat ; intérêt légitime | Artisans candidats | Nom, téléphone, SIRET, entreprise, code d'activité, métier, assureur, date de fin et photo de l'attestation RC Pro | Administrateur Dépanéo, Supabase ; SIRET vérifié via l'API publique de l'État (recherche-entreprises.api.gouv.fr) | Durée du compte artisan ; candidature refusée : à purger après 6 mois (à automatiser) | Idem Supabase |
 | Avis | Qualité du service | Intérêt légitime | Clients | Note, commentaire | Expert | Durée du compte | — |
 | Mises à jour de l'app | Fonctionnement technique | Intérêt légitime | Tous | Données techniques de l'appareil (aucune donnée de compte) | Expo (650 Industries) | Selon Expo | États-Unis : Data Privacy Framework |
 

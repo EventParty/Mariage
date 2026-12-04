@@ -72,3 +72,34 @@ export function listenExpertReady(onOpen: (requestId: string) => void): () => vo
   const sub = Notifications.addNotificationResponseReceivedListener(handle);
   return () => sub.remove();
 }
+
+const RC_PRO_IDS = ['rc-pro-30j', 'rc-pro-j0'];
+
+/**
+ * Rappels de fin d'attestation RC Pro : 30 jours avant et le jour même, à 9 h.
+ * Reprogrammés à chaque chargement du profil (identifiants fixes : pas de doublon).
+ */
+export async function scheduleRcProReminder(expiresOn: string) {
+  if (Platform.OS === 'web') return;
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return;
+    const [y, m, d] = expiresOn.split('-').map(Number);
+    const end = new Date(y, m - 1, d, 9, 0, 0);
+    const plan = [
+      { id: RC_PRO_IDS[0], at: new Date(end.getTime() - 30 * 86_400_000), body: 'Votre attestation RC Pro expire dans 30 jours : envoyez la nouvelle pour garder votre badge « Pro vérifié ».' },
+      { id: RC_PRO_IDS[1], at: end, body: 'Votre attestation RC Pro expire aujourd’hui : envoyez la nouvelle depuis Mon profil.' },
+    ];
+    for (const p of plan) {
+      await Notifications.cancelScheduledNotificationAsync(p.id).catch(() => undefined);
+      if (p.at.getTime() <= Date.now()) continue;
+      await Notifications.scheduleNotificationAsync({
+        identifier: p.id,
+        content: { title: 'Dépanéo Pro', body: p.body, data: { type: 'rc-pro' } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at },
+      });
+    }
+  } catch {
+    // rappel facultatif
+  }
+}

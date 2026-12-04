@@ -6,6 +6,7 @@ import { CATEGORIES, CategoryId, ClientProfile, ExpertProfile, HOUSING } from '.
 import { exportMyData } from '../lib/api';
 import { AddressParts, citiesForPostalCode, isPostalCode, joinAddress, splitAddress } from '../lib/address';
 import { GuestCard } from './client';
+import { ArtisanEntry, ProStatusCard } from './verification';
 import { attempt, useStore } from '../store';
 import { Avatar, Btn, C, Card, Chip, Gap, H2, P, Screen } from '../ui';
 
@@ -86,6 +87,7 @@ export function ExpertProfileScreen() {
 
       <Field label="Zone d’intervention" value={form.zone} onChangeText={(v) => set({ zone: v })} placeholder="Ex : Lyon et alentours (30 km)" />
       <Field label="Tarif de la visio (€ TTC)" value={price} onChangeText={setPrice} keyboardType="number-pad" hint="Affiché partout dans le parcours client." />
+      <ProStatusCard />
       <MyData expert />
       <SignOut onPress={signOut} />
     </Screen>
@@ -106,6 +108,7 @@ function GuestProfile() {
     <Screen title="Mon profil">
       <GuestCard text="Connectez-vous pour enregistrer vos coordonnées et suivre vos demandes. Vous pouvez aussi continuer sans compte jusqu’au paiement." onPress={() => push({ name: 'AUTH' })} />
       <ProEntry />
+      <ArtisanEntry />
       <H2>Informations</H2>
       <Row icon="document-text-outline" label="Politique de confidentialité" onPress={() => push({ name: 'LEGAL', doc: 'privacy' })} />
       <Row icon="reader-outline" label="Conditions générales (CGU / CGV)" onPress={() => push({ name: 'LEGAL', doc: 'terms' })} />
@@ -206,6 +209,7 @@ function ClientProfileForm() {
         ))}
       </View>
       <ProEntry />
+      <ArtisanEntry />
       <MyData />
       <SignOut onPress={signOut} />
     </Screen>

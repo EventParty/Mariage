@@ -109,7 +109,7 @@ export function AuthScreen({ onClose, onDone }: { onClose?: () => void; onDone?:
         <Gap />
         <View style={st.expertNote}>
           <Ionicons name="construct-outline" size={16} color={C.muted} />
-          <Text style={st.expertText}>Vous êtes artisan ? Connectez-vous avec le compte expert créé par Dépanéo.</Text>
+          <Text style={st.expertText}>Vous êtes artisan ? Connectez-vous, ou créez un compte puis touchez « Vous êtes artisan ? » dans Mon profil.</Text>
         </View>
         <Gap />
         <LegalLinks onOpen={setDoc} />

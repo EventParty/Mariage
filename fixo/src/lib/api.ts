@@ -1,6 +1,6 @@
 // Accès aux données Supabase : conversion base ⇄ app et actions métier.
 // Les règles d'accès sont garanties côté base (RLS, voir supabase/migrations).
-import { CategoryId, ClientProfile, ExpertProfile, Report, Request, Status, Urgency, slotLabel } from '../data';
+import { CategoryId, ClientProfile, ExpertProfile, ProApplication, ProStatus, Report, Request, Status, Urgency, slotLabel } from '../data';
 import { supabase } from './supabase';
 
 /* ---------- Statuts ---------- */
@@ -45,7 +45,33 @@ export type DbProfile = {
   photo_url: string | null;
   terms_version: string | null;
   terms_accepted_at: string | null;
+  // Vérification Pro (script SQL 6 ; absents avant)
+  is_admin?: boolean;
+  siret?: string | null;
+  rc_pro_insurer?: string | null;
+  rc_pro_expires_on?: string | null;
+  verified_at?: string | null;
+  /** Calculé par la vue public_experts. */
+  verified?: boolean | null;
 };
+
+/** Aujourd'hui au format AAAA-MM-JJ (heure locale). */
+export const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const isVerified = (p: DbProfile) =>
+  p.verified != null ? !!p.verified : p.role === 'expert' && !!p.verified_at && !!p.rc_pro_expires_on && p.rc_pro_expires_on >= todayIso();
+
+export const toProStatus = (p: DbProfile): ProStatus => ({
+  isAdmin: !!p.is_admin,
+  siret: p.siret ?? undefined,
+  insurer: p.rc_pro_insurer ?? undefined,
+  expiresOn: p.rc_pro_expires_on ?? undefined,
+  // Script SQL 6 pas encore exécuté (colonne absente) : pas d'alerte, comportement d'avant.
+  verified: p.verified_at === undefined ? true : isVerified(p),
+});
 
 export const toClientProfile = (p: DbProfile): ClientProfile => ({
   name: p.full_name ?? '',
@@ -68,6 +94,8 @@ export const toExpertProfile = (p: DbProfile, rating?: { rating: number; reviews
   available: p.available,
   rating: rating ? Number(rating.rating) : undefined,
   reviews: rating?.reviews ?? 0,
+  // Colonne absente (script SQL 6 pas encore exécuté) : pas de badge.
+  verified: p.verified != null || p.verified_at !== undefined ? isVerified(p) : undefined,
 });
 
 export async function fetchMyProfile(userId: string): Promise<DbProfile | null> {
@@ -136,6 +164,143 @@ export async function uploadAvatar(userId: string, uri: string): Promise<string>
   const path = `${userId}/avatar-${Date.now()}.jpg`;
   await uploadFile('avatars', path, uri);
   return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+}
+
+/* ---------- Vérification des artisans ---------- */
+
+/** Contrôle de la clé d'un SIRET (algorithme de Luhn ; exception : établissements de La Poste). */
+export function isValidSiret(raw: string): boolean {
+  const s = raw.replace(/\s/g, '');
+  if (!/^\d{14}$/.test(s)) return false;
+  if (s.startsWith('356000000')) return s.split('').reduce((a, c) => a + Number(c), 0) % 5 === 0;
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    let n = Number(s[13 - i]);
+    if (i % 2 === 1) {
+      n *= 2;
+      if (n > 9) n -= 9;
+    }
+    sum += n;
+  }
+  return sum % 10 === 0;
+}
+
+export const formatSiret = (s: string) => s.replace(/\D/g, '').slice(0, 14).replace(/^(\d{3})(\d{0,3})(\d{0,3})(\d{0,5}).*/, (_, a, b, c, d) => [a, b, c, d].filter(Boolean).join(' '));
+
+export type SiretCheck =
+  | { status: 'ok'; company: string; city: string; naf: string; building: boolean }
+  | { status: 'closed'; company: string }
+  | { status: 'not_found' }
+  | { status: 'unavailable' };
+
+/**
+ * Vérifie un SIRET dans l'annuaire officiel des entreprises (API publique et gratuite de l'État,
+ * recherche-entreprises.api.gouv.fr, sans clé). « building » : activité du bâtiment (NAF section F,
+ * ou 33.20 installation d'équipements, 71.12 ingénierie).
+ */
+export async function lookupSiret(raw: string): Promise<SiretCheck> {
+  const siret = raw.replace(/\D/g, '');
+  try {
+    const res = await fetch(`https://recherche-entreprises.api.gouv.fr/search?q=${siret}&page=1&per_page=1`);
+    if (!res.ok) return { status: 'unavailable' };
+    const data = await res.json();
+    const r = data?.results?.[0];
+    if (!r || r.siren !== siret.slice(0, 9)) return { status: 'not_found' };
+    const etab = [r.siege, ...(r.matching_etablissements ?? [])].find((e: any) => e?.siret === siret);
+    if (!etab) return { status: 'not_found' };
+    const company: string = r.nom_complet || r.nom_raison_sociale || '';
+    if (etab.etat_administratif !== 'A' || r.etat_administratif === 'C') return { status: 'closed', company };
+    const naf: string = etab.activite_principale || r.activite_principale || '';
+    const building = r.section_activite_principale === 'F' || /^(41|42|43)\./.test(naf) || /^33\.20|^71\.12/.test(naf);
+    return { status: 'ok', company, city: etab.libelle_commune || '', naf, building };
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
+
+const toApplication = (a: any, url?: string): ProApplication => ({
+  id: a.id,
+  userId: a.user_id,
+  kind: a.kind,
+  fullName: a.full_name ?? '',
+  phone: a.phone ?? undefined,
+  siret: a.siret,
+  company: a.company ?? '',
+  naf: a.naf ?? undefined,
+  siretChecked: !!a.siret_checked,
+  trade: a.trade ?? '',
+  categories: a.categories ?? [],
+  insurer: a.insurer ?? '',
+  documentUrl: url,
+  expiresOn: a.rc_pro_expires_on,
+  status: a.status,
+  reviewNote: a.review_note ?? undefined,
+  createdAt: new Date(a.created_at).getTime(),
+});
+
+export type NewApplication = {
+  kind: 'inscription' | 'renouvellement';
+  fullName: string;
+  phone: string;
+  siret: string;
+  company: string;
+  naf?: string;
+  siretChecked: boolean;
+  trade: string;
+  categories: CategoryId[];
+  insurer: string;
+  expiresOn: string; // AAAA-MM-JJ
+  documentUri: string; // photo locale de l'attestation
+};
+
+/** Envoie l'attestation (bucket privé « pro-documents ») puis la candidature. */
+export async function submitProApplication(me: string, n: NewApplication) {
+  const path = `${me}/rc-pro-${Date.now()}.jpg`;
+  await uploadFile('pro-documents', path, n.documentUri);
+  const { error } = await supabase.from('pro_applications').insert({
+    user_id: me,
+    kind: n.kind,
+    full_name: n.fullName,
+    phone: n.phone || null,
+    siret: n.siret.replace(/\D/g, ''),
+    company: n.company,
+    naf: n.naf ?? null,
+    siret_checked: n.siretChecked,
+    trade: n.trade,
+    categories: n.categories,
+    insurer: n.insurer,
+    rc_pro_path: path,
+    rc_pro_expires_on: n.expiresOn,
+  });
+  if (error) {
+    await supabase.storage.from('pro-documents').remove([path]);
+    throw error;
+  }
+}
+
+/** Mes candidatures, la plus récente d'abord ([] si le script SQL 6 n'est pas encore exécuté). */
+export async function fetchMyApplications(me: string): Promise<ProApplication[]> {
+  const { data, error } = await supabase.from('pro_applications').select('*').eq('user_id', me).order('created_at', { ascending: false }).limit(5);
+  if (error) return [];
+  return (data ?? []).map((a) => toApplication(a));
+}
+
+/** Administrateur : candidatures en attente, avec un lien temporaire vers chaque attestation. */
+export async function fetchPendingApplications(): Promise<ProApplication[]> {
+  const { data, error } = await supabase.from('pro_applications').select('*').eq('status', 'en_attente').order('created_at');
+  if (error) return [];
+  const rows = data ?? [];
+  const urls: Record<string, string> = {};
+  if (rows.length) {
+    const { data: signed } = await supabase.storage.from('pro-documents').createSignedUrls(rows.map((r) => r.rc_pro_path), 3600);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
+  }
+  return rows.map((a) => toApplication(a, urls[a.rc_pro_path]));
+}
+
+export async function reviewApplication(id: string, approve: boolean, note?: string) {
+  const { error } = await supabase.rpc('review_pro_application', { aid: id, approve, note: note ?? null });
+  if (error) throw error;
 }
 
 /* ---------- Demandes ---------- */
@@ -434,6 +599,10 @@ export async function deleteMyAccount(me: string) {
     const { error } = await bucket.remove(paths);
     if (error) throw error;
   }
+  // Attestations envoyées lors d'une candidature artisan (bucket absent avant le script SQL 6 : ignoré).
+  const docs = supabase.storage.from('pro-documents');
+  const { data: mine } = await docs.list(me, { limit: 100 });
+  if (mine?.length) await docs.remove(mine.map((f) => `${me}/${f.name}`));
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;
   await supabase.auth.signOut();
@@ -468,6 +637,8 @@ export function errorMessage(e: unknown): string {
   if (/Email not confirmed/i.test(m)) return 'Confirmez d’abord votre e-mail (lien reçu par mail).';
   if (/User already registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
   if (/Password should be at least/i.test(m)) return 'Le mot de passe doit contenir au moins 6 caractères.';
+  if (/Vérification Pro requise/i.test(m)) return 'Votre attestation RC Pro est expirée ou pas encore validée : renvoyez-la depuis Mon profil pour accepter les demandes en électricité, VMC, borne ou chauffage.';
+  if (/pro_applications_one_pending/i.test(m)) return 'Une candidature est déjà en cours d’examen.';
   if (/Function not found|404/i.test(m)) return 'Le service de visio n’est pas encore installé sur le serveur (fonction livekit-token).';
   if (/network|fetch/i.test(m)) return 'Pas de connexion internet.';
   return m;

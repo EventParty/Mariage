@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Annotation, CLIENT, CallShared, Capture, CategoryId, ClientProfile, EMPTY_CALL, EXPERT, ExpertProfile, Request } from './data';
+import { Annotation, CLIENT, CallShared, Capture, CategoryId, ClientProfile, EMPTY_CALL, EXPERT, ExpertProfile, ProStatus, Request } from './data';
+import { scheduleRcProReminder } from './notify';
 import { LEGAL_VERSION } from './legal';
 import * as api from './lib/api';
 import { supabase } from './lib/supabase';
@@ -25,6 +26,10 @@ export type Route =
   | { name: 'AUTH' }
   | { name: 'PRO' }
   | { name: 'PRO_CONTACT' }
+  /** Candidature artisan (inscription) ou renouvellement de l'attestation RC Pro. */
+  | { name: 'PRO_APPLY'; renewal?: boolean }
+  /** Administrateur : validation des artisans. */
+  | { name: 'ADMIN_VERIF' }
   | { name: 'SIGN'; requestId: string }
   | { name: 'E1' }
   | { name: 'E2'; requestId: string }
@@ -71,6 +76,8 @@ type Store = {
   /** Profil de l'expert (MVP : un seul expert). */
   expert: ExpertProfile;
   setExpert: (p: ExpertProfile) => Promise<void>;
+  /** Vérification Pro du compte connecté (badge, attestation, administrateur). */
+  pro: ProStatus;
   client: ClientProfile;
   setClient: (p: ClientProfile) => Promise<void>;
   signOut: () => Promise<void>;
@@ -104,6 +111,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [activeId, setActiveId] = useState<string | undefined>();
   const [expert, setExpertState] = useState<ExpertProfile>({ ...EXPERT, name: '…', company: '', bio: '' });
   const [client, setClientState] = useState<ClientProfile>(CLIENT);
+  const [pro, setPro] = useState<ProStatus>({ isAdmin: false, verified: false });
   const [termsVersion, setTermsVersion] = useState<string | null | undefined>();
   const [calls, setCalls] = useState<Record<string, CallShared>>({});
   const me = session?.user.id;
@@ -133,6 +141,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setRole(profile.role);
         setTermsVersion('terms_version' in profile ? profile.terms_version : undefined);
         setClientState(api.toClientProfile(profile));
+        setPro(api.toProStatus(profile));
       }
       if (exp) setExpertState(exp);
       setRequests(list);
@@ -149,6 +158,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setTermsVersion(undefined);
       setRequests([]);
       setClientState(CLIENT);
+      setPro({ isAdmin: false, verified: false });
       api.fetchExpert().then((e) => e && setExpertState(e)).catch(() => undefined);
       return;
     }
@@ -189,6 +199,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, refresh]);
+
+  // Rappel local un mois avant la fin de l'attestation RC Pro (et le jour J).
+  useEffect(() => {
+    if (role === 'expert' && pro.expiresOn) scheduleRcProReminder(pro.expiresOn);
+  }, [role, pro.expiresOn]);
 
   /* ---------- Navigation ---------- */
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
@@ -312,6 +327,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setExpertAvailable,
       expert,
       setExpert,
+      pro,
       client,
       setClient,
       signOut,
@@ -324,7 +340,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearAnnotations,
       addCapture,
     }),
-    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount, demoSignIn, callShared, addAnnotation, clearAnnotations, addCapture],
+    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, pro, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount, demoSignIn, callShared, addAnnotation, clearAnnotations, addCapture],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

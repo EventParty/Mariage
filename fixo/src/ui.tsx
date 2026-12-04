@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { isTabRoot, useExpert, useStore } from './store';
@@ -228,6 +228,23 @@ export function Avatar({ initial, size = 48, color = C.accent, uri }: { initial:
   );
 }
 
+/** Badge « Pro vérifié » (vert) : appui = explication pour le client. */
+export function VerifiedBadge({ compact }: { compact?: boolean }) {
+  const explain = () =>
+    Alert.alert(
+      'Pro vérifié',
+      'Dépanéo a contrôlé que cet artisan est une entreprise en activité (SIRET) et que son assurance responsabilité civile professionnelle est à jour. Le badge disparaît automatiquement si l’attestation expire.',
+    );
+  return (
+    <Pressable onPress={explain} hitSlop={8} style={s.verified} accessibilityRole="button" accessibilityLabel="Pro vérifié, en savoir plus">
+      <Ionicons name="shield-checkmark" size={compact ? 13 : 15} color={C.ok} />
+      <Text style={[s.verifiedText, compact && { fontSize: 12 }]} maxFontSizeMultiplier={1.3}>
+        Pro vérifié
+      </Text>
+    </Pressable>
+  );
+}
+
 /** Étoiles de note, en orange. */
 export function Stars({ value, size = 16 }: { value: number; size?: number }) {
   return (
@@ -288,4 +305,6 @@ const s = StyleSheet.create({
   chipText: { fontSize: 14, fontWeight: '600', color: C.text },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   badgeText: { fontSize: 12, fontWeight: '700' },
+  verified: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', backgroundColor: C.okSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  verifiedText: { color: C.ok, fontWeight: '700', fontSize: 13, marginLeft: 4 },
 });

@@ -13,6 +13,7 @@ import {
   Request,
   SYMPTOMS,
   categoryLabel,
+  isProOnly,
   slotTime,
   upcomingSlots,
 } from '../data';
@@ -25,7 +26,7 @@ import { COMPANY } from '../legal';
 import { GOOGLE_REVIEW_ONLY_5_STARS, GOOGLE_REVIEW_URL } from '../config';
 import { cancelNotification, ensureNotificationPermission, scheduleExpertReady } from '../notify';
 import { canUseLiveKit } from '../video/env';
-import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ago, fmtTime } from '../ui';
+import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, VerifiedBadge, ago, fmtTime } from '../ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VideoCall } from '../VideoCall';
 
@@ -88,6 +89,11 @@ export function C1Home() {
               {expert.name} · {expert.company}
             </Text>
             <P muted>{expert.title}</P>
+            {expert.verified ? (
+              <View style={{ marginVertical: 4 }}>
+                <VerifiedBadge compact />
+              </View>
+            ) : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
               <Ionicons name="star" size={14} color={C.accent} />
               <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{expert.rating != null ? expert.rating.toFixed(1) : 'Nouveau'}</Text>
@@ -239,7 +245,10 @@ export function C2Category() {
   const active = CATEGORIES.filter((c) => c.available);
   const soon = CATEGORIES.filter((c) => !c.available);
   // Ouverte si l'expert la traite (profil expert) ; sinon tuile grisée.
-  const handled = (id: string) => expert.categories.includes(id as CategoryId);
+  // Catégories à risque (électricité, VMC, borne, chauffage) : seulement si l'artisan a le badge
+  // « Pro vérifié » (verified === false : attestation expirée ; undefined : script SQL 6 absent).
+  const suspended = (id: string) => isProOnly(id) && expert.verified === false;
+  const handled = (id: string) => expert.categories.includes(id as CategoryId) && !suspended(id);
   return (
     <Screen title="Catégorie" priceBanner>
       <H1>Quel est le domaine ?</H1>
@@ -258,7 +267,7 @@ export function C2Category() {
           >
             <CategoryIcon id={c.id} size={64} />
             <Text style={st.tileLabel}>{c.label}</Text>
-            {!handled(c.id) ? <Badge label="Bientôt" tone="muted" /> : null}
+            {suspended(c.id) ? <Badge label="Indisponible" tone="muted" /> : !handled(c.id) ? <Badge label="Bientôt" tone="muted" /> : null}
           </Pressable>
         ))}
       </View>
@@ -819,6 +828,11 @@ export function C8Waiting() {
         <H2>
           {expert.name} · {expert.company}
         </H2>
+        {expert.verified ? (
+          <View style={{ marginBottom: 6 }}>
+            <VerifiedBadge compact />
+          </View>
+        ) : null}
         <P muted>{expert.bio}</P>
         <Gap h={8} />
         <View style={[st.etaBox, ready && { backgroundColor: C.okSoft, borderColor: '#86EFAC' }]}>

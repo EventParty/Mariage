@@ -29,7 +29,7 @@ Les paquets de l'app sont installés par `npm install` : il n'y a rien d'autre �
 
 Projet existant : `qyzkknmmzbceoglugyck`, nommé « AlloFix » dans le dashboard. Pour un nouveau projet, créer sur supabase.com un projet en **région Paris (eu-west-3)**, puis reporter son URL et sa clé publishable dans `src/lib/supabase.ts`.
 
-### 3a. Les 5 scripts SQL, **dans l'ordre**
+### 3a. Les 6 scripts SQL, **dans l'ordre**
 
 Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer sur **Run**. Chaque script doit répondre « Success ».
 
@@ -40,6 +40,7 @@ Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer 
 | 3 | `20261201000000_rgpd.sql` | Consentement, suppression de compte | oui |
 | 4 | `20261203000000_public_expert.sql` | Artisan visible sans connexion (accueil) | oui |
 | 5 | `20261204000000_call_outcome.sql` | Issue de l'appel (coupé, rappel, remboursement) | conseillé |
+| 6 | `20261205000000_pro_verification.sql` | Vérification des artisans (SIRET, attestation RC Pro, badge « Pro vérifié ») | oui |
 
 ### 3b. Réglages d'authentification
 
@@ -57,7 +58,8 @@ Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer 
    update public.profiles
    set role = 'expert', full_name = 'Alex', company = 'Bornes&Co',
        title = 'Électricien IRVE Q1/Q2', categories = '{elec,vmc,borne}',
-       zone = 'Nantes et alentours (30 km)', available = true
+       zone = 'Nantes et alentours (30 km)', available = true,
+       is_admin = true, verified_at = now(), rc_pro_expires_on = current_date + 30  -- script 6 : badge provisoire 30 jours
    where email = 'contact@bornesandco.fr';
    ```
 
