@@ -25,7 +25,8 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
 5. **Lancer le 4ᵉ script** : `migrations/20261203000000_public_expert.sql` (profil public de l'artisan, lisible sans connexion : sans lui, un visiteur ne voit pas la carte de l'artisan sur l'accueil).
 6. **Lancer le 5ᵉ script** : `migrations/20261204000000_call_outcome.sql` (issue de l'appel : abouti / coupé → rappel, créneau, remboursement). Facultatif : sans lui, l'app fonctionne mais n'enregistre pas l'issue.
 7. **Lancer le 6ᵉ script** : `migrations/20261205000000_pro_verification.sql` (vérification des artisans : candidature avec SIRET et attestation RC Pro, validation par un administrateur, badge « Pro vérifié »). Les experts déjà en place deviennent administrateurs et ont 30 jours pour envoyer leur attestation depuis l'app.
-8. **Créer le compte expert** (pour un nouvel artisan, préférer la candidature dans l'app : Profil, « Vous êtes artisan ? », puis validation par l'administrateur)
+8. **Lancer le 7ᵉ script** : `migrations/20261206000000_issues.sql` (après la visio : « Votre problème est-il réglé ? » et « Signaler un problème », traités par l'administrateur). Sans lui, ces deux éléments n'apparaissent pas.
+9. **Créer le compte expert** (pour un nouvel artisan, préférer la candidature dans l'app : Profil, « Vous êtes artisan ? », puis validation par l'administrateur)
    - Dans **Authentication**, puis **Users**, clique sur **Add user**.
    - Saisis l'e-mail d'Alex et un mot de passe, et coche « Auto Confirm User ».
    - De retour dans le **SQL Editor**, exécute la requête suivante :
@@ -37,7 +38,7 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
          is_admin = true, verified_at = now(), rc_pro_expires_on = current_date + 30  -- script 6 : badge provisoire 30 jours
      where email = 'EMAIL_D_ALEX';
      ```
-9. **Récupérer les clés pour l'app**
+10. **Récupérer les clés pour l'app**
    - Ouvre **Project Settings**, puis **API**.
    - Copie le **Project URL** et la clé **anon / publishable**. Elles ne sont pas secrètes : la RLS protège les données.
    - Ne mets **jamais** la clé `service_role` dans l'app.
@@ -66,6 +67,7 @@ psql -d depaneo -f migrations/20261201000000_rgpd.sql
 psql -d depaneo -f migrations/20261203000000_public_expert.sql
 psql -d depaneo -f migrations/20261204000000_call_outcome.sql
 psql -d depaneo -f migrations/20261205000000_pro_verification.sql
+psql -d depaneo -f migrations/20261206000000_issues.sql
 PGHOST_DIR=/chemin/du/socket ./tests/rls_test.sh
 ```
 

@@ -30,6 +30,10 @@ export type Route =
   | { name: 'PRO_APPLY'; renewal?: boolean }
   /** Administrateur : validation des artisans. */
   | { name: 'ADMIN_VERIF' }
+  /** Client : signaler un problème après la visio. */
+  | { name: 'REPORT_ISSUE'; requestId: string }
+  /** Administrateur : signalements des clients. */
+  | { name: 'ADMIN_ISSUES' }
   | { name: 'SIGN'; requestId: string }
   | { name: 'E1' }
   | { name: 'E2'; requestId: string }

@@ -1,6 +1,6 @@
 // Accès aux données Supabase : conversion base ⇄ app et actions métier.
 // Les règles d'accès sont garanties côté base (RLS, voir supabase/migrations).
-import { CategoryId, ClientProfile, ExpertProfile, ProApplication, ProStatus, Report, Request, Status, Urgency, slotLabel } from '../data';
+import { AdminIssue, CategoryId, ClientProfile, ExpertProfile, ISSUE_WINDOW_DAYS, IssueReason, ProApplication, ProStatus, Report, Request, RequestIssue, Status, Urgency, slotLabel } from '../data';
 import { supabase } from './supabase';
 
 /* ---------- Statuts ---------- */
@@ -332,11 +332,12 @@ type DbRequest = {
   ratings: any;
   calls: { started_at: string | null; ended_at: string | null; duration_seconds: number | null }[];
   call_outcome?: Request['callOutcome'] | null;
+  client_resolved?: boolean | null;
 };
 
 const one = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArray(x) ? x[0] : x ?? undefined);
 
-function toRequest(r: DbRequest, me: string, photoUrls: Record<string, string>): Request {
+function toRequest(r: DbRequest, me: string, photoUrls: Record<string, string>, issue?: RequestIssue): Request {
   const report = one(r.reports);
   const quotes = (r.quotes ?? []).slice().sort((a: any, b: any) => (a.created_at < b.created_at ? 1 : -1));
   const quote = quotes[0];
@@ -363,6 +364,8 @@ function toRequest(r: DbRequest, me: string, photoUrls: Record<string, string>):
     callSeconds: r.calls?.length ? callSeconds : undefined,
     lastCallEndedAt: lastEnd || undefined,
     callOutcome: r.call_outcome ?? undefined,
+    clientResolved: 'client_resolved' in r ? r.client_resolved ?? null : undefined,
+    issue,
     report: report
       ? { diagnosis: report.diagnosis, advice: report.advice ?? [], urgency: report.urgency as Urgency, needsIntervention: report.needs_intervention }
       : undefined,
@@ -383,7 +386,14 @@ export async function fetchRequests(me: string): Promise<Request[]> {
     const { data: signed } = await supabase.storage.from('request-photos').createSignedUrls(paths, 3600);
     for (const s of signed ?? []) if (s.path && s.signedUrl) photoUrls[s.path] = s.signedUrl;
   }
-  return rows.filter((r) => r.status !== 'brouillon' || r.client_id === me).map((r) => toRequest(r, me, photoUrls));
+  // Signalements (table du script SQL 7 ; absente avant : ignorés). Le plus récent par demande.
+  const issues: Record<string, RequestIssue> = {};
+  const ids = rows.filter((r) => r.client_id === me).map((r) => r.id);
+  if (ids.length) {
+    const { data: iss } = await supabase.from('request_issues').select('*').in('request_id', ids).order('created_at');
+    for (const i of iss ?? []) issues[i.request_id] = toIssue(i);
+  }
+  return rows.filter((r) => r.status !== 'brouillon' || r.client_id === me).map((r) => toRequest(r, me, photoUrls, issues[r.id]));
 }
 
 export type NewRequest = {
@@ -520,6 +530,66 @@ export async function refundAfterDrop(id: string) {
   await setOutcome(id, 'coupe_rembourse');
 }
 
+/* ---------- Après la visio : problème réglé ? signalement ---------- */
+
+const toIssue = (i: any): RequestIssue => ({
+  id: i.id,
+  requestId: i.request_id,
+  reason: i.reason,
+  message: i.message,
+  status: i.status,
+  resolutionNote: i.resolution_note ?? undefined,
+  createdAt: new Date(i.created_at).getTime(),
+});
+
+/** Le client peut signaler un problème pendant 7 jours après la dernière visio (vérifié aussi en base). */
+export const canReportIssue = (r: Request, now = Date.now()) =>
+  !!r.mine &&
+  r.clientResolved !== undefined &&
+  ['terminée', 'devis demandé', 'devis signé'].includes(r.status) &&
+  !!r.lastCallEndedAt &&
+  now - r.lastCallEndedAt < ISSUE_WINDOW_DAYS * 86_400_000 &&
+  r.issue?.status !== 'ouvert';
+
+export async function confirmResolution(id: string, resolved: boolean) {
+  const { error } = await supabase.rpc('confirm_resolution', { rid: id, resolved });
+  if (error) throw error;
+}
+
+export async function reportIssue(r: Request, me: string, reason: IssueReason, message: string) {
+  const { error } = await supabase.from('request_issues').insert({ request_id: r.id, client_id: me, reason, message: message.trim() });
+  if (error) throw error;
+}
+
+/** Administrateur : signalements ouverts, avec le contexte de la demande ([] sans le script SQL 7). */
+export async function fetchOpenIssues(): Promise<AdminIssue[]> {
+  const { data, error } = await supabase
+    .from('request_issues')
+    .select('*, request:requests(symptom_label, category, created_at, client_resolved, client:profiles!requests_client_id_fkey(full_name), calls(duration_seconds))')
+    .eq('status', 'ouvert')
+    .order('created_at');
+  if (error) return [];
+  return (data ?? []).map((i: any) => {
+    const req = one<any>(i.request) ?? {};
+    const secs = (req.calls ?? []).reduce((a: number, c: any) => a + (c.duration_seconds ?? 0), 0);
+    return {
+      ...toIssue(i),
+      clientName: one<any>(req.client)?.full_name || 'Client',
+      symptomLabel: req.symptom_label ?? '',
+      category: req.category ?? '',
+      requestCreatedAt: req.created_at ? new Date(req.created_at).getTime() : 0,
+      callSeconds: req.calls?.length ? secs : undefined,
+      clientResolved: req.client_resolved ?? null,
+    };
+  });
+}
+
+/** Administrateur : clore (artisan payé normalement) ou rembourser le client. Réponse obligatoire. */
+export async function handleIssue(id: string, refund: boolean, note: string) {
+  const { error } = await supabase.rpc('handle_issue', { iid: id, refund, note: note.trim() });
+  if (error) throw error;
+}
+
 /* ---------- Actions client ---------- */
 
 export async function requestQuote(id: string) {
@@ -638,6 +708,7 @@ export function errorMessage(e: unknown): string {
   if (/User already registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
   if (/Password should be at least/i.test(m)) return 'Le mot de passe doit contenir au moins 6 caractères.';
   if (/Vérification Pro requise/i.test(m)) return 'Votre attestation RC Pro est expirée ou pas encore validée : renvoyez-la depuis Mon profil pour accepter les demandes en électricité, VMC, borne ou chauffage.';
+  if (/request_issues_one_open/i.test(m)) return 'Un signalement est déjà en cours pour cette demande.';
   if (/pro_applications_one_pending/i.test(m)) return 'Une candidature est déjà en cours d’examen.';
   if (/Function not found|404/i.test(m)) return 'Le service de visio n’est pas encore installé sur le serveur (fonction livekit-token).';
   if (/network|fetch/i.test(m)) return 'Pas de connexion internet.';

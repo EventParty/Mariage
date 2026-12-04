@@ -384,6 +384,7 @@ export function ProStatusCard() {
   const { pro, push } = useStore();
   const left = daysLeft(pro.expiresOn);
   const pendingCount = usePendingCount(pro.isAdmin);
+  const issuesCount = useOpenIssuesCount(pro.isAdmin);
   const tone = !pro.verified ? 'danger' : left != null && left <= 30 ? 'warn' : 'ok';
   return (
     <>
@@ -400,6 +401,7 @@ export function ProStatusCard() {
         <Btn label="Envoyer une nouvelle attestation" variant={tone === 'ok' ? 'secondary' : 'primary'} onPress={() => push({ name: 'PRO_APPLY', renewal: true })} />
       </Card>
       {pro.isAdmin ? <AdminEntry count={pendingCount} /> : null}
+      {pro.isAdmin ? <AdminEntry count={issuesCount} issues /> : null}
     </>
   );
 }
@@ -408,6 +410,7 @@ export function ProStatusCard() {
 export function ProDashboardAlerts() {
   const { pro, push, role } = useStore();
   const pendingCount = usePendingCount(pro.isAdmin);
+  const issuesCount = useOpenIssuesCount(pro.isAdmin);
   if (role !== 'expert') return null;
   const left = daysLeft(pro.expiresOn);
   const alert = !pro.verified
@@ -425,16 +428,17 @@ export function ProDashboardAlerts() {
         </Pressable>
       ) : null}
       {pro.isAdmin && pendingCount > 0 ? <AdminEntry count={pendingCount} /> : null}
+      {pro.isAdmin && issuesCount > 0 ? <AdminEntry count={issuesCount} issues /> : null}
     </>
   );
 }
 
-function AdminEntry({ count }: { count: number }) {
+function AdminEntry({ count, issues }: { count: number; issues?: boolean }) {
   const { push } = useStore();
   return (
-    <Pressable onPress={() => push({ name: 'ADMIN_VERIF' })} style={({ pressed }) => [st.adminRow, pressed && { opacity: 0.8 }]} accessibilityRole="button">
-      <Ionicons name="people-outline" size={20} color={C.primary} />
-      <Text style={st.adminText}>Artisans à valider</Text>
+    <Pressable onPress={() => push({ name: issues ? 'ADMIN_ISSUES' : 'ADMIN_VERIF' })} style={({ pressed }) => [st.adminRow, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+      <Ionicons name={issues ? 'flag-outline' : 'people-outline'} size={20} color={C.primary} />
+      <Text style={st.adminText}>{issues ? 'Signalements clients' : 'Artisans à valider'}</Text>
       {count > 0 ? <Badge label={String(count)} tone="warn" /> : null}
       <Ionicons name="chevron-forward" size={18} color={C.muted} style={{ marginLeft: 6 }} />
     </Pressable>
@@ -447,6 +451,15 @@ function usePendingCount(isAdmin: boolean) {
   useEffect(() => {
     if (isAdmin) api.fetchPendingApplications().then((l) => setN(l.length));
   }, [isAdmin, route]);
+  return n;
+}
+
+function useOpenIssuesCount(isAdmin: boolean) {
+  const { route, requests } = useStore();
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (isAdmin) api.fetchOpenIssues().then((l) => setN(l.length));
+  }, [isAdmin, route, requests]);
   return n;
 }
 

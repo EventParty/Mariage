@@ -29,6 +29,7 @@ import { AuthScreen, TermsGate } from './src/screens/auth';
 import { LegalScreen } from './src/screens/legal';
 import { ProContactScreen, ProScreen } from './src/screens/pro';
 import { AdminVerifScreen, ProApplyScreen } from './src/screens/verification';
+import { AdminIssuesScreen, ReportIssueScreen } from './src/screens/issues';
 import { Logo } from './src/ui';
 import { listenExpertReady, scheduleExpertReady } from './src/notify';
 import { TabBar, isTabRoot } from './src/TabBar';
@@ -123,6 +124,8 @@ function Router() {
           case 'PRO_CONTACT': return <ProContactScreen />;
           case 'PRO_APPLY': return <ProApplyScreen key={route.renewal ? 'r' : 'i'} renewal={route.renewal} />;
           case 'ADMIN_VERIF': return <AdminVerifScreen />;
+          case 'REPORT_ISSUE': return <ReportIssueScreen requestId={route.requestId} />;
+          case 'ADMIN_ISSUES': return <AdminIssuesScreen />;
           case 'E1': return <E1Queue />;
           case 'E2': return <E2Detail requestId={route.requestId} />;
           case 'E3': return <E3Video requestId={route.requestId} />;

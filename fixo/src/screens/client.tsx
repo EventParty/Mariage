@@ -29,6 +29,7 @@ import { canUseLiveKit } from '../video/env';
 import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, VerifiedBadge, ago, fmtTime } from '../ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VideoCall } from '../VideoCall';
+import { AfterCallCard, ReportIssueLink } from './issues';
 
 /** Une demande « vivante » (avant ou pendant la visio) rouvre la salle d'attente ; sinon le compte rendu. */
 export const isLive = (r: Request) => ['payée', 'en attente', 'acceptée', 'en visio'].includes(r.status);
@@ -978,6 +979,7 @@ export function C10Report({ requestId }: { requestId: string }) {
         {r.callSeconds != null ? <P muted>Durée : {fmtTime(r.callSeconds)}</P> : null}
       </View>
       <Gap />
+      {rep || r.issue ? <AfterCallCard r={r} /> : null}
       {!rep ? (
         <Card style={{ alignItems: 'center' }}>
           {['annulée', 'remboursée'].includes(r.status) ? (
@@ -1035,6 +1037,7 @@ export function C10Report({ requestId }: { requestId: string }) {
       {rep ? (
         <Btn label={pdfBusy ? 'Préparation du PDF…' : 'Télécharger en PDF'} variant="secondary" disabled={pdfBusy} onPress={downloadPdf} />
       ) : null}
+      {rep ? <ReportIssueLink r={r} /> : null}
     </Screen>
   );
 }

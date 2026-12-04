@@ -158,4 +158,34 @@ R4=$(as $B "insert into pro_applications(user_id,siret,rc_pro_path,rc_pro_expire
 expect_ok  "refus motivé" as $X "select review_pro_application('$R4', false, 'Attestation illisible')"
 expect_eq  "B reste client et voit le motif" "client|Attestation illisible" as $B "select (select role::text from profiles where id='$B')||'|'||review_note from pro_applications"
 
+echo "--- Après la visio : problème réglé ? et signalement"
+RI=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Signalement test') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RI')" >/dev/null
+expect_err "pas de confirmation avant la visio" as $A "select confirm_resolution('$RI', true)"
+expect_err "pas de signalement avant la visio" as $A "insert into request_issues(request_id,client_id,reason,message) values('$RI','$A','non_resolu','Toujours en panne après')"
+as $X "update requests set status='en_visio', expert_id='$X' where id='$RI'; insert into calls(request_id,started_at,ended_at) values('$RI', now()-interval '10 min', now()); update requests set status='terminee' where id='$RI'" >/dev/null
+expect_err "le client ne modifie pas client_resolved directement" as $A "update requests set client_resolved=true where id='$RI'"
+expect_err "B ne confirme pas pour A" as $B "select confirm_resolution('$RI', true)"
+expect_ok  "A confirme « réglé »" as $A "select confirm_resolution('$RI', true)"
+expect_eq  "réponse et date enregistrées" "true|true" Q -c "select client_resolved||'|'||(client_resolved_at is not null) from requests where id='$RI'"
+expect_err "message trop court refusé" as $A "insert into request_issues(request_id,client_id,reason,message) values('$RI','$A','non_resolu','court')"
+expect_err "B ne signale pas la demande de A" as $B "insert into request_issues(request_id,client_id,reason,message) values('$RI','$B','non_resolu','Je signale pour un autre')"
+expect_err "signalement déjà « remboursé » refusé" as $A "insert into request_issues(request_id,client_id,reason,message,status) values('$RI','$A','non_resolu','Toujours en panne après','rembourse')"
+I1=$(as $A "insert into request_issues(request_id,client_id,reason,message) values('$RI','$A','non_resolu','Le disjoncteur saute encore le soir') returning id" | grep -E '^[0-9a-f-]{36}$')
+[ -n "$I1" ] && { pass=$((pass+1)); echo "OK    A signale un problème"; } || { fail=$((fail+1)); echo "FAIL  signalement"; }
+expect_err "un seul signalement ouvert par demande" as $A "insert into request_issues(request_id,client_id,reason,message) values('$RI','$A','autre','Deuxième signalement identique')"
+expect_eq  "B ne voit pas le signalement" 0 as $B "select count(*) from request_issues"
+expect_eq  "Paul (artisan non admin) ne voit pas le signalement" 0 as $P "select count(*) from request_issues"
+expect_eq  "l'administrateur voit le signalement" 1 as $X "select count(*) from request_issues where status='ouvert'"
+expect_eq  "A ne peut pas clore son signalement (0 ligne)" 0 as $A "with u as (update request_issues set status='clos' where id='$I1' returning 1) select count(*) from u"
+expect_err "Paul ne peut pas traiter un signalement" as $P "select handle_issue('$I1', true, 'ok')"
+expect_err "réponse obligatoire" as $X "select handle_issue('$I1', false, '')"
+expect_ok  "l'administrateur rembourse" as $X "select handle_issue('$I1', true, 'Remboursé, désolé pour la gêne.')"
+expect_eq  "demande et paiement remboursés" "remboursee|rembourse" Q -c "select r.status||'|'||p.status from requests r join payments p on p.request_id=r.id where r.id='$RI'"
+expect_eq  "A voit la réponse" "rembourse|Remboursé, désolé pour la gêne." as $A "select status||'|'||resolution_note from request_issues where id='$I1'"
+RO=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','vmc','bruit','Vieille demande') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RO')" >/dev/null
+as $X "update requests set status='en_visio', expert_id='$X' where id='$RO'; insert into calls(request_id,started_at,ended_at) values('$RO', now()-interval '9 days', now()-interval '8 days'); update requests set status='terminee' where id='$RO'" >/dev/null
+expect_err "plus de signalement 7 jours après la visio" as $A "insert into request_issues(request_id,client_id,reason,message) values('$RO','$A','non_resolu','Problème revenu après une semaine')"
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

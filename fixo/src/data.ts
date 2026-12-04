@@ -118,6 +118,10 @@ export type Request = {
   mine?: boolean;
   /** Fin du dernier appel (ms) : fenêtre de rappel de l'expert. */
   lastCallEndedAt?: number;
+  /** « Votre problème est-il réglé ? » : null = pas encore répondu ; undefined = script SQL 7 absent. */
+  clientResolved?: boolean | null;
+  /** Dernier signalement du client sur cette demande. */
+  issue?: RequestIssue;
   /** Issue de la dernière visio saisie par l'expert (script SQL 5). */
   callOutcome?: 'abouti' | 'coupe_rappel' | 'coupe_creneau' | 'coupe_rembourse';
   /** Coordonnées du client au moment de la demande (profil client). */
@@ -160,6 +164,41 @@ export type ProApplication = {
   status: 'en_attente' | 'validee' | 'refusee';
   reviewNote?: string;
   createdAt: number;
+};
+
+export type IssueReason = 'non_resolu' | 'visio_coupee' | 'comportement' | 'tarif' | 'autre';
+
+export const ISSUE_REASONS: { id: IssueReason; label: string }[] = [
+  { id: 'non_resolu', label: 'Le problème n’est pas résolu' },
+  { id: 'visio_coupee', label: 'La visio a été coupée ou incomplète' },
+  { id: 'comportement', label: 'Le comportement de l’artisan' },
+  { id: 'tarif', label: 'Le prix ou le paiement' },
+  { id: 'autre', label: 'Autre chose' },
+];
+
+export const issueReasonLabel = (id: string) => ISSUE_REASONS.find((r) => r.id === id)?.label ?? id;
+
+/** Délai pour signaler un problème après la fin de la dernière visio. */
+export const ISSUE_WINDOW_DAYS = 7;
+
+export type RequestIssue = {
+  id: string;
+  requestId: string;
+  reason: IssueReason;
+  message: string;
+  status: 'ouvert' | 'clos' | 'rembourse';
+  resolutionNote?: string;
+  createdAt: number;
+};
+
+/** Signalement vu par l'administrateur, avec le contexte de la demande. */
+export type AdminIssue = RequestIssue & {
+  clientName: string;
+  symptomLabel: string;
+  category: string;
+  requestCreatedAt: number;
+  callSeconds?: number;
+  clientResolved?: boolean | null;
 };
 
 export const categoryLabel = (id: string) => CATEGORIES.find((c) => c.id === id)?.label ?? id;
