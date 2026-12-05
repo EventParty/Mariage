@@ -30,6 +30,7 @@ import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VideoCall } from '../VideoCall';
 import { AfterCallCard, ReportIssueLink } from './issues';
+import { useCaptures } from '../video/captures';
 
 /** Une demande « vivante » (avant ou pendant la visio) rouvre la salle d'attente ; sinon le compte rendu. */
 export const isLive = (r: Request) => ['payée', 'en attente', 'acceptée', 'en visio'].includes(r.status);
@@ -911,7 +912,7 @@ export function C10Report({ requestId }: { requestId: string }) {
   const expert = useExpert();
   const { push, reset, refresh, client, setActiveId, callShared } = useStore();
   const r = useRequest(requestId);
-  const captures = callShared(requestId).captures;
+  const captures = useCaptures(useRequest(requestId));
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   if (!r) return null;

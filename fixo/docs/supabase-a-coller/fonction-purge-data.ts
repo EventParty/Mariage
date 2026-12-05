@@ -55,6 +55,27 @@ Deno.serve(async (req) => {
     report.requestsCleaned++;
   }
 
+  // 1 bis. Photos prises pendant la visio (« capture-… », hors de requests.photos) : demandes créées
+  // il y a 90 à 120 jours (la purge tourne chaque nuit, la fenêtre de 30 jours suffit).
+  const captureFrom = new Date(Date.now() - (PHOTO_DAYS + 30) * 86400_000).toISOString();
+  const { data: caps, error: e1b } = await admin
+    .from('requests')
+    .select('id, client_id')
+    .lt('created_at', photoLimit)
+    .gte('created_at', captureFrom)
+    .limit(1000);
+  if (e1b) report.errors.push(e1b.message);
+  for (const r of caps ?? []) {
+    const folder = `${r.client_id}/${r.id}`;
+    const bucket = admin.storage.from('request-photos');
+    const { data: files } = await bucket.list(folder, { limit: 100 });
+    const paths = (files ?? []).filter((f) => f.name.startsWith('capture-')).map((f) => `${folder}/${f.name}`);
+    if (!paths.length) continue;
+    const { error } = await bucket.remove(paths);
+    if (error) report.errors.push(`${r.id}: ${error.message}`);
+    else report.photosDeleted += paths.length;
+  }
+
   // 2. Comptes clients inactifs depuis INACTIVE_YEARS ans (jamais les experts).
   const inactiveLimit = Date.now() - INACTIVE_YEARS * 365 * 86400_000;
   for (let page = 1; page <= 20; page++) {

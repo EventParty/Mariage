@@ -293,7 +293,8 @@ export function upcomingSlots(n = 5, now = new Date()): { label: string; at: str
 /** Coordonnées normalisées (0 à 1) : s'affichent au même endroit quelle que soit la taille d'écran. */
 export type Annotation = { id: string; kind: 'arrow' | 'circle'; x1: number; y1: number; x2: number; y2: number };
 /** Capture prise par l'expert pendant la visio. `uri` : image (data URI) ; absente = vignette simulée. */
-export type Capture = { id: string; at: number; uri?: string };
+/** Capture de la visio. `path` : fichier dans le bucket request-photos (vraie visio), `uri` : image à afficher. */
+export type Capture = { id: string; at: number; uri?: string; path?: string };
 export type CallShared = { annotations: Annotation[]; captures: Capture[] };
 export const EMPTY_CALL: CallShared = { annotations: [], captures: [] };
 

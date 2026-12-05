@@ -7,6 +7,7 @@ import { mockQuote, mockReport } from '../mockReport';
 import { attempt, useExpert, useRequest, useStore } from '../store';
 import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, P, Screen, Stars, ago } from '../ui';
 import { ProDashboardAlerts } from './verification';
+import { useCaptures } from '../video/captures';
 import { VideoCall } from '../VideoCall';
 import { CapturesCard, statusTone } from './client';
 
@@ -489,7 +490,7 @@ function OutcomeRow({ icon, label, onPress, danger, busy, disabled }: { icon: Re
 export function E4Report({ requestId }: { requestId: string }) {
   const { back, me, refresh, push, callShared } = useStore();
   const [recalling, setRecalling] = useState(false);
-  const captures = callShared(requestId).captures;
+  const captures = useCaptures(useRequest(requestId));
   const r = useRequest(requestId);
   // Suggestions (texte d'exemple) selon le symptôme, jamais pré-remplies : l'expert rédige.
   const hint = r ? mockReport(r.category, r.symptomId) : undefined;

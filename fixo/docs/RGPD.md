@@ -48,7 +48,7 @@
 | Traitement | Finalité | Base légale | Personnes | Données | Destinataires | Durée | Transferts hors UE |
 |---|---|---|---|---|---|---|---|
 | Comptes | Accès au service | Contrat | Clients, expert | Nom, e-mail, mot de passe chiffré, téléphone, adresse, type de logement | Bornes&Co, Supabase | Durée du compte, puis suppression après 3 ans d'inactivité | Supabase Inc. (siège à Singapour/États-Unis) : données hébergées dans l'UE, accès support encadré par des clauses contractuelles types |
-| Demandes de dépannage | Diagnostic | Contrat | Clients | Catégorie, symptôme, précisions, texte, photos (jusqu'à 3), créneau | Expert, Supabase | Photos 90 jours ; demande : durée du compte | Idem |
+| Demandes de dépannage | Diagnostic | Contrat | Clients | Catégorie, symptôme, précisions, texte, photos (jusqu'à 3), photos prises pendant la visio à la demande de l'artisan, créneau | Expert, Supabase | Photos 90 jours ; demande : durée du compte | Idem |
 | Visioconférence | Diagnostic à distance | Contrat | Clients, expert | Flux audio et vidéo **non enregistré**, horaires, durée | LiveKit | Flux : aucune conservation ; horaires : durée du compte | LiveKit Inc. (États-Unis) : Data Privacy Framework ou clauses contractuelles types, à vérifier dans son DPA |
 | Comptes rendus et devis | Suite du diagnostic | Contrat ; obligation légale pour les devis signés | Clients | Diagnostic, conseils, urgence, devis | Client, expert | Durée du compte ; devis signés 10 ans (comptabilité) | — |
 | Paiements | Encaissement et remboursement | Contrat et obligation légale | Clients | Montant, statut, identifiant de paiement (jamais la carte) | Prestataire de paiement (Stripe, à venir) | 10 ans | Stripe : Data Privacy Framework |

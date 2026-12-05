@@ -166,6 +166,41 @@ export async function uploadAvatar(userId: string, uri: string): Promise<string>
   return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
 }
 
+/* ---------- Captures de la visio (vraie visio LiveKit) ---------- */
+
+/**
+ * Photo prise par le client à la demande de l'artisan pendant la visio. Rangée avec les photos de la
+ * demande (bucket privé request-photos, dossier du client) : mêmes règles d'accès, même purge.
+ */
+export async function uploadCapture(clientId: string, requestId: string, uri: string): Promise<string> {
+  const path = `${clientId}/${requestId}/capture-${Date.now()}.jpg`;
+  await uploadFile('request-photos', path, uri);
+  return path;
+}
+
+export async function signedPhotoUrl(path: string): Promise<string | undefined> {
+  const { data } = await supabase.storage.from('request-photos').createSignedUrl(path, 3600);
+  return data?.signedUrl;
+}
+
+/** Captures enregistrées d'une demande (fichiers « capture-<horodatage>.jpg »), avec liens temporaires. */
+export async function fetchCaptures(clientId: string, requestId: string) {
+  const folder = `${clientId}/${requestId}`;
+  const bucket = supabase.storage.from('request-photos');
+  const { data, error } = await bucket.list(folder, { limit: 100, sortBy: { column: 'name', order: 'asc' } });
+  if (error || !data?.length) return [];
+  const files = data.filter((f) => f.name.startsWith('capture-'));
+  if (!files.length) return [];
+  const paths = files.map((f) => `${folder}/${f.name}`);
+  const { data: signed } = await bucket.createSignedUrls(paths, 3600);
+  return paths.map((path, i) => ({
+    id: path,
+    path,
+    at: Number(/capture-(\d+)/.exec(path)?.[1]) || Date.now(),
+    uri: signed?.find((s) => s.path === path)?.signedUrl ?? signed?.[i]?.signedUrl ?? undefined,
+  }));
+}
+
 /* ---------- Vérification des artisans ---------- */
 
 /** Contrôle de la clé d'un SIRET (algorithme de Luhn ; exception : établissements de La Poste). */
