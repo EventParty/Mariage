@@ -56,7 +56,7 @@ puis ouvrir `exp://u.expo.dev/<projectId>/group/<updateGroupId>` dans Expo Go (o
 
 1. Expo Router (`src/app/`) à la place du routeur maison.
 2. Supabase : fait (schéma, RLS, Auth e-mail, photos, temps réel). Reste : vraie connexion Apple / Google / lien magique (remplacer `demoSignIn`), masquage serveur des coordonnées client avant acceptation.
-3. Visio réelle : LiveKit intégré (voir `docs/VISIO.md`) ; reste à valider sur appareils réels.
+3. Visio réelle : LiveKit intégré et **validée sur deux iPhone** (5 déc. 2026, build EAS `preview`). Reste : annotations et captures partagées en direct (canal de données LiveKit + stockage).
 4. Stripe PaymentSheet (empreinte avant l'appel, débit après, remboursement si devis signé).
 5. Notifications push serveur (alerte expert à chaque nouvelle demande, « expert prêt » app fermée) ; signature Yousign ; export PDF fait.
 
