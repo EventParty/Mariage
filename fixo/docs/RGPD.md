@@ -57,11 +57,11 @@
 | Avis | Qualité du service | Intérêt légitime | Clients | Note, commentaire | Expert | Durée du compte | — |
 | Mises à jour de l'app | Fonctionnement technique | Intérêt légitime | Tous | Données techniques de l'appareil (aucune donnée de compte) | Expo (650 Industries) | Selon Expo | États-Unis : Data Privacy Framework |
 
-Responsable du traitement : THE FRENCH DEV, EURL au capital de 1 €, RCS Nantes 934 415 621 (SIRET 934 415 621 00010, TVA FR31 934 415 621), 27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, responsable de la publication Alexandre Lemerle. Infos dans `src/legal.ts` (`COMPANY`).
+Responsable du traitement : EVENT PARTY (marques Mariage Party et Dépanéo), SARL, RCS Nantes 914 026 430 (SIRET 914 026 430 00019, TVA FR76 914 026 430), 27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, responsable de la publication Alexandre Lemerle, contact support@mariageparty.com. Infos dans `src/legal.ts` (`COMPANY`).
 
 ## 4. À faire avant le lancement (non technique)
 
-- [ ] **Compléter `COMPANY`** dans `src/legal.ts` : éditeur repris de The Last Player (THE FRENCH DEV, SIRET, adresse, responsable de la publication). Forme juridique (EURL), capital, RCS et TVA renseignés. Restent à renseigner le **téléphone** (obligatoire au titre de la LCEN), l'**assureur RC Pro** et le **médiateur**.
+- [ ] **Compléter `COMPANY`** dans `src/legal.ts` : éditeur repris de mariageparty.com (EVENT PARTY, SARL, SIRET, RCS, TVA, adresse, responsable de la publication). Restent à renseigner le **capital social**, le **téléphone** (obligatoire au titre de la LCEN), l'**assureur RC Pro** et le **médiateur**.
 - [ ] **Faire relire** les mentions légales, la politique de confidentialité et les CGU/CGV par un juriste, en particulier la renonciation au droit de rétractation (art. L.221-28) et les remboursements.
 - [ ] **Adhérer à un médiateur de la consommation** (obligatoire pour la vente aux particuliers) et l'indiquer.
 - [ ] **Accepter les accords de traitement (DPA)** des sous-traitants : Supabase (dashboard, puis Legal Documents), LiveKit, Expo et, plus tard, Stripe.

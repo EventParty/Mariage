@@ -3,25 +3,27 @@
 // Toute modification de fond des CGU ou de la politique : changer LEGAL_VERSION (les utilisateurs
 // acceptent une version datée, enregistrée dans profiles.terms_version).
 
-export const LEGAL_VERSION = '2026-12-01';
+export const LEGAL_VERSION = '2026-12-06';
 
-// Éditeur : THE FRENCH DEV (mêmes informations que The Last Player). Les champs vides ('') ne sont pas affichés.
-// TVA : clé calculée depuis le SIREN (12 + 3 × (SIREN mod 97)) mod 97 = 31 — à vérifier sur une facture.
+// Éditeur : EVENT PARTY (mêmes informations que mariageparty.com, Mariage Party étant aussi une marque d'Event Party).
+// Source : mentions légales de mariageparty.com + annuaire officiel des entreprises (6 déc. 2026) :
+// SARL (nature juridique 5499), siège à Saint-Jean-de-Boiseau, gérants Alexandre Lemerle et Marion Coden.
+// TVA FR76 914 026 430 (clé vérifiée). Les champs vides ('') ne sont pas affichés.
 export const COMPANY = {
   brand: 'Dépanéo',
-  legalName: 'THE FRENCH DEV',
-  form: 'EURL',
-  capital: '1 €',
+  legalName: 'EVENT PARTY',
+  form: 'SARL',
+  capital: '[capital social À COMPLÉTER]',
   address: '27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, France',
-  rcs: 'au RCS de Nantes sous le n° 934 415 621',
-  siret: '934 415 621 00010',
-  vat: 'FR31 934 415 621',
+  rcs: 'au RCS de Nantes sous le n° 914 026 430',
+  siret: '914 026 430 00019',
+  vat: 'FR76 914 026 430',
   director: 'Alexandre Lemerle',
-  email: 'contact@bornesandco.fr',
+  email: 'support@mariageparty.com',
   phone: '[téléphone À COMPLÉTER]',
   insurer: '[assureur RC professionnelle + n° de contrat À COMPLÉTER]',
   mediator: '[médiateur de la consommation : nom, site, adresse À COMPLÉTER]',
-  dpoEmail: 'contact@bornesandco.fr',
+  dpoEmail: 'support@mariageparty.com',
 };
 
 /** Délais de conservation affichés dans la politique (et appliqués par la purge automatique des photos). */
@@ -37,7 +39,7 @@ export type LegalDoc = { id: LegalDocId; title: string; sections: LegalSection[]
 
 const c = COMPANY;
 
-/** « THE FRENCH DEV, SAS au capital de …, siège …, RCS …, SIRET …, TVA … » sans les champs vides. */
+/** « EVENT PARTY, SARL au capital de …, siège …, RCS …, SIRET …, TVA … » sans les champs vides. */
 const editorLine = [
   [c.legalName, c.form].filter(Boolean).join(', '),
   c.capital ? `au capital de ${c.capital}` : '',
