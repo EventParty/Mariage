@@ -29,7 +29,7 @@ Les paquets de l'app sont installés par `npm install` : il n'y a rien d'autre �
 
 Projet existant : `qyzkknmmzbceoglugyck`, nommé « AlloFix » dans le dashboard. Pour un nouveau projet, créer sur supabase.com un projet en **région Paris (eu-west-3)**, puis reporter son URL et sa clé publishable dans `src/lib/supabase.ts`.
 
-### 3a. Les 7 scripts SQL, **dans l'ordre**
+### 3a. Les 8 scripts SQL, **dans l'ordre**
 
 Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer sur **Run**. Chaque script doit répondre « Success ».
 
@@ -42,6 +42,7 @@ Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer 
 | 5 | `20261204000000_call_outcome.sql` | Issue de l'appel (coupé, rappel, remboursement) | conseillé |
 | 6 | `20261205000000_pro_verification.sql` | Vérification des artisans (SIRET, attestation RC Pro, badge « Pro vérifié ») | oui |
 | 7 | `20261206000000_issues.sql` | « Problème réglé ? » et « Signaler un problème » après la visio | conseillé |
+| 8 | `20261207000000_providers.sql` | Nouveaux métiers, particuliers bricoleurs, une demande = un intervenant, coordonnées client protégées. **Puis redéployer la fonction `livekit-token`.** | oui |
 
 ### 3b. Réglages d'authentification
 

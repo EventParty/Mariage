@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardTypeOptions, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { CATEGORIES, CategoryId, ClientProfile, ExpertProfile, HOUSING } from '../data';
+import { CATEGORIES, CategoryId, ClientProfile, ExpertProfile, HOUSING, isProOnly } from '../data';
 import { exportMyData } from '../lib/api';
 import { AddressParts, citiesForPostalCode, isPostalCode, joinAddress, splitAddress } from '../lib/address';
 import { GuestCard } from './client';
@@ -21,7 +21,9 @@ export function ExpertProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [price, setPrice] = useState(String(expert.price));
   const set = (p: Partial<ExpertProfile>) => setForm((f) => ({ ...f, ...p }));
-  const open = CATEGORIES.filter((c) => c.available);
+  const { pro } = useStore();
+  // Particulier : jamais électricité, VMC, borne ni chauffage (refusé aussi par la base).
+  const open = CATEGORIES.filter((c) => c.available && (pro.kind !== 'particulier' || !isProOnly(c.id)));
 
   const pickPhoto = async () => {
     try {
@@ -71,12 +73,12 @@ export function ExpertProfileScreen() {
       </View>
 
       <Field label="Prénom ou nom" value={form.name} onChangeText={(v) => set({ name: v })} />
-      <Field label="Entreprise" value={form.company} onChangeText={(v) => set({ company: v })} />
+      {pro.kind === 'particulier' ? null : <Field label="Entreprise" value={form.company} onChangeText={(v) => set({ company: v })} />}
       <Field label="Métier et qualifications" value={form.title} onChangeText={(v) => set({ title: v })} placeholder="Ex : Électricien IRVE Q1/Q2" />
       <Field label="Présentation" value={form.bio} onChangeText={(v) => set({ bio: v })} multiline hint="Affichée au client dans la salle d’attente." />
 
       <H2>Catégories traitées</H2>
-      <P muted>Les autres apparaissent « Bientôt » côté client.</P>
+      <P muted>Vous recevez les demandes de ces catégories.{pro.kind === 'particulier' ? ' Électricité, VMC, bornes et chauffage sont réservés aux artisans vérifiés.' : ''}</P>
       <Gap h={8} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {open.map((c) => (

@@ -18,7 +18,7 @@ import {
   upcomingSlots,
 } from '../data';
 import * as api from '../lib/api';
-import { attempt, useExpert, useRequest, useStore } from '../store';
+import { attempt, useExpert, useRequest, useRequestExpert, useStore } from '../store';
 import { LegalLinks } from './legal';
 import { LoginSheet } from './auth';
 import { shareReportPdf } from '../pdf';
@@ -26,7 +26,7 @@ import { COMPANY } from '../legal';
 import { GOOGLE_REVIEW_ONLY_5_STARS, GOOGLE_REVIEW_URL } from '../config';
 import { cancelNotification, ensureNotificationPermission, scheduleExpertReady } from '../notify';
 import { canUseLiveKit } from '../video/env';
-import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, VerifiedBadge, ago, fmtTime } from '../ui';
+import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ParticulierBadge, VerifiedBadge, ago, fmtTime } from '../ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VideoCall } from '../VideoCall';
 import { AfterCallCard, ReportIssueLink } from './issues';
@@ -242,15 +242,18 @@ export function RequestRow({ r, onPress }: { r: Request; onPress?: () => void })
 const NOTIFY_KEY = 'depaneo.notifyCategories';
 
 export function C2Category() {
-  const { push, setDraft, expert } = useStore();
+  const { push, setDraft, expert, providers } = useStore();
   const [notifyOpen, setNotifyOpen] = useState(false);
   const active = CATEGORIES.filter((c) => c.available);
   const soon = CATEGORIES.filter((c) => !c.available);
-  // Ouverte si l'expert la traite (profil expert) ; sinon tuile grisée.
-  // Catégories à risque (électricité, VMC, borne, chauffage) : seulement si l'artisan a le badge
-  // « Pro vérifié » (verified === false : attestation expirée ; undefined : script SQL 6 absent).
-  const suspended = (id: string) => isProOnly(id) && expert.verified === false;
-  const handled = (id: string) => expert.categories.includes(id as CategoryId) && !suspended(id);
+  // Ouverte si au moins un intervenant la traite ; sinon tuile grisée « Bientôt ».
+  // Catégories à risque (électricité, VMC, borne, chauffage) : seulement par un pro qui a le badge
+  // (verified === false : attestation expirée ; undefined : script SQL 6 absent).
+  const pool = providers.length ? providers : [expert];
+  const canHandle = (p: typeof expert, id: string) =>
+    p.categories.includes(id as CategoryId) && (!isProOnly(id) || (p.kind !== 'particulier' && p.verified !== false));
+  const handled = (id: string) => pool.some((p) => canHandle(p, id));
+  const suspended = (id: string) => !handled(id) && pool.some((p) => p.categories.includes(id as CategoryId));
   return (
     <Screen title="Catégorie" priceBanner>
       <H1>Quel est le domaine ?</H1>
@@ -748,9 +751,9 @@ const ETA_SECONDS = 180;
 const scheduledReady = new Map<string, string | null>();
 
 export function C8Waiting() {
-  const expert = useExpert();
   const { push, activeId, reset } = useStore();
   const r = useRequest(activeId);
+  const expert = useRequestExpert(r);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const notified = useRef(false);
@@ -828,11 +831,16 @@ export function C8Waiting() {
         <Avatar initial={expert.name[0]} size={80} uri={expert.photoUri} />
         <Gap h={10} />
         <H2>
-          {expert.name} · {expert.company}
+          {expert.name}
+          {expert.company ? ` · ${expert.company}` : ''}
         </H2>
         {expert.verified ? (
           <View style={{ marginBottom: 6 }}>
             <VerifiedBadge compact />
+          </View>
+        ) : expert.kind === 'particulier' ? (
+          <View style={{ marginBottom: 6 }}>
+            <ParticulierBadge />
           </View>
         ) : null}
         <P muted>{expert.bio}</P>
@@ -889,8 +897,8 @@ export function C8Waiting() {
 
 /* C9 — Visio (simulée) : c'est l'expert qui clôt l'appel et rédige le compte rendu */
 export function C9Video() {
-  const expert = useExpert();
   const { reset, activeId } = useStore();
+  const expert = useRequestExpert(useRequest(activeId));
   return (
     <VideoCall
       remoteName={expert.name}
@@ -909,7 +917,7 @@ export function C9Video() {
 
 /* C10 — Compte rendu */
 export function C10Report({ requestId }: { requestId: string }) {
-  const expert = useExpert();
+  const expert = useRequestExpert(useRequest(requestId));
   const { push, reset, refresh, client, setActiveId, callShared } = useStore();
   const r = useRequest(requestId);
   const captures = useCaptures(useRequest(requestId));
@@ -959,7 +967,7 @@ export function C10Report({ requestId }: { requestId: string }) {
               <Gap h={10} />
             </>
           ) : null}
-          {rep?.needsIntervention && r.status === 'terminée' && !r.quote ? (
+          {rep?.needsIntervention && r.status === 'terminée' && !r.quote && expert.kind !== 'particulier' ? (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
                 <Ionicons name="checkmark-circle" size={16} color={C.ok} />
@@ -1053,9 +1061,9 @@ export function C10Report({ requestId }: { requestId: string }) {
 
 /* SIGN — Confirmation avant signature du devis */
 export function SignQuote({ requestId }: { requestId: string }) {
-  const expert = useExpert();
   const { back, refresh, push } = useStore();
   const r = useRequest(requestId);
+  const expert = useRequestExpert(r);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const q = r?.quote;
@@ -1118,10 +1126,10 @@ export function SignQuote({ requestId }: { requestId: string }) {
 
 /* C11 — Note + historique */
 export function C11Rating({ requestId }: { requestId?: string }) {
-  const expert = useExpert();
   const { requests, push, reset, me, refresh, setActiveId, session } = useStore();
   const [busy, setBusy] = useState(false);
   const r = requests.find((x) => x.id === requestId);
+  const expert = useRequestExpert(r);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   const [thanks, setThanks] = useState<null | 'google' | 'simple'>(null);

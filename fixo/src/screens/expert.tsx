@@ -30,7 +30,9 @@ const shortName = (full: string) => {
 };
 /** Nom affiché à l'expert : complet après acceptation, sinon prénom + initiale + ville. */
 export const clientLabel = (r: Request) =>
-  isAccepted(r) ? r.clientName : [shortName(r.clientName), cityOf(r.contact?.address)].filter(Boolean).join(' · ');
+  isAccepted(r) && r.clientName !== 'Client'
+    ? r.clientName
+    : r.clientLabel || [shortName(r.clientName), cityOf(r.contact?.address)].filter(Boolean).join(' · ');
 
 const isToday = (t: number) => new Date(t).toDateString() === new Date().toDateString();
 // Séparateur de milliers fait main : Intl n'est pas homogène entre Hermes (iOS/Android) et le web.
@@ -255,11 +257,13 @@ export function E1Queue() {
 
 /* E2 — Fiche demande */
 export function E2Detail({ requestId }: { requestId: string }) {
-  const { push, back, me, refresh } = useStore();
+  const { push, back, me, refresh, pro, skipRequest } = useStore();
   const r = useRequest(requestId);
   const [busy, setBusy] = useState(false);
   if (!r) return null;
   const open = ['payée', 'en attente', 'acceptée'].includes(r.status);
+  // Seul l'administrateur rembourse une demande libre ; un intervenant la passe (elle reste aux autres).
+  const canRefund = pro.isAdmin || r.expertId === me;
   const run = async (fn: () => Promise<unknown>, done: () => void) => {
     setBusy(true);
     const ok = await attempt(async () => {
@@ -292,11 +296,22 @@ export function E2Detail({ requestId }: { requestId: string }) {
         ) : (
         <View style={{ flexDirection: 'row' }}>
           <Btn
-            label="Refuser"
+            label={canRefund ? 'Refuser' : 'Passer'}
             variant="secondary"
             style={{ flex: 1, marginRight: 8 }}
             onPress={() =>
-              Alert.alert('Refuser la demande ?', 'Le client sera remboursé.', [
+              !canRefund
+                ? Alert.alert('Passer cette demande ?', 'Elle disparaît de votre liste et reste proposée aux autres intervenants.', [
+                    { text: 'Annuler', style: 'cancel' },
+                    {
+                      text: 'Passer',
+                      onPress: () => {
+                        skipRequest(r.id);
+                        back();
+                      },
+                    },
+                  ])
+                : Alert.alert('Refuser la demande ?', 'Le client sera remboursé.', [
                 { text: 'Annuler', style: 'cancel' },
                 {
                   text: 'Refuser',
@@ -310,7 +325,18 @@ export function E2Detail({ requestId }: { requestId: string }) {
             label={busy ? 'Patientez…' : 'Accepter et lancer la visio'}
             style={{ flex: 2 }}
             disabled={busy}
-            onPress={() => run(() => api.acceptAndStartVisio(r.id, me!), () => push({ name: 'E3', requestId: r.id }))}
+            onPress={async () => {
+              setBusy(true);
+              const ok = await attempt(
+                () => api.acceptAndStartVisio(r.id, me!),
+                (m) => Alert.alert('Demande indisponible', m, [{ text: 'OK', onPress: () => { refresh().catch(() => undefined); back(); } }]),
+              );
+              setBusy(false);
+              if (ok) {
+                await refresh().catch(() => undefined);
+                push({ name: 'E3', requestId: r.id });
+              }
+            }}
           />
         </View>
         )
@@ -488,7 +514,8 @@ function OutcomeRow({ icon, label, onPress, danger, busy, disabled }: { icon: Re
 
 /* E4 — Compte rendu + devis */
 export function E4Report({ requestId }: { requestId: string }) {
-  const { back, me, refresh, push, callShared } = useStore();
+  const { back, me, refresh, push, callShared, pro } = useStore();
+  const particulier = pro.kind === 'particulier';
   const [recalling, setRecalling] = useState(false);
   const captures = useCaptures(useRequest(requestId));
   const r = useRequest(requestId);
@@ -507,7 +534,7 @@ export function E4Report({ requestId }: { requestId: string }) {
 
   const save = async () => {
     const amount = Number(qAmount.replace(',', '.'));
-    const withQuote = needs && !hasQuote && qLabel.trim().length > 0;
+    const withQuote = !particulier && needs && !hasQuote && qLabel.trim().length > 0;
     if (withQuote && !(amount > 0)) return Alert.alert('Montant manquant', 'Indiquez le montant HT du devis.');
     setBusy(true);
     const ok = await attempt(async () => {
@@ -597,6 +624,10 @@ export function E4Report({ requestId }: { requestId: string }) {
           <P muted>
             {r.quote!.amountHT} € HT · {r.quote!.status === 'signe' ? 'signé par le client' : 'en attente de signature'}
           </P>
+        </Card>
+      ) : needs && particulier ? (
+        <Card>
+          <P muted>En tant que particulier, vous n’envoyez pas de devis. Indiquez dans les gestes conseillés le type d’artisan à contacter.</P>
         </Card>
       ) : needs ? (
         <Card>

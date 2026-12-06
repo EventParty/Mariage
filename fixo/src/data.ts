@@ -1,4 +1,4 @@
-export type CategoryId = 'elec' | 'vmc' | 'borne';
+export type CategoryId = 'elec' | 'vmc' | 'borne' | 'plomberie' | 'menuiserie' | 'bricolage' | 'electromenager';
 
 export type Category = {
   id: CategoryId | string;
@@ -11,7 +11,10 @@ export const CATEGORIES: Category[] = [
   { id: 'elec', label: 'Électricité', emoji: '⚡', available: true },
   { id: 'vmc', label: 'VMC', emoji: '🌀', available: true },
   { id: 'borne', label: 'Borne de recharge', emoji: '🔌', available: true },
-  { id: 'plomberie', label: 'Plomberie', emoji: '🚰', available: false },
+  { id: 'plomberie', label: 'Plomberie', emoji: '🚰', available: true },
+  { id: 'menuiserie', label: 'Menuiserie / serrurerie', emoji: '🚪', available: true },
+  { id: 'bricolage', label: 'Bricolage / montage', emoji: '🔨', available: true },
+  { id: 'electromenager', label: 'Électroménager', emoji: '🧺', available: true },
   { id: 'chauffage', label: 'Chauffage', emoji: '🔥', available: false },
 ];
 
@@ -43,6 +46,37 @@ export const SYMPTOMS: Record<CategoryId, Symptom[]> = {
     { id: 'chaud', label: 'Câble ou prise très chaud, odeur', dangerous: true },
     { id: 'autre', label: 'Autre' },
   ],
+  plomberie: [
+    { id: 'fuite', label: 'Une fuite d’eau' },
+    { id: 'robinet', label: 'Un robinet goutte ou est cassé' },
+    { id: 'wc', label: 'La chasse d’eau coule en continu' },
+    { id: 'bouche', label: 'Évier, douche ou WC bouché' },
+    { id: 'pression', label: 'Plus de pression ou plus d’eau' },
+    { id: 'autre', label: 'Autre' },
+  ],
+  menuiserie: [
+    { id: 'porte', label: 'Une porte frotte ou ferme mal' },
+    { id: 'fenetre', label: 'Une fenêtre ferme mal ou laisse passer l’air' },
+    { id: 'serrure', label: 'Serrure bloquée ou clé qui tourne mal' },
+    { id: 'volet', label: 'Un volet est bloqué' },
+    { id: 'placard', label: 'Porte de placard ou tiroir abîmé' },
+    { id: 'autre', label: 'Autre' },
+  ],
+  bricolage: [
+    { id: 'meuble', label: 'Monter ou réparer un meuble' },
+    { id: 'fixation', label: 'Fixer au mur (étagère, TV, miroir)' },
+    { id: 'joint', label: 'Refaire un joint (douche, évier)' },
+    { id: 'petit', label: 'Une petite réparation dans la maison' },
+    { id: 'autre', label: 'Autre' },
+  ],
+  electromenager: [
+    { id: 'lavage', label: 'Le lave-linge ou le lave-vaisselle ne vidange plus' },
+    { id: 'demarre', label: 'Un appareil ne démarre plus' },
+    { id: 'froid', label: 'Le réfrigérateur ne refroidit plus' },
+    { id: 'code', label: 'Un code d’erreur s’affiche' },
+    { id: 'brule', label: 'Odeur de brûlé, fumée ou étincelles', dangerous: true },
+    { id: 'autre', label: 'Autre' },
+  ],
 };
 
 export const HOUSING = ['Maison', 'Appartement', 'Local pro'];
@@ -61,6 +95,10 @@ export const DETAILS: Record<CategoryId, string[]> = {
   elec: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'Après un orage', 'Après des travaux', 'Un appareil était branché', 'Ça arrive par intermittence'],
   vmc: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'Après des travaux', 'Plus fort la nuit', 'Bouches jamais nettoyées'],
   borne: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'Après un orage', 'Après des travaux', 'Voyant rouge allumé', 'Avec un seul véhicule'],
+  plomberie: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'L’eau coule en continu', 'J’ai coupé l’arrivée d’eau', 'Dégât chez le voisin du dessous'],
+  menuiserie: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'Après un choc', 'Bois gonflé (humidité)', 'Je ne peux plus fermer à clé'],
+  bricolage: ['J’ai les outils', 'Je n’ai pas d’outils', 'Mur en placo', 'Mur en béton ou brique', 'Notice disponible'],
+  electromenager: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'Après une coupure de courant', 'Appareil de moins de 2 ans (garantie)', 'Bruit anormal'],
 };
 
 export type PrepItem = { id: string; label: string; icon: 'flash-outline' | 'sunny-outline' | 'battery-charging-outline' | 'hand-left-outline' };
@@ -98,6 +136,8 @@ export type Quote = { id?: string; label: string; amountHT: number; status?: 'en
 export type Request = {
   id: string;
   clientName: string;
+  /** « Karim B. · Rezé » calculé par la base, seul nom visible avant acceptation (script SQL 8). */
+  clientLabel?: string;
   category: CategoryId;
   symptomId: string;
   symptomLabel: string;
@@ -143,12 +183,16 @@ export type ProStatus = {
   /** Date de fin de l'attestation RC Pro (AAAA-MM-JJ). */
   expiresOn?: string;
   verified: boolean;
+  /** Pro ou particulier (script SQL 8). */
+  kind?: 'pro' | 'particulier';
 };
 
 export type ProApplication = {
   id: string;
   userId: string;
   kind: 'inscription' | 'renouvellement';
+  /** Pro (SIRET + RC Pro) ou particulier bricoleur (script SQL 8). */
+  applicant: 'pro' | 'particulier';
   fullName: string;
   phone?: string;
   siret: string;
@@ -222,6 +266,8 @@ export type ExpertProfile = {
   id?: string;
   /** Badge « Pro vérifié » : SIRET contrôlé et attestation RC Pro à jour, validés par Dépanéo. */
   verified?: boolean;
+  /** Pro (SIRET + RC Pro) ou particulier bricoleur (script SQL 8). */
+  kind?: 'pro' | 'particulier';
 };
 
 export const EXPERT: ExpertProfile = {

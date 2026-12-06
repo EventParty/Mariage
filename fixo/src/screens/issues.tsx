@@ -6,7 +6,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View 
 import { Ionicons } from '@expo/vector-icons';
 import { AdminIssue, ISSUE_REASONS, ISSUE_WINDOW_DAYS, IssueReason, Request, categoryLabel, issueReasonLabel } from '../data';
 import * as api from '../lib/api';
-import { attempt, useExpert, useRequest, useStore } from '../store';
+import { attempt, useExpert, useRequest, useRequestExpert, useStore } from '../store';
 import { Badge, Btn, C, Card, Gap, H1, H2, P, Screen, ago } from '../ui';
 
 const dateFr = (t: number) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
@@ -15,7 +15,7 @@ const dateFr = (t: number) => new Date(t).toLocaleDateString('fr-FR', { day: 'nu
 
 /** « Votre problème est-il réglé ? » puis, le cas échéant, l'état du signalement. */
 export function AfterCallCard({ r }: { r: Request }) {
-  const expert = useExpert();
+  const expert = useRequestExpert(r);
   const { push, refresh } = useStore();
   const [busy, setBusy] = useState(false);
   if (!r.mine || r.clientResolved === undefined) return null;

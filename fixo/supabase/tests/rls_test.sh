@@ -16,7 +16,8 @@ expect_ok  "promotion d'Alex en expert depuis l'éditeur SQL" Q -c "update profi
 expect_err "A ne peut pas se promouvoir expert" as $A "update profiles set role='expert' where id='$A'"
 expect_ok  "A modifie son téléphone" as $A "update profiles set phone='0612345678' where id='$A'"
 expect_eq  "B ne voit pas le profil de A" 0 as $B "select count(*) from profiles where id='$A'"
-expect_eq  "B voit le profil de l'expert" 1 as $B "select count(*) from profiles where id='$X'"
+expect_eq  "B ne lit pas le profil complet de l'expert" 0 as $B "select count(*) from profiles where id='$X'"
+expect_eq  "B voit la fiche publique de l'expert" 1 as $B "select count(*) from public_experts where id='$X'"
 expect_eq  "B ne peut pas modifier le profil de A (0 ligne)" 0 as $B "with u as (update profiles set phone='x' where id='$A' returning 1) select count(*) from u"
 
 echo "--- Demandes"
@@ -28,13 +29,15 @@ expect_err "A ne peut pas créer une demande déjà payée" as $A "insert into r
 expect_err "4 photos refusées" as $A "update requests set photos='{a,b,c,d}' where id='$R'"
 expect_ok  "A modifie sa demande en brouillon" as $A "update requests set description='Voyant rouge' where id='$R'"
 expect_eq  "B ne voit pas les demandes de A" 0 as $B "select count(*) from requests"
-expect_eq  "l'expert voit les demandes de A" 2 as $X "select count(*) from requests"
+expect_eq  "l'expert ne voit pas les brouillons" 0 as $X "select count(*) from requests"
 expect_ok  "serveur : paiement OK → demande en attente" Q -c "update requests set status='en_attente' where id='$R'"
+expect_eq  "expert pas encore vérifié : demande payée en borne invisible" 0 as $X "select count(*) from requests where id='$R'"
 expect_err "A ne peut pas passer sa demande en terminée" as $A "update requests set status='terminee' where id='$R'"
 expect_err "A ne peut plus modifier le texte après paiement" as $A "update requests set description='autre' where id='$R'"
 expect_ok  "A annule son autre demande" as $A "update requests set status='annulee' where id='$R2'"
-expect_err "expert sans attestation validée : électricité/borne refusée" as $X "update requests set status='en_visio', expert_id='$X' where id='$R'"
+expect_eq  "expert sans attestation validée : borne invisible, rien modifié" 0 as $X "with u as (update requests set status='en_visio', expert_id='$X' where id='$R' returning 1) select count(*) from u"
 expect_ok  "éditeur SQL : Alex vérifié (attestation à jour) et administrateur" Q -c "update profiles set is_admin=true, verified_at=now(), rc_pro_expires_on=current_date+365, siret='93441562100010' where id='$X'"
+expect_eq  "l'expert vérifié voit la demande payée de sa compétence" 1 as $X "select count(*) from requests where id='$R'"
 expect_ok  "l'expert accepte et lance la visio" as $X "update requests set status='en_visio', expert_id='$X' where id='$R'"
 expect_eq  "l'expert lit le profil de son client" 1 as $X "select count(*) from profiles where id='$A'"
 
@@ -148,7 +151,7 @@ RV=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) va
 as $A "select simulate_payment('$RV')" >/dev/null
 Q -c "update profiles set rc_pro_expires_on=current_date-1 where id='$P'" >/dev/null
 expect_eq  "attestation expirée : badge retiré" "f" anon "select verified from public_experts where id='$P'"
-expect_err "attestation expirée : Paul ne peut plus accepter une demande en électricité" as $P "update requests set status='en_visio', expert_id='$P' where id='$RV'"
+expect_eq  "attestation expirée : Paul ne voit plus la demande en électricité" 0 as $P "with u as (update requests set status='en_visio', expert_id='$P' where id='$RV' returning 1) select count(*) from u"
 expect_err "Paul ne peut pas prolonger lui-même son attestation" as $P "update profiles set rc_pro_expires_on='2030-01-01' where id='$P'"
 AR=$(as $P "insert into pro_applications(user_id,kind,siret,rc_pro_path,rc_pro_expires_on) values('$P','renouvellement','93441562100010','$P/rc-pro-2027.jpg',current_date+365) returning id" | grep -E '^[0-9a-f-]{36}$')
 expect_ok  "renouvellement envoyé puis validé" as $X "select review_pro_application('$AR', true)"
@@ -187,5 +190,44 @@ RO=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) va
 as $A "select simulate_payment('$RO')" >/dev/null
 as $X "update requests set status='en_visio', expert_id='$X' where id='$RO'; insert into calls(request_id,started_at,ended_at) values('$RO', now()-interval '9 days', now()-interval '8 days'); update requests set status='terminee' where id='$RO'" >/dev/null
 expect_err "plus de signalement 7 jours après la visio" as $A "insert into request_issues(request_id,client_id,reason,message) values('$RO','$A','non_resolu','Problème revenu après une semaine')"
+
+echo "--- Intervenants : particuliers, compétences, une demande = un intervenant"
+L=$(Q -c "insert into auth.users(email,raw_user_meta_data) values('lucie@test.fr','{\"full_name\":\"Lucie Martin\"}') returning id" | head -1)
+expect_err "particulier : catégorie électricité refusée" as $L "insert into pro_applications(user_id,applicant_kind,categories) values('$L','particulier','{bricolage,elec}')"
+expect_err "particulier : sans compétence refusé" as $L "insert into pro_applications(user_id,applicant_kind) values('$L','particulier')"
+expect_err "pro sans SIRET refusé" as $L "insert into pro_applications(user_id,applicant_kind,categories) values('$L','pro','{bricolage}')"
+AL=$(as $L "insert into pro_applications(user_id,applicant_kind,full_name,trade,categories) values('$L','particulier','Lucie Martin','Bricoleuse, montage de meubles','{bricolage,menuiserie}') returning id" | grep -E '^[0-9a-f-]{36}$')
+[ -n "$AL" ] && { pass=$((pass+1)); echo "OK    Lucie (particulier) envoie sa candidature"; } || { fail=$((fail+1)); echo "FAIL  candidature particulier"; }
+expect_ok  "l'administrateur valide Lucie" as $X "select review_pro_application('$AL', true)"
+expect_eq  "Lucie : intervenante particulière, sans badge" "expert|particulier|{bricolage,menuiserie}|false" Q -c "select role||'|'||provider_kind||'|'||categories::text||'|'||is_verified_pro(id) from profiles where id='$L'"
+expect_eq  "fiche publique : prénom + initiale, pas de badge" "Lucie M.|false|particulier" anon "select full_name||'|'||verified||'|'||provider_kind from public_experts where id='$L'"
+expect_err "Lucie ne peut pas s'ajouter l'électricité" as $L "update profiles set categories='{bricolage,elec}' where id='$L'"
+expect_ok  "Lucie ajoute la plomberie" as $L "update profiles set categories='{bricolage,menuiserie,plomberie}' where id='$L'"
+expect_err "Lucie ne peut pas se déclarer pro" as $L "update profiles set provider_kind='pro' where id='$L'"
+Q -c "update profiles set categories='{elec,bricolage}', rc_pro_expires_on=current_date+300 where id='$P'" >/dev/null
+RB=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label,contact_phone,contact_email,contact_address) values('$A','bricolage','meuble','Monter une armoire','0611223344','a@test.fr','3 rue des Lilas, 44400 Rezé') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RB')" >/dev/null
+expect_eq  "coordonnées retirées de la demande, étiquette calculée" "||Client A. · Rezé" Q -c "select coalesce(contact_phone,'')||'|'||coalesce(contact_address,'')||'|'||client_label from requests where id='$RB'"
+expect_eq  "le client relit ses coordonnées" "0611223344" as $A "select phone from request_contacts where request_id='$RB'"
+expect_eq  "Lucie voit la demande libre de sa compétence" 1 as $L "select count(*) from requests where id='$RB'"
+expect_eq  "Paul aussi (bricolage)" 1 as $P "select count(*) from requests where id='$RB'"
+expect_eq  "Lucie ne voit pas les demandes d'électricité" 0 as $L "select count(*) from requests where category='elec'"
+expect_eq  "avant acceptation : pas de coordonnées" 0 as $L "select count(*) from request_contacts where request_id='$RB'"
+expect_eq  "avant acceptation : pas de profil client" 0 as $L "select count(*) from profiles where id='$A'"
+Q -c "insert into storage.objects(bucket_id,name) values('request-photos','$A/$RB/1.jpg')" >/dev/null
+expect_eq  "Lucie voit la photo de la demande libre" 1 as $L "select count(*) from storage.objects where name='$A/$RB/1.jpg'"
+expect_err "Lucie ne peut pas attribuer la demande à Paul" as $L "update requests set status='en_visio', expert_id='$P' where id='$RB'"
+expect_err "pas de compte rendu avant d'avoir pris la demande" as $L "insert into reports(request_id,expert_id,diagnosis) values('$RB','$L','x')"
+expect_ok  "Lucie prend la demande" as $L "update requests set status='en_visio', expert_id='$L' where id='$RB'"
+expect_eq  "Paul ne la voit plus" 0 as $P "select count(*) from requests where id='$RB'"
+expect_eq  "Paul ne peut plus la prendre (0 ligne)" 0 as $P "with u as (update requests set expert_id='$P' where id='$RB' returning 1) select count(*) from u"
+expect_eq  "Paul ne voit plus la photo" 0 as $P "select count(*) from storage.objects where name='$A/$RB/1.jpg'"
+expect_eq  "Lucie lit les coordonnées et le profil du client" "0611223344|1" as $L "select (select phone from request_contacts where request_id='$RB')||'|'||(select count(*) from profiles where id='$A')"
+expect_eq  "A lit le profil de son intervenante" 1 as $A "select count(*) from profiles where id='$L'"
+expect_err "Paul ne peut pas écrire d'appel sur la demande de Lucie" as $P "insert into calls(request_id,started_at,ended_at) values('$RB', now(), now())"
+expect_ok  "Lucie enregistre l'appel et le compte rendu" as $L "insert into calls(request_id,started_at,ended_at) values('$RB', now()-interval '5 min', now()); insert into reports(request_id,expert_id,diagnosis) values('$RB','$L','Visser les charnières')"
+expect_err "un particulier n'envoie pas de devis" as $L "insert into quotes(request_id,expert_id,label,amount_ht_cents) values('$RB','$L','Pose',5000)"
+expect_eq  "l'administrateur voit la demande et les coordonnées" "1|1" as $X "select (select count(*) from requests where id='$RB')||'|'||(select count(*) from request_contacts where request_id='$RB')"
+expect_eq  "Lucie ne lit pas le profil de Paul" 0 as $L "select count(*) from profiles where id='$P'"
 
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

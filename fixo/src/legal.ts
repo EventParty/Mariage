@@ -3,7 +3,7 @@
 // Toute modification de fond des CGU ou de la politique : changer LEGAL_VERSION (les utilisateurs
 // acceptent une version datée, enregistrée dans profiles.terms_version).
 
-export const LEGAL_VERSION = '2026-12-06';
+export const LEGAL_VERSION = '2026-12-07';
 
 // Éditeur : EVENT PARTY (mêmes informations que mariageparty.com, Mariage Party étant aussi une marque d'Event Party).
 // Source : mentions légales de mariageparty.com + annuaire officiel des entreprises (6 déc. 2026) :
@@ -172,7 +172,9 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
       {
         title: 'Le service',
         body: [
-          'Le client décrit une panne (électricité, VMC, borne de recharge), paie une visio de 15 minutes, puis échange en vidéo avec un artisan qualifié qui donne un diagnostic, des gestes simples et, si nécessaire, un devis d’intervention.',
+          'Le client décrit une panne (électricité, VMC, borne de recharge, plomberie, menuiserie, bricolage, électroménager), paie une visio de 15 minutes, puis échange en vidéo avec un intervenant qui donne un diagnostic, des gestes simples et, si nécessaire, un devis d’intervention.',
+          `Les intervenants sont soit des artisans vérifiés (SIRET contrôlé et assurance responsabilité civile professionnelle à jour, badge « Pro vérifié »), soit des particuliers bricoleurs ayant déclaré leurs compétences (mention « Particulier »). L’électricité, le gaz, la VMC et les bornes de recharge sont réservés aux artisans vérifiés. Un particulier n’émet pas de devis professionnel et n’intervient pas à domicile par l’intermédiaire de ${c.brand}.`,
+          `${c.brand} agit comme intermédiaire : la demande est proposée aux intervenants compétents et le premier qui accepte réalise la visio.`,
           'Le diagnostic à distance est une aide à la décision : il ne remplace pas une intervention sur place quand celle-ci est nécessaire.',
         ],
       },

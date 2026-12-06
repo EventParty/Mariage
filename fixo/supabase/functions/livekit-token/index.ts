@@ -63,7 +63,8 @@ Deno.serve(async (req) => {
 
   const { data: profile } = await supabase.from('profiles').select('role, full_name').eq('id', user.id).single();
   const isClient = request.client_id === user.id;
-  const isExpert = profile?.role === 'expert';
+  // Seul l'intervenant qui a pris la demande entre dans la salle (script SQL 8 : une demande = un intervenant).
+  const isExpert = profile?.role === 'expert' && request.expert_id === user.id;
   if (!isClient && !isExpert) return json(403, { error: 'Accès refusé' });
   if (request.status !== 'en_visio') {
     return json(409, { error: 'La visio n’est pas ouverte pour cette demande (l’expert doit d’abord l’accepter).' });

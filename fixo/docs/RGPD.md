@@ -16,7 +16,7 @@
 | Durées de conservation | Edge Function `purge-data`, chaque nuit : photos effacées après **90 jours**, comptes clients inactifs depuis **3 ans** supprimés. |
 | Pas d'enregistrement vidéo | LiveKit : aucun enregistrement activé, le flux passe en direct. |
 | Pas de traceurs | Aucun cookie, aucune publicité, aucune mesure d'audience : **pas de bandeau de consentement nécessaire**. |
-| Sécurité | HTTPS, mots de passe chiffrés (Supabase Auth), RLS testée (131 tests, `supabase/tests/`), photos dans un bucket privé avec liens temporaires d'une heure. |
+| Sécurité | HTTPS, mots de passe chiffrés (Supabase Auth), RLS testée (165 tests, `supabase/tests/`), photos dans un bucket privé avec liens temporaires d'une heure. |
 
 ## 2. Mise en place côté Supabase
 

@@ -197,6 +197,9 @@ export const CATEGORY_ICON: Record<string, React.ComponentProps<typeof Ionicons>
   vmc: 'aperture-outline',
   borne: 'car-sport-outline',
   plomberie: 'water-outline',
+  menuiserie: 'key-outline',
+  bricolage: 'hammer-outline',
+  electromenager: 'snow-outline',
   chauffage: 'flame-outline',
 };
 
@@ -240,6 +243,23 @@ export function VerifiedBadge({ compact }: { compact?: boolean }) {
       <Ionicons name="shield-checkmark" size={compact ? 13 : 15} color={C.ok} />
       <Text style={[s.verifiedText, compact && { fontSize: 12 }]} maxFontSizeMultiplier={1.3}>
         Pro vérifié
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Intervenant particulier (bricoleur sans SIRET) : mention claire pour le client. */
+export function ParticulierBadge() {
+  const explain = () =>
+    Alert.alert(
+      'Particulier',
+      'Cet intervenant est un particulier bricoleur, pas une entreprise. Il a déclaré ses compétences à Dépanéo et n’intervient jamais en électricité, gaz, VMC ou borne de recharge.',
+    );
+  return (
+    <Pressable onPress={explain} hitSlop={8} style={[s.verified, { backgroundColor: '#F1F5F9' }]} accessibilityRole="button" accessibilityLabel="Particulier, en savoir plus">
+      <Ionicons name="person-outline" size={13} color={C.muted} />
+      <Text style={[s.verifiedText, { fontSize: 12, color: C.muted }]} maxFontSizeMultiplier={1.3}>
+        Particulier
       </Text>
     </Pressable>
   );

@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { Annotation, CLIENT, CallShared, Capture, CategoryId, ClientProfile, EMPTY_CALL, EXPERT, ExpertProfile, ProStatus, Request } from './data';
@@ -66,6 +67,10 @@ type Store = {
   back: () => void;
   reset: (r: Route) => void;
   requests: Request[];
+  /** Tous les intervenants publics (catégories ouvertes, intervenant de chaque demande). */
+  providers: ExpertProfile[];
+  /** Intervenant : masquer une demande libre qu'il ne prend pas (gardé sur le téléphone). */
+  skipRequest: (id: string) => void;
   loading: boolean;
   /** Recharge demandes et profils depuis Supabase. */
   refresh: () => Promise<void>;
@@ -104,6 +109,10 @@ type Store = {
 };
 
 const Ctx = createContext<Store | null>(null);
+const SKIP_KEY = 'depaneo.skippedRequests';
+
+/** Intervenant mis en avant à l'accueil : le premier pro vérifié (Alex), sinon le premier inscrit. */
+const featured = (provs: ExpertProfile[]) => provs.find((p) => p.kind !== 'particulier' && p.verified !== false) ?? provs[0];
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [booting, setBooting] = useState(true);
@@ -115,6 +124,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [draft, setDraftState] = useState<Draft>({});
   const [activeId, setActiveId] = useState<string | undefined>();
   const [expert, setExpertState] = useState<ExpertProfile>({ ...EXPERT, name: '…', company: '', bio: '' });
+  const [providers, setProviders] = useState<ExpertProfile[]>([]);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  useEffect(() => {
+    AsyncStorage.getItem(SKIP_KEY)
+      .then((v) => v && setSkipped(JSON.parse(v)))
+      .catch(() => undefined);
+  }, []);
+  const skipRequest = useCallback((id: string) => {
+    setSkipped((l) => {
+      const next = [...l.filter((x) => x !== id), id].slice(-200);
+      AsyncStorage.setItem(SKIP_KEY, JSON.stringify(next)).catch(() => undefined);
+      return next;
+    });
+  }, []);
   const [client, setClientState] = useState<ClientProfile>(CLIENT);
   const [pro, setPro] = useState<ProStatus>({ isAdmin: false, verified: false });
   const [termsVersion, setTermsVersion] = useState<string | null | undefined>();
@@ -141,15 +164,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!uid) return;
     setLoading(true);
     try {
-      const [profile, exp, list] = await Promise.all([api.fetchMyProfile(uid), api.fetchExpert(), api.fetchRequests(uid)]);
+      const [profile, list, provs] = await Promise.all([api.fetchMyProfile(uid), api.fetchRequests(uid), api.fetchProviders()]);
+      setProviders(provs);
       if (profile) {
         setRole(profile.role);
         setTermsVersion('terms_version' in profile ? profile.terms_version : undefined);
         setClientState(api.toClientProfile(profile));
         setPro(api.toProStatus(profile));
       }
-      if (exp) setExpertState(exp);
-      setRequests(list);
+      if (profile?.role === 'expert') {
+        // Intervenant connecté : son propre profil (et sa note publique).
+        const mine = provs.find((p) => p.id === uid);
+        setExpertState({ ...api.toExpertProfile(profile), rating: mine?.rating, reviews: mine?.reviews ?? 0 });
+      } else {
+        const exp = featured(provs) ?? (await api.fetchExpert().catch(() => null));
+        if (exp) setExpertState(exp);
+      }
+      // Intervenant : ses demandes + les demandes libres de ses compétences. (L'administrateur reçoit
+      // tout de la base, pour le suivi ; son tableau de bord garde la même règle que les autres.)
+      const cats = profile?.role === 'expert' ? profile.categories ?? [] : [];
+      setRequests(
+        profile?.role === 'expert'
+          ? list.filter((r) => r.mine || r.expertId === uid || (!r.expertId && cats.includes(r.category)))
+          : list,
+      );
     } finally {
       setLoading(false);
     }
@@ -164,7 +202,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setRequests([]);
       setClientState(CLIENT);
       setPro({ isAdmin: false, verified: false });
-      api.fetchExpert().then((e) => e && setExpertState(e)).catch(() => undefined);
+      api
+        .fetchProviders()
+        .then(async (provs) => {
+          setProviders(provs);
+          const exp = featured(provs) ?? (await api.fetchExpert());
+          if (exp) setExpertState(exp);
+        })
+        .catch(() => undefined);
       return;
     }
     let cancelled = false;
@@ -337,6 +382,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const needsTerms = !!me && termsVersion !== undefined && termsVersion !== LEGAL_VERSION;
 
+  // Demandes libres « passées » par l'intervenant : masquées de ses listes.
+  const shown = useMemo(
+    () => (skipped.length ? requests.filter((r) => !(skipped.includes(r.id) && !r.expertId && !r.mine)) : requests),
+    [requests, skipped],
+  );
+
   const value = useMemo<Store>(
     () => ({
       booting,
@@ -349,7 +400,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       push,
       back,
       reset,
-      requests,
+      requests: shown,
+      providers,
+      skipRequest,
       loading,
       refresh,
       draft,
@@ -375,7 +428,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearAnnotations,
       addCapture,
     }),
-    [booting, session, me, role, mode, stack, push, back, reset, requests, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, pro, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount, demoSignIn, callShared, addAnnotation, clearAnnotations, addCapture],
+    [booting, session, me, role, mode, stack, push, back, reset, shown, providers, skipRequest, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, pro, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount, demoSignIn, callShared, addAnnotation, clearAnnotations, addCapture],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -392,8 +445,25 @@ export const useRequest = (id?: string) => {
   return requests.find((r) => r.id === id);
 };
 
-/** Profil expert courant (chargé depuis Supabase). */
+/** Profil expert courant : le sien pour un intervenant connecté, sinon l'intervenant mis en avant. */
 export const useExpert = () => useStore().expert;
+
+/** Intervenant d'une demande vu par le client (« Votre intervenant » tant que personne ne l'a prise). */
+export const WAITING_PROVIDER: ExpertProfile = {
+  name: 'Votre intervenant',
+  company: '',
+  title: '',
+  bio: 'Les intervenants disponibles sont prévenus. Le premier qui accepte vous rejoint en visio.',
+  categories: [],
+  zone: '',
+  price: 25,
+};
+export function useRequestExpert(r?: Request): ExpertProfile {
+  const { providers, expert, role } = useStore();
+  if (role === 'expert') return expert;
+  if (!r?.expertId) return { ...WAITING_PROVIDER, price: expert.price };
+  return providers.find((p) => p.id === r.expertId) ?? expert;
+}
 
 /** Exécute une action réseau avec gestion d'erreur uniforme (alerte). Renvoie false en cas d'échec. */
 export async function attempt(fn: () => Promise<unknown>, onError: (msg: string) => void): Promise<boolean> {

@@ -53,6 +53,8 @@ export type DbProfile = {
   verified_at?: string | null;
   /** Calculé par la vue public_experts. */
   verified?: boolean | null;
+  /** Pro ou particulier (script SQL 8 ; absent avant). */
+  provider_kind?: 'pro' | 'particulier' | null;
 };
 
 /** Aujourd'hui au format AAAA-MM-JJ (heure locale). */
@@ -71,6 +73,7 @@ export const toProStatus = (p: DbProfile): ProStatus => ({
   expiresOn: p.rc_pro_expires_on ?? undefined,
   // Script SQL 6 pas encore exécuté (colonne absente) : pas d'alerte, comportement d'avant.
   verified: p.verified_at === undefined ? true : isVerified(p),
+  kind: p.provider_kind ?? undefined,
 });
 
 export const toClientProfile = (p: DbProfile): ClientProfile => ({
@@ -96,7 +99,20 @@ export const toExpertProfile = (p: DbProfile, rating?: { rating: number; reviews
   reviews: rating?.reviews ?? 0,
   // Colonne absente (script SQL 6 pas encore exécuté) : pas de badge.
   verified: p.verified != null || p.verified_at !== undefined ? isVerified(p) : undefined,
+  kind: p.provider_kind ?? (p.role === 'expert' ? 'pro' : undefined),
 });
+
+/** Tous les intervenants (fiche publique, lisible sans connexion). Vide si la vue est absente. */
+export async function fetchProviders(): Promise<ExpertProfile[]> {
+  const { data, error } = await supabase.from('public_experts').select('*').order('created_at');
+  if (error || !data) return [];
+  return (data as any[]).map((d) =>
+    toExpertProfile(
+      { ...d, role: 'expert', email: null, phone: null, address: null, housing: null, terms_version: null, terms_accepted_at: null } as DbProfile,
+      d.rating != null ? { rating: Number(d.rating), reviews: d.reviews } : undefined,
+    ),
+  );
+}
 
 export async function fetchMyProfile(userId: string): Promise<DbProfile | null> {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
@@ -257,9 +273,10 @@ const toApplication = (a: any, url?: string): ProApplication => ({
   id: a.id,
   userId: a.user_id,
   kind: a.kind,
+  applicant: a.applicant_kind ?? 'pro',
   fullName: a.full_name ?? '',
   phone: a.phone ?? undefined,
-  siret: a.siret,
+  siret: a.siret ?? '',
   company: a.company ?? '',
   naf: a.naf ?? undefined,
   siretChecked: !!a.siret_checked,
@@ -267,7 +284,7 @@ const toApplication = (a: any, url?: string): ProApplication => ({
   categories: a.categories ?? [],
   insurer: a.insurer ?? '',
   documentUrl: url,
-  expiresOn: a.rc_pro_expires_on,
+  expiresOn: a.rc_pro_expires_on ?? '',
   status: a.status,
   reviewNote: a.review_note ?? undefined,
   createdAt: new Date(a.created_at).getTime(),
@@ -287,6 +304,20 @@ export type NewApplication = {
   expiresOn: string; // AAAA-MM-JJ
   documentUri: string; // photo locale de l'attestation
 };
+
+/** Particulier bricoleur (script SQL 8) : pas de SIRET ni d'attestation, compétences sans danger. */
+export async function submitParticulierApplication(me: string, n: { fullName: string; phone: string; trade: string; categories: CategoryId[] }) {
+  const { error } = await supabase.from('pro_applications').insert({
+    user_id: me,
+    applicant_kind: 'particulier',
+    kind: 'inscription',
+    full_name: n.fullName,
+    phone: n.phone || null,
+    trade: n.trade,
+    categories: n.categories,
+  });
+  if (error) throw error;
+}
 
 /** Envoie l'attestation (bucket privé « pro-documents ») puis la candidature. */
 export async function submitProApplication(me: string, n: NewApplication) {
@@ -326,8 +357,9 @@ export async function fetchPendingApplications(): Promise<ProApplication[]> {
   if (error) return [];
   const rows = data ?? [];
   const urls: Record<string, string> = {};
-  if (rows.length) {
-    const { data: signed } = await supabase.storage.from('pro-documents').createSignedUrls(rows.map((r) => r.rc_pro_path), 3600);
+  const docPaths = rows.map((r) => r.rc_pro_path).filter(Boolean);
+  if (docPaths.length) {
+    const { data: signed } = await supabase.storage.from('pro-documents').createSignedUrls(docPaths, 3600);
     for (const s of signed ?? []) if (s.path && s.signedUrl) urls[s.path] = s.signedUrl;
   }
   return rows.map((a) => toApplication(a, urls[a.rc_pro_path]));
@@ -367,6 +399,8 @@ type DbRequest = {
   ratings: any;
   calls: { started_at: string | null; ended_at: string | null; duration_seconds: number | null }[];
   call_outcome?: Request['callOutcome'] | null;
+  /** « Prénom I. · Ville », calculé par la base (script SQL 8). */
+  client_label?: string | null;
   client_resolved?: boolean | null;
 };
 
@@ -384,6 +418,7 @@ function toRequest(r: DbRequest, me: string, photoUrls: Record<string, string>, 
     clientId: r.client_id,
     expertId: r.expert_id ?? undefined,
     clientName: r.client?.full_name || (r.client_id === me ? 'Vous' : 'Client'),
+    clientLabel: r.client_label ?? undefined,
     mine: r.client_id === me,
     contact: { email: r.contact_email ?? '', phone: r.contact_phone ?? '', address: r.contact_address ?? '' },
     category: r.category,
@@ -428,7 +463,19 @@ export async function fetchRequests(me: string): Promise<Request[]> {
     const { data: iss } = await supabase.from('request_issues').select('*').in('request_id', ids).order('created_at');
     for (const i of iss ?? []) issues[i.request_id] = toIssue(i);
   }
-  return rows.filter((r) => r.status !== 'brouillon' || r.client_id === me).map((r) => toRequest(r, me, photoUrls, issues[r.id]));
+  // Coordonnées (table du script SQL 8, lisible par le client, l'intervenant de la demande et l'admin).
+  const contacts: Record<string, { phone: string | null; email: string | null; address: string | null }> = {};
+  if (rows.length) {
+    const { data: cs } = await supabase.from('request_contacts').select('*').in('request_id', rows.map((r) => r.id));
+    for (const c of cs ?? []) contacts[c.request_id] = c;
+  }
+  return rows
+    .filter((r) => r.status !== 'brouillon' || r.client_id === me)
+    .map((r) => {
+      const c = contacts[r.id];
+      const row = c ? { ...r, contact_phone: c.phone, contact_email: c.email, contact_address: c.address } : r;
+      return toRequest(row, me, photoUrls, issues[r.id]);
+    });
 }
 
 export type NewRequest = {
@@ -490,7 +537,16 @@ export const cancelRequest = (id: string) => setStatus(id, 'annulée');
 
 /* ---------- Actions expert ---------- */
 
-export const acceptAndStartVisio = (id: string, expertId: string) => setStatus(id, 'en visio', { expert_id: expertId });
+/** Prendre la demande : le premier intervenant qui accepte la garde (0 ligne = déjà prise). */
+export async function acceptAndStartVisio(id: string, expertId: string) {
+  const { data, error } = await supabase
+    .from('requests')
+    .update({ status: TO_DB['en visio'], expert_id: expertId })
+    .eq('id', id)
+    .select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('Demande déjà prise par un autre intervenant');
+}
 
 /** Refus : la demande passe en « remboursée » (le remboursement réel sera fait par Stripe côté serveur). */
 export const refuseRequest = (id: string) => setStatus(id, 'remboursée');
@@ -743,6 +799,8 @@ export function errorMessage(e: unknown): string {
   if (/User already registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
   if (/Password should be at least/i.test(m)) return 'Le mot de passe doit contenir au moins 6 caractères.';
   if (/Vérification Pro requise/i.test(m)) return 'Votre attestation RC Pro est expirée ou pas encore validée : renvoyez-la depuis Mon profil pour accepter les demandes en électricité, VMC, borne ou chauffage.';
+  if (/déjà prise par un autre intervenant/i.test(m)) return 'Un autre intervenant vient de prendre cette demande.';
+  if (/Catégorie réservée aux pros/i.test(m)) return 'Électricité, VMC, bornes et chauffage sont réservés aux pros vérifiés.';
   if (/request_issues_one_open/i.test(m)) return 'Un signalement est déjà en cours pour cette demande.';
   if (/pro_applications_one_pending/i.test(m)) return 'Une candidature est déjà en cours d’examen.';
   if (/Function not found|404/i.test(m)) return 'Le service de visio n’est pas encore installé sur le serveur (fonction livekit-token).';
