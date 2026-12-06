@@ -162,21 +162,14 @@ export function C1Home() {
       </Pressable>
 
       <Pressable
-        onPress={() =>
-          // Visiteur : écran de connexion directement. Client connecté : il faut d'abord se déconnecter.
-          !session
-            ? push({ name: 'AUTH' })
-            : Alert.alert('Espace artisan', 'L’espace artisan s’ouvre avec un compte expert. Déconnectez-vous, puis connectez-vous avec le compte expert.', [
-                { text: 'Annuler', style: 'cancel' },
-                { text: 'Se déconnecter', onPress: () => signOut().then(() => push({ name: 'AUTH' })) },
-              ])
-        }
+        // Inscription directe (pitch + création de compte si besoin), même pour un client déjà connecté.
+        onPress={() => push({ name: 'PRO_APPLY' })}
         style={st.expertLink}
         accessibilityRole="link"
         hitSlop={8}
       >
         <Ionicons name="construct-outline" size={16} color={C.primary} />
-        <Text style={st.expertLinkText}>Vous êtes artisan ?</Text>
+        <Text style={st.expertLinkText}>Vous êtes artisan ou bricoleur ? Rejoignez-nous</Text>
       </Pressable>
       <LegalLinks onOpen={(doc) => push({ name: 'LEGAL', doc })} />
     </Screen>
@@ -206,14 +199,14 @@ export function CapturesCard({ captures }: { captures: Capture[] }) {
 }
 
 /** Invitation à se connecter (visiteur sans compte). */
-export function GuestCard({ text, onPress }: { text: string; onPress: () => void }) {
+export function GuestCard({ text, onPress, label = 'Se connecter' }: { text: string; onPress: () => void; label?: string }) {
   return (
     <Card style={{ alignItems: 'center', paddingVertical: 22 }}>
       <Ionicons name="lock-closed-outline" size={28} color={C.primary} />
       <Gap h={8} />
       <P muted>{text}</P>
       <Gap h={12} />
-      <Btn label="Se connecter" onPress={onPress} style={{ alignSelf: 'stretch' }} />
+      <Btn label={label} onPress={onPress} style={{ alignSelf: 'stretch' }} />
     </Card>
   );
 }
@@ -244,6 +237,7 @@ const NOTIFY_KEY = 'depaneo.notifyCategories';
 export function C2Category() {
   const { push, setDraft, expert, providers } = useStore();
   const [notifyOpen, setNotifyOpen] = useState(false);
+  const [notifyFor, setNotifyFor] = useState<string[] | null>(null);
   const active = CATEGORIES.filter((c) => c.available);
   const soon = CATEGORIES.filter((c) => !c.available);
   // Ouverte si au moins un intervenant la traite ; sinon tuile grisée « Bientôt ».
@@ -261,8 +255,9 @@ export function C2Category() {
         {active.map((c) => (
           <Pressable
             key={c.id}
-            disabled={!handled(c.id)}
             onPress={() => {
+              // Personne pour ce domaine pour l'instant : proposer d'être prévenu plutôt qu'un appui sans effet.
+              if (!handled(c.id)) return setNotifyFor([c.label.toLowerCase()]);
               setDraft({ category: c.id as CategoryId });
               push({ name: 'C3' });
             }}
@@ -270,9 +265,9 @@ export function C2Category() {
             accessibilityRole="button"
             accessibilityLabel={c.label}
           >
-            <CategoryIcon id={c.id} size={64} />
+            <CategoryIcon id={c.id} size={48} />
             <Text style={st.tileLabel}>{c.label}</Text>
-            {suspended(c.id) ? <Badge label="Indisponible" tone="muted" /> : !handled(c.id) ? <Badge label="Bientôt" tone="muted" /> : null}
+            {suspended(c.id) ? <Badge label="Indisponible" tone="muted" /> : !handled(c.id) ? <Badge label="Me prévenir" tone="muted" /> : null}
           </Pressable>
         ))}
       </View>
@@ -283,7 +278,14 @@ export function C2Category() {
           </Text>
         </Pressable>
       ) : null}
-      <NotifyModal visible={notifyOpen} labels={soon.map((c) => c.label.toLowerCase())} onClose={() => setNotifyOpen(false)} />
+      <NotifyModal
+        visible={notifyOpen || !!notifyFor}
+        labels={notifyFor ?? soon.map((c) => c.label.toLowerCase())}
+        onClose={() => {
+          setNotifyOpen(false);
+          setNotifyFor(null);
+        }}
+      />
     </Screen>
   );
 }
@@ -389,7 +391,10 @@ export function C4Safety() {
 
 /* C5 — Description : tout est facultatif */
 export function C5Description() {
-  const { push, draft, setDraft } = useStore();
+  const { push, draft, setDraft, expertAvailable } = useStore();
+  // « Maintenant » par défaut : on passe directement au paiement (l'écran Créneau seulement si on change).
+  const later = draft.slot?.kind === 'later';
+  const goNow = expertAvailable && !later;
   const photos = draft.photos ?? [];
   const details = draft.details ?? [];
   const [text, setText] = useState(draft.description ?? '');
@@ -423,10 +428,15 @@ export function C5Description() {
       priceBanner
       footer={
         <Btn
-          label="Continuer"
+          label={goNow || later ? 'Continuer vers le paiement' : 'Choisir un créneau'}
           onPress={() => {
-            setDraft({ description: text.trim() });
-            push({ name: 'C6' });
+            if (goNow) {
+              setDraft({ description: text.trim(), slot: { kind: 'now' } });
+              push({ name: 'C7' });
+            } else {
+              setDraft({ description: text.trim() });
+              push({ name: later ? 'C7' : 'C6' });
+            }
           }}
         />
       }
@@ -481,6 +491,17 @@ export function C5Description() {
         onChangeText={setText}
         returnKeyType="done"
       />
+      <Gap />
+      <Card onPress={() => push({ name: 'C6' })} style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Ionicons name={goNow ? 'flash-outline' : 'calendar-outline'} size={22} color={C.primary} />
+        <View style={{ flex: 1, marginLeft: 10 }}>
+          <Text style={{ fontWeight: '700', fontSize: 15, color: C.text }}>
+            {later && draft.slot?.kind === 'later' ? `Visio ${draft.slot.label}` : goNow ? 'Visio maintenant' : 'Visio sur créneau'}
+          </Text>
+          <P muted>{goNow ? 'Un intervenant vous rejoint en quelques minutes' : 'Choisissez l’heure qui vous arrange'}</P>
+        </View>
+        <Text style={{ color: C.primary, fontWeight: '700' }}>Changer</Text>
+      </Card>
     </Screen>
   );
 }
@@ -532,7 +553,7 @@ export function C6Slot() {
           <Ionicons name="flash-outline" size={20} color={expertAvailable ? C.primary : C.muted} />
           <Text style={{ fontWeight: '700', fontSize: 17, marginLeft: 6, color: expertAvailable ? C.text : C.muted }}>Maintenant</Text>
         </View>
-        <P muted>{expertAvailable ? 'Attente estimée : environ 6 minutes' : 'Aucun expert disponible pour l’instant'}</P>
+        <P muted>{expertAvailable ? 'Attente estimée : environ 6 minutes' : 'Aucun intervenant disponible pour l’instant'}</P>
       </Card>
       <Card onPress={() => setKind('later')} style={kind === 'later' ? st.selected : undefined}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -559,6 +580,14 @@ export function C6Slot() {
     </Screen>
   );
 }
+
+/** Règle de sécurité acceptée avant le paiement, adaptée au domaine. */
+const safetyRule = (cat?: string) =>
+  cat && ['elec', 'vmc', 'borne', 'chauffage', 'electromenager'].includes(cat)
+    ? 'J’accepte les règles de sécurité : je n’ouvrirai pas de tableau électrique, je ne toucherai aucun conducteur et je couperai le courant si l’intervenant me le demande.'
+    : cat === 'plomberie'
+      ? 'J’accepte les règles de sécurité : je coupe l’arrivée d’eau en cas de fuite et je ne fais que les gestes indiqués par l’intervenant.'
+      : 'J’accepte les règles de sécurité : je ne fais que les gestes indiqués par l’intervenant et je ne prends aucun risque (escabeau, outils électriques).';
 
 /* C7 — Paiement (simulé) : un seul bouton principal (Apple Pay / Google Pay), carte repliée.
    La connexion n'est demandée qu'ici (feuille « Pour suivre votre demande »), la saisie est conservée. */
@@ -633,11 +662,17 @@ export function C7Payment() {
         </P>
         {draft.details?.length ? <P muted>{draft.details.join(' · ')}</P> : null}
         <P muted>
-          {draft.housing ?? 'Logement non précisé'} · {draft.slot?.kind === 'later' ? draft.slot.label : 'Visio maintenant'} · {(draft.photos ?? []).length} photo(s)
+          {[
+            draft.slot?.kind === 'later' ? `Visio ${draft.slot.label}` : 'Visio maintenant',
+            draft.housing,
+            draft.photos?.length ? `${draft.photos.length} photo${draft.photos.length > 1 ? 's' : ''}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </P>
         <View style={st.sep} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <P>Visio 15 min avec {expert.name}</P>
+          <P>Visio de 15 min</P>
           <Text style={{ fontWeight: '800', fontSize: 16 }}>{expert.price},00 € TTC</Text>
         </View>
       </Card>
@@ -648,7 +683,7 @@ export function C7Payment() {
       <P muted>Vous n’êtes débité qu’après l’appel.</P>
       <Gap />
       <Check checked={safety} onPress={() => setSafety(!safety)}>
-        J’accepte les règles de sécurité : je n’ouvrirai pas de tableau électrique, je ne toucherai aucun conducteur et je couperai le courant si l’expert me le demande.
+        {safetyRule(draft.category)}
       </Check>
       <Check checked={waiver} onPress={() => setWaiver(!waiver)}>
         Je demande l’exécution immédiate du service et renonce expressément à mon droit de rétractation.
@@ -716,18 +751,22 @@ function Check({ checked, onPress, children }: { checked: boolean; onPress: () =
 export function PrepCall() {
   const { push, draft } = useStore();
   const [done, setDone] = useState<string[]>([]);
-  const all = done.length === PREP_CHECKLIST.length;
   const toggle = (id: string) => setDone((d) => (d.includes(id) ? d.filter((x) => x !== id) : [...d, id]));
+  // Conseils, pas une barrière : un seul appui pour continuer. Électricité : on garde la consigne « fils ».
+  const electric = ['elec', 'vmc', 'borne', 'electromenager'].includes(draft.category ?? '');
+  const items = PREP_CHECKLIST.filter((i) => electric || i.id !== 'wires').map((i) =>
+    i.id === 'access' && !electric ? { ...i, label: 'L’équipement concerné est accessible', icon: 'construct-outline' as const } : i,
+  );
   return (
-    <Screen title="Préparez votre appel" hideBack footer={<Btn label="Je suis prêt" disabled={!all} onPress={() => push({ name: 'C8' })} />}>
+    <Screen title="Préparez votre appel" hideBack footer={<Btn label="Je suis prêt" onPress={() => push({ name: 'C8' })} />}>
       <H1>Avant de commencer</H1>
       <P muted>
         {draft.slot?.kind === 'later'
           ? `Votre visio est prévue ${draft.slot.label}. Vérifiez ces points avant l’appel.`
-          : 'Quelques secondes pour que la visio soit efficace.'}
+          : 'Quelques conseils pour une visio efficace.'}
       </P>
       <Gap />
-      {PREP_CHECKLIST.map((item) => {
+      {items.map((item) => {
         const checked = done.includes(item.id);
         return (
           <Card key={item.id} onPress={() => toggle(item.id)} style={checked ? st.selected : undefined}>
@@ -818,7 +857,7 @@ export function C8Waiting() {
       footer={
         <>
           <Btn
-            label={ready ? `Rejoindre ${expert.name} en visio` : ended ? 'Voir le compte rendu' : 'En attente de l’expert…'}
+            label={ready ? `Rejoindre ${expert.name} en visio` : ended ? 'Voir le compte rendu' : 'En attente de l’intervenant…'}
             disabled={!ready && !ended}
             onPress={() => (ended && r ? reset({ name: 'C10', requestId: r.id }) : join())}
           />
@@ -866,7 +905,7 @@ export function C8Waiting() {
         <P>• La caméra arrière s’ouvre par défaut : montrez l’appareil, pas votre visage.</P>
         <P>• Allumez la lumière ou utilisez la lampe du téléphone.</P>
         <P>• Approchez-vous des étiquettes, voyants et codes d’erreur.</P>
-        <P>• Ne touchez rien tant que l’expert ne vous l’a pas demandé.</P>
+        <P>• Ne touchez rien tant que l’intervenant ne vous l’a pas demandé.</P>
       </Card>
       {cancellable ? (
         <Btn
@@ -984,7 +1023,7 @@ export function C10Report({ requestId }: { requestId: string }) {
             </>
           ) : null}
           {canRate ? (
-            <Btn label="Noter l’expert" variant="secondary" onPress={() => push({ name: 'C11', requestId: r.id })} />
+            <Btn label="Noter l’intervenant" variant="secondary" onPress={() => push({ name: 'C11', requestId: r.id })} />
           ) : (
             <Btn label="Retour à l’accueil" variant="secondary" onPress={() => reset({ name: 'C1' })} />
           )}
@@ -1273,7 +1312,7 @@ const st = StyleSheet.create({
   modalCard: { backgroundColor: C.card, borderRadius: 18, padding: 20 },
   modalTitle: { fontSize: 19, fontWeight: '800', color: C.text, marginBottom: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  tile: { width: '48%', aspectRatio: 1, backgroundColor: C.card, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, padding: 8 },
+  tile: { width: '48%', minHeight: 118, paddingVertical: 14, backgroundColor: C.card, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, padding: 8 },
   tileLabel: { fontWeight: '700', fontSize: 15, marginTop: 8, marginBottom: 6, textAlign: 'center', color: C.text },
   danger: { backgroundColor: C.dangerSoft, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: C.danger },
   dangerTitle: { color: C.danger, fontWeight: '800', fontSize: 20, textAlign: 'center', marginTop: 8 },

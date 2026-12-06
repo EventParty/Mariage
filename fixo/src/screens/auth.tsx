@@ -11,9 +11,9 @@ import { LegalLinks, LegalModal } from './legal';
 
 /* Connexion / inscription par e-mail (Supabase Auth). */
 /* Connexion / inscription e-mail. Ouvert depuis Profil ou « Vous êtes artisan ? » (route AUTH). */
-export function AuthScreen({ onClose, onDone }: { onClose?: () => void; onDone?: () => void }) {
+export function AuthScreen({ onClose, onDone, signup }: { onClose?: () => void; onDone?: () => void; signup?: boolean }) {
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<'in' | 'up'>('in');
+  const [tab, setTab] = useState<'in' | 'up'>(signup ? 'up' : 'in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -107,11 +107,15 @@ export function AuthScreen({ onClose, onDone }: { onClose?: () => void; onDone?:
         )}
 
         <Gap />
-        <View style={st.expertNote}>
-          <Ionicons name="construct-outline" size={16} color={C.muted} />
-          <Text style={st.expertText}>Vous êtes artisan ? Connectez-vous, ou créez un compte puis touchez « Vous êtes artisan ? » dans Mon profil.</Text>
-        </View>
-        <Gap />
+        {!signup && (
+          <>
+            <View style={st.expertNote}>
+              <Ionicons name="construct-outline" size={16} color={C.muted} />
+              <Text style={st.expertText}>Vous êtes artisan ou bricoleur ? Créez votre compte, puis touchez « Vous êtes artisan ? » dans Mon profil.</Text>
+            </View>
+            <Gap />
+          </>
+        )}
         <LegalLinks onOpen={setDoc} />
       </ScrollView>
       <LegalModal doc={doc} onClose={() => setDoc(null)} />

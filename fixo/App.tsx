@@ -118,7 +118,7 @@ function Router() {
           case 'EP': return <ExpertProfileScreen />;
           case 'CP': return <ClientProfileScreen />;
           case 'LEGAL': return <LegalScreen key={route.doc} doc={route.doc} />;
-          case 'AUTH': return <AuthScreen onClose={back} onDone={() => reset({ name: 'C1' })} />;
+          case 'AUTH': return <AuthScreen signup={route.signup} onClose={back} onDone={() => (route.thenBack ? back() : reset({ name: 'C1' }))} />;
           case 'SIGN': return <SignQuote requestId={route.requestId} />;
           case 'PRO': return <ProScreen />;
           case 'PRO_CONTACT': return <ProContactScreen />;

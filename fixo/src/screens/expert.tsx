@@ -183,7 +183,7 @@ export function E1Queue() {
   return (
     <Screen title="Demandes">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <P muted>{pending.length} demande(s) en attente</P>
+        <P muted>{pending.length ? `${pending.length} demande${pending.length > 1 ? 's' : ''} en attente` : 'Aucune demande en attente'}</P>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           {loading ? <ActivityIndicator size="small" color={C.primary} style={{ marginRight: 8 }} /> : null}
           <Pressable onPress={() => refresh().catch(() => undefined)} hitSlop={8} style={{ marginRight: 10 }} accessibilityLabel="Actualiser">

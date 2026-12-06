@@ -58,7 +58,7 @@ export function ProApplyScreen({ renewal }: { renewal?: boolean }) {
     return (
       <Screen title={title}>
         <ArtisanPitch />
-        <GuestCard text="Créez d’abord votre compte (ou connectez-vous), puis revenez ici pour envoyer votre candidature." onPress={() => push({ name: 'AUTH' })} />
+        <GuestCard text="Créez votre compte en 30 secondes : vous revenez ici pour terminer votre inscription." onPress={() => push({ name: 'AUTH', signup: true, thenBack: true })} label="Créer mon compte" />
       </Screen>
     );
   }

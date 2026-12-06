@@ -25,7 +25,7 @@ export type Route =
   | { name: 'EP' }
   | { name: 'CP' }
   | { name: 'LEGAL'; doc: 'mentions' | 'privacy' | 'terms' }
-  | { name: 'AUTH' }
+  | { name: 'AUTH'; signup?: boolean; thenBack?: boolean }
   | { name: 'PRO' }
   | { name: 'PRO_CONTACT' }
   /** Candidature artisan (inscription) ou renouvellement de l'attestation RC Pro. */
