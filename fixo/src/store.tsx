@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { Annotation, CLIENT, CallShared, Capture, CategoryId, ClientProfile, EMPTY_CALL, EXPERT, ExpertProfile, ProStatus, Request } from './data';
@@ -193,13 +194,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
     // Le jeton doit être connu du temps réel AVANT l'abonnement, sinon la RLS masque les événements.
     if (session?.access_token) supabase.realtime.setAuth(session.access_token);
-    const channel = supabase
-      .channel(`requests-${me}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, later)
-      .subscribe();
+    let channel: ReturnType<typeof supabase.channel> | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let closed = false;
+    const connect = () => {
+      if (closed) return;
+      const old = channel;
+      channel = undefined;
+      if (old) supabase.removeChannel(old);
+      const mine = supabase
+        .channel(`requests-${me}-${Date.now()}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, later)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, later)
+        .subscribe((status) => {
+          // Connexion perdue : on se réabonne et on recharge (les événements manqués sont rattrapés).
+          // (on ignore les canaux déjà remplacés, sinon leur fermeture relancerait une boucle)
+          if (channel !== mine || closed) return;
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            if (retry) clearTimeout(retry);
+            retry = setTimeout(() => {
+              later();
+              connect();
+            }, 3000);
+          }
+        });
+      channel = mine;
+    };
+    connect();
+    // Retour au premier plan : rechargement immédiat.
+    const app = AppState.addEventListener('change', (s) => {
+      if (s === 'active') later();
+    });
     return () => {
+      closed = true;
       if (timer) clearTimeout(timer);
-      supabase.removeChannel(channel);
+      if (retry) clearTimeout(retry);
+      app.remove();
+      if (channel) supabase.removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, refresh]);

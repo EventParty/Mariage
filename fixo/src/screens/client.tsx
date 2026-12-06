@@ -915,6 +915,14 @@ export function C10Report({ requestId }: { requestId: string }) {
   const captures = useCaptures(useRequest(requestId));
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  // Filet de sécurité : le temps réel peut décrocher (réseau, visio, mise en veille).
+  // Tant que le compte rendu n'est pas là, on recharge toutes les 5 secondes.
+  const waiting = !!r && !r.report && !['annulée', 'remboursée'].includes(r.status);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => refresh().catch(() => undefined), 5000);
+    return () => clearInterval(t);
+  }, [waiting, refresh]);
   if (!r) return null;
   const rep = r.report;
   const downloadPdf = async () => {
