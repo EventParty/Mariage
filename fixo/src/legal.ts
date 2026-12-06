@@ -20,7 +20,7 @@ export const COMPANY = {
   vat: 'FR76 914 026 430',
   director: 'Alexandre Lemerle',
   email: 'support@mariageparty.com',
-  phone: '[téléphone À COMPLÉTER]',
+  phone: '06 88 81 06 57',
   insurer: '[assureur RC professionnelle + n° de contrat À COMPLÉTER]',
   mediator: '[médiateur de la consommation : nom, site, adresse À COMPLÉTER]',
   dpoEmail: 'support@mariageparty.com',

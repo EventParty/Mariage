@@ -61,7 +61,7 @@ Responsable du traitement : EVENT PARTY (marques Mariage Party et Dépanéo), SA
 
 ## 4. À faire avant le lancement (non technique)
 
-- [ ] **Compléter `COMPANY`** dans `src/legal.ts` : éditeur repris de mariageparty.com (EVENT PARTY, SARL, SIRET, RCS, TVA, adresse, responsable de la publication). Restent à renseigner le **téléphone** (obligatoire au titre de la LCEN), l'**assureur RC Pro** et le **médiateur**.
+- [ ] **Compléter `COMPANY`** dans `src/legal.ts` : éditeur repris de mariageparty.com (EVENT PARTY, SARL, SIRET, RCS, TVA, adresse, responsable de la publication). Restent à renseigner l'**assureur RC Pro** et le **médiateur**.
 - [ ] **Faire relire** les mentions légales, la politique de confidentialité et les CGU/CGV par un juriste, en particulier la renonciation au droit de rétractation (art. L.221-28) et les remboursements.
 - [ ] **Adhérer à un médiateur de la consommation** (obligatoire pour la vente aux particuliers) et l'indiquer.
 - [ ] **Accepter les accords de traitement (DPA)** des sous-traitants : Supabase (dashboard, puis Legal Documents), LiveKit, Expo et, plus tard, Stripe.
