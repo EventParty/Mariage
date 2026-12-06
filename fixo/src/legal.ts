@@ -19,11 +19,11 @@ export const COMPANY = {
   siret: '914 026 430 00019',
   vat: 'FR76 914 026 430',
   director: 'Alexandre Lemerle',
-  email: 'support@mariageparty.com',
+  email: 'support@bornesandco.fr',
   phone: '06 88 81 06 57',
   insurer: '[assureur RC professionnelle + n° de contrat À COMPLÉTER]',
   mediator: '[médiateur de la consommation : nom, site, adresse À COMPLÉTER]',
-  dpoEmail: 'support@mariageparty.com',
+  dpoEmail: 'support@bornesandco.fr',
 };
 
 /** Délais de conservation affichés dans la politique (et appliqués par la purge automatique des photos). */

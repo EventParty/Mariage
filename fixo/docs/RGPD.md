@@ -57,7 +57,7 @@
 | Avis | Qualité du service | Intérêt légitime | Clients | Note, commentaire | Expert | Durée du compte | — |
 | Mises à jour de l'app | Fonctionnement technique | Intérêt légitime | Tous | Données techniques de l'appareil (aucune donnée de compte) | Expo (650 Industries) | Selon Expo | États-Unis : Data Privacy Framework |
 
-Responsable du traitement : EVENT PARTY (marques Mariage Party et Dépanéo), SARL au capital de 1 €, RCS Nantes 914 026 430 (SIRET 914 026 430 00019, TVA FR76 914 026 430), 27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, responsable de la publication Alexandre Lemerle, contact support@mariageparty.com. Infos dans `src/legal.ts` (`COMPANY`).
+Responsable du traitement : EVENT PARTY (marques Mariage Party et Dépanéo), SARL au capital de 1 €, RCS Nantes 914 026 430 (SIRET 914 026 430 00019, TVA FR76 914 026 430), 27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, responsable de la publication Alexandre Lemerle, contact support@bornesandco.fr. Infos dans `src/legal.ts` (`COMPANY`).
 
 ## 4. À faire avant le lancement (non technique)
 
