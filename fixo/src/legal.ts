@@ -13,7 +13,7 @@ export const COMPANY = {
   brand: 'Dépanéo',
   legalName: 'EVENT PARTY',
   form: 'SARL',
-  capital: '[capital social À COMPLÉTER]',
+  capital: '1 €',
   address: '27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, France',
   rcs: 'au RCS de Nantes sous le n° 914 026 430',
   siret: '914 026 430 00019',
