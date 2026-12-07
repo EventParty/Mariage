@@ -270,4 +270,17 @@ expect_ok  "l'administrateur valide Marc" as $X "select review_pro_application((
 expect_eq  "intervenant validé : disponible d'office" t Q -c "select available from profiles where id='$M'"
 expect_eq  "déconnexion : jeton supprimé" 0 bash -c "$(declare -f Q as); D=$D; as $P \"select unregister_push_token('$TL')\" >/dev/null; Q -c \"select count(*) from push_tokens where token='$TL'\""
 
+echo "--- Salle d'attente : repli en créneau"
+RW=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','bricolage','meuble','Monter une commode') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RW')" >/dev/null
+SR "select count(*) from claim_push_batch()" >/dev/null
+expect_err "B ne peut pas déplacer la demande de A" as $B "select reschedule_waiting_request('$RW', now()+interval '1 day')"
+expect_err "créneau trop proche refusé" as $A "select reschedule_waiting_request('$RW', now()+interval '5 minutes')"
+expect_ok  "A transforme sa demande en créneau" as $A "select reschedule_waiting_request('$RW', now()+interval '1 day')"
+expect_eq  "demande en créneau, toujours libre et payée" "later|en_attente|" Q -c "select slot_kind||'|'||status||'|'||coalesce(expert_id::text,'') from requests where id='$RW'"
+expect_eq  "Paul, indisponible, est prévenu du créneau" "$TP" SR "select string_agg(token, ',') from claim_push_batch()"
+expect_ok  "Lucie prend la demande" as $L "update requests set status='en_visio', expert_id='$L' where id='$RW'"
+expect_err "déjà prise : plus de changement de créneau" as $A "select reschedule_waiting_request('$RW', now()+interval '2 days')"
+expect_err "A ne peut toujours pas modifier le créneau directement" as $A "update requests set slot_at=now()+interval '3 days' where id='$RW'"
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

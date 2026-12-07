@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, ScrollView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
@@ -786,6 +786,10 @@ export function PrepCall() {
 
 /* C8 — Salle d'attente : estimation qui avance, puis « Alex est prêt » (+ notification locale). */
 const ETA_SECONDS = 180;
+/** Personne n'a pris la visio au bout de ce délai (depuis la demande) : on propose un créneau ou l'annulation. */
+const FALLBACK_SECONDS = 300;
+/** « Continuer d'attendre » : la proposition revient après ce délai. */
+const SNOOZE_SECONDS = 300;
 /** Notifications déjà programmées par demande (évite les doublons si on revient sur l'écran). */
 const scheduledReady = new Map<string, string | null>();
 
@@ -852,6 +856,39 @@ export function C8Waiting() {
     return () => clearInterval(t);
   }, [waitingLive, refresh]);
 
+  // Repli : personne n'a pris la visio immédiate au bout de 5 minutes.
+  const [snoozeUntil, setSnoozeUntil] = useState(0);
+  const [slotPicker, setSlotPicker] = useState(false);
+  const elapsed = (now - startedAt) / 1000;
+  const unclaimed = !!r && instant && !r.expertId && ['payée', 'en attente'].includes(r.status);
+  const fallback = unclaimed && !ready && elapsed >= FALLBACK_SECONDS && now >= snoozeUntil;
+  const toSlot = async (at: string) => {
+    if (!r) return;
+    setSlotPicker(false);
+    setBusy(true);
+    const ok = await attempt(async () => {
+      await api.rescheduleWaitingRequest(r.id, at);
+      await refresh();
+    }, (m) => Alert.alert('Créneau impossible', m));
+    setBusy(false);
+    if (ok) cancelNotification(scheduledReady.get(r.id));
+  };
+  const askCancel = () =>
+    Alert.alert('Annuler la demande ?', 'Vous ne payez rien : l’empreinte bancaire est libérée.', [
+      { text: 'Non', style: 'cancel' },
+      {
+        text: 'Annuler la demande',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          const ok = await attempt(() => api.cancelRequest(r!.id), (m) => Alert.alert('Erreur', m));
+          if (ok) cancelNotification(scheduledReady.get(r!.id));
+          setBusy(false);
+          if (ok) reset({ name: 'C1' });
+        },
+      },
+    ]);
+
   // L'intervenant a lancé la visio : on y entre tout de suite (une fois par demande).
   useEffect(() => {
     if (!realReady || !r || autoJoined.has(r.id)) return;
@@ -870,7 +907,9 @@ export function C8Waiting() {
         ? `Visio prévue ${r.slot.kind === 'later' ? r.slot.label : ''}`
         : remaining > 0
           ? `${expert.name} arrive dans ~${Math.max(1, Math.ceil(remaining / 60))} min`
-          : `${expert.name} arrive d’un instant à l’autre`;
+          : fallback
+            ? 'Les intervenants sont tous occupés'
+            : `${expert.name} arrive d’un instant à l’autre`;
   const cancellable = r && ['payée', 'en attente'].includes(r.status);
   const ended = r && !isLive(r);
   return (
@@ -923,6 +962,19 @@ export function C8Waiting() {
           </View>
         ) : null}
       </View>
+      {fallback ? (
+        <Card style={st.fallbackCard}>
+          <H2>Personne n’a encore répondu</H2>
+          <P muted>Vous ne payez rien tant que la visio n’a pas eu lieu. Que préférez-vous ?</P>
+          <Gap h={10} />
+          <Btn label="Choisir un créneau" disabled={busy} onPress={() => setSlotPicker(true)} />
+          <Gap h={8} />
+          <Btn label="Attendre encore 5 min" variant="secondary" disabled={busy} onPress={() => setSnoozeUntil(Date.now() + SNOOZE_SECONDS * 1000)} />
+          <Gap h={8} />
+          <Btn label="Annuler sans frais" variant="ghost" disabled={busy} onPress={askCancel} />
+        </Card>
+      ) : null}
+      <SlotPickerModal visible={slotPicker} onPick={toSlot} onClose={() => setSlotPicker(false)} />
       <Card>
         <H2>Pour bien filmer</H2>
         <P>• La caméra arrière s’ouvre par défaut : montrez l’appareil, pas votre visage.</P>
@@ -930,30 +982,34 @@ export function C8Waiting() {
         <P>• Approchez-vous des étiquettes, voyants et codes d’erreur.</P>
         <P>• Ne touchez rien tant que l’intervenant ne vous l’a pas demandé.</P>
       </Card>
-      {cancellable ? (
-        <Btn
-          label={busy ? 'Annulation…' : 'Annuler ma demande'}
-          variant="ghost"
-          disabled={busy}
-          onPress={() =>
-            Alert.alert('Annuler la demande ?', 'L’empreinte bancaire sera libérée.', [
-              { text: 'Non', style: 'cancel' },
-              {
-                text: 'Annuler la demande',
-                style: 'destructive',
-                onPress: async () => {
-                  setBusy(true);
-                  const ok = await attempt(() => api.cancelRequest(r!.id), (m) => Alert.alert('Erreur', m));
-                  if (ok) cancelNotification(scheduledReady.get(r!.id));
-                  setBusy(false);
-                  if (ok) reset({ name: 'C1' });
-                },
-              },
-            ])
-          }
-        />
+      {cancellable && !fallback ? (
+        <Btn label={busy ? 'Annulation…' : 'Annuler ma demande'} variant="ghost" disabled={busy} onPress={askCancel} />
       ) : null}
     </Screen>
+  );
+}
+
+/** Choix d'un créneau depuis la salle d'attente (repli quand personne n'a répondu). */
+function SlotPickerModal({ visible, onPick, onClose }: { visible: boolean; onPick: (at: string) => void; onClose: () => void }) {
+  const slots = useMemo(() => (visible ? upcomingSlots(6) : []), [visible]);
+  const [sel, setSel] = useState<string>();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={st.modalBackdrop}>
+        <View style={st.modalCard}>
+          <Text style={st.modalTitle}>Choisir un créneau</Text>
+          <P muted>Votre paiement est conservé. Un intervenant vous rejoindra en visio à l’heure choisie.</P>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>
+            {slots.map((l) => (
+              <Chip key={l.at} label={l.label} selected={sel === l.at} onPress={() => setSel(l.at)} />
+            ))}
+          </View>
+          <Gap />
+          <Btn label="Valider ce créneau" disabled={!sel} onPress={() => sel && onPick(sel)} />
+          <Btn label="Annuler" variant="ghost" onPress={onClose} />
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -1296,6 +1352,7 @@ export function C11Rating({ requestId }: { requestId?: string }) {
 }
 
 const st = StyleSheet.create({
+  fallbackCard: { borderColor: '#FDBA74', borderWidth: 1, backgroundColor: '#FFF7ED' },
   hero: { backgroundColor: C.primary, borderRadius: 20, padding: 20 },
   heroKicker: { color: '#BFD3FF', fontWeight: '700', textTransform: 'uppercase', fontSize: 12, letterSpacing: 1 },
   heroTitle: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 6, lineHeight: 30 },

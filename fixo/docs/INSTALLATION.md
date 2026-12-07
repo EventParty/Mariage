@@ -44,6 +44,7 @@ Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer 
 | 7 | `20261206000000_issues.sql` | « Problème réglé ? » et « Signaler un problème » après la visio | conseillé |
 | 8 | `20261207000000_providers.sql` | Nouveaux métiers, particuliers bricoleurs, une demande = un intervenant, coordonnées client protégées. **Puis redéployer la fonction `livekit-token`.** | oui |
 | 9 | `20261208000000_push.sql` | Notifications push : nouvelle demande → intervenants de la catégorie ; visio lancée → client. **Puis créer la fonction `notify` (« Verify JWT » désactivé).** | oui |
+| 10 | `20261209000000_waiting_fallback.sql` | Salle d'attente : passage en créneau quand personne n'a répondu au bout de 5 min. | oui |
 
 ### 3b. Réglages d'authentification
 

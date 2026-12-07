@@ -802,6 +802,9 @@ export function errorMessage(e: unknown): string {
   if (/User already registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
   if (/Password should be at least/i.test(m)) return 'Le mot de passe doit contenir au moins 6 caractères.';
   if (/Vérification Pro requise/i.test(m)) return 'Votre attestation RC Pro est expirée ou pas encore validée : renvoyez-la depuis Mon profil pour accepter les demandes en électricité, VMC, borne ou chauffage.';
+  if (/déjà prise par un intervenant/i.test(m)) return 'Un intervenant vient de prendre votre demande : la visio va s’ouvrir.';
+  if (/reschedule_waiting_request/i.test(m)) return 'Le passage en créneau n’est pas encore installé sur le serveur (script SQL 10).';
+  if (/Créneau invalide/i.test(m)) return 'Choisissez un créneau dans au moins 30 minutes.';
   if (/déjà prise par un autre intervenant/i.test(m)) return 'Un autre intervenant vient de prendre cette demande.';
   if (/Catégorie réservée aux pros/i.test(m)) return 'Électricité, VMC, bornes et chauffage sont réservés aux pros vérifiés.';
   if (/request_issues_one_open/i.test(m)) return 'Un signalement est déjà en cours pour cette demande.';
@@ -827,4 +830,11 @@ export async function unregisterPushToken(token: string) {
 /** Réveille l'envoi des notifications (doublon de sécurité du réveil par la base ; sans effet si la file est vide). */
 export function kickNotify() {
   supabase.functions.invoke('notify', { body: {} }).catch(() => undefined);
+}
+
+/** Salle d'attente : personne n'a pris la visio immédiate → la demande devient un créneau (script SQL 10). */
+export async function rescheduleWaitingRequest(id: string, at: string) {
+  const { error } = await supabase.rpc('reschedule_waiting_request', { rid: id, at });
+  if (error) throw error;
+  kickNotify();
 }
