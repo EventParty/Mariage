@@ -382,7 +382,7 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
           <Pressable onPress={() => setCertify((v) => !v)} style={st.checkRow} accessibilityRole="checkbox" accessibilityState={{ checked: certify }}>
             <Ionicons name={certify ? 'checkbox' : 'square-outline'} size={24} color={certify ? C.primary : C.muted} />
             <Text style={st.checkText}>
-              Je n’interviens que dans mes compétences et je n’oriente jamais un client vers des travaux dangereux (électricité, gaz). Si cette activité devient régulière, je me déclare (micro-entreprise) et je déclare mes revenus.
+              Je n’interviens que dans mes compétences, je n’indique que des gestes sans danger et je n’oriente jamais un client vers des travaux dangereux (électricité, gaz). Je réponds seul de mes conseils (voir « Engagements des intervenants » dans les conditions générales). Si cette activité devient régulière, je me déclare (micro-entreprise) et je déclare mes revenus.
             </Text>
           </Pressable>
         </>
@@ -448,7 +448,7 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
       <Pressable onPress={() => setCertify((v) => !v)} style={st.checkRow} accessibilityRole="checkbox" accessibilityState={{ checked: certify }}>
         <Ionicons name={certify ? 'checkbox' : 'square-outline'} size={24} color={certify ? C.primary : C.muted} />
         <Text style={st.checkText}>
-          Je certifie que ces documents sont authentiques et à jour. Un document faux ou périmé entraîne la suppression de mon compte artisan.
+          Je certifie que ces documents sont authentiques et à jour, et j’accepte les « Engagements des intervenants » des conditions générales (je réponds seul de mes conseils, devis et travaux). Un document faux ou périmé entraîne la suppression de mon compte artisan.
         </Text>
       </Pressable>
       </>

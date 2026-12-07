@@ -3,7 +3,7 @@
 // Toute modification de fond des CGU ou de la politique : changer LEGAL_VERSION (les utilisateurs
 // acceptent une version datée, enregistrée dans profiles.terms_version).
 
-export const LEGAL_VERSION = '2026-12-08';
+export const LEGAL_VERSION = '2026-12-09';
 
 // Éditeur : EVENT PARTY (mêmes informations que mariageparty.com, Mariage Party étant aussi une marque d'Event Party).
 // Source : mentions légales de mariageparty.com + annuaire officiel des entreprises (6 déc. 2026) :
@@ -21,7 +21,8 @@ export const COMPANY = {
   director: 'Alexandre Lemerle',
   email: 'support@bornesandco.fr',
   phone: '06 88 81 06 57',
-  insurer: '[assureur RC professionnelle + n° de contrat À COMPLÉTER]',
+  /** Assureur RC Pro d'EVENT PARTY (facultatif légalement pour cette activité) : null = pas de mention. */
+  insurer: null as string | null,
   mediator: '[médiateur de la consommation : nom, site, adresse À COMPLÉTER]',
   dpoEmail: 'support@bornesandco.fr',
 };
@@ -75,7 +76,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
       {
         title: 'Activité',
         body: [
-          `${c.brand} met en relation des particuliers avec un artisan qualifié pour un diagnostic en visioconférence. Assurance responsabilité civile professionnelle : ${c.insurer}.`,
+          `${c.brand} est une plateforme en ligne qui met en relation des particuliers avec des intervenants (artisans vérifiés ou particuliers bricoleurs) pour un diagnostic en visioconférence.${c.insurer ? ` Assurance responsabilité civile professionnelle : ${c.insurer}.` : ''}`,
         ],
       },
       {
@@ -86,7 +87,6 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         title: 'Médiation de la consommation',
         body: [
           `Conformément aux articles L.611-1 et suivants du Code de la consommation, en cas de litige non résolu avec notre service client, vous pouvez recourir gratuitement au médiateur : ${c.mediator}.`,
-          'Plateforme européenne de règlement en ligne des litiges : https://ec.europa.eu/consumers/odr.',
         ],
       },
     ],
@@ -167,7 +167,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
       {
         title: 'Objet',
         body: [
-          `Les présentes conditions régissent l’utilisation de l’application ${c.brand} et la vente de diagnostics en visioconférence par ${c.legalName}. Créer un compte implique de les accepter.`,
+          `Les présentes conditions régissent l’utilisation de l’application ${c.brand}, éditée par ${c.legalName}, qui met en relation des clients et des intervenants pour des diagnostics en visioconférence, et le paiement de ces visios. Créer un compte, comme client ou comme intervenant, implique de les accepter.`,
         ],
       },
       {
@@ -176,15 +176,32 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
           'Le client décrit une panne (électricité, VMC, borne de recharge, plomberie, menuiserie, bricolage, électroménager), paie une visio de 15 minutes, puis échange en vidéo avec un intervenant qui donne un diagnostic, des gestes simples et, si nécessaire, un devis d’intervention.',
           `Les intervenants sont soit des artisans vérifiés (SIRET contrôlé et assurance responsabilité civile professionnelle à jour, badge « Pro vérifié »), soit des particuliers bricoleurs ayant déclaré leurs compétences (mention « Particulier »). L’électricité, le gaz, la VMC et les bornes de recharge sont réservés aux artisans vérifiés. Un particulier n’émet pas de devis professionnel et n’intervient pas à domicile par l’intermédiaire de ${c.brand}.`,
           `${c.brand} agit comme intermédiaire : la demande est proposée aux intervenants compétents et le premier qui accepte réalise la visio.`,
-          'Le diagnostic à distance est une aide à la décision : il ne remplace pas une intervention sur place quand celle-ci est nécessaire.',
+        ],
+      },
+      {
+        title: 'Rôle de Dépanéo',
+        body: [
+          `${c.legalName} exploite une plateforme de mise en relation au sens de l’article L.111-7 du Code de la consommation. Elle fournit l’application, la visio, la sélection des intervenants et l’encaissement du prix.`,
+          'Le diagnostic, les conseils et les gestes indiqués pendant la visio sont donnés par l’intervenant, sous sa propre responsabilité. Les travaux éventuels font l’objet d’un contrat distinct entre le client et l’artisan : Dépanéo n’y est pas partie.',
+          'Avant d’ouvrir un compte intervenant, Dépanéo contrôle le SIRET et l’attestation d’assurance des artisans, et recueille l’engagement des particuliers sur leurs compétences. Ces contrôles portent sur les documents fournis : ils ne garantissent pas la qualité de chaque conseil.',
+          'Lorsque l’intervenant est un particulier, il n’agit pas en tant que professionnel : les règles du Code de la consommation qui s’appliquent entre un professionnel et un consommateur ne s’appliquent pas à votre relation avec lui (elles continuent de s’appliquer à votre relation avec Dépanéo).',
+        ],
+      },
+      {
+        title: 'Le diagnostic à distance',
+        body: [
+          'Le diagnostic repose uniquement sur ce que le client montre et décrit. C’est une aide à la décision, sans garantie de résultat : il ne remplace pas une intervention sur place quand celle-ci est nécessaire.',
+          'Le client reste libre de réaliser ou non un geste indiqué. En cas de doute, il ne fait rien et fait appel à un professionnel sur place.',
+          'L’intervenant peut refuser ou interrompre une visio s’il estime la situation dangereuse ou hors de ses compétences. Le client est alors remboursé.',
         ],
       },
       {
         title: 'Règles de sécurité (obligatoires)',
         body: [
-          'Pendant la visio, le client ne doit jamais ouvrir un tableau électrique ou une boîte de dérivation, ni toucher un conducteur, ni intervenir sans avoir coupé le disjoncteur général à la demande de l’expert.',
-          'Sur une borne de recharge, seuls le réarmement et la lecture de l’affichage sont autorisés.',
-          'En cas d’odeur de brûlé, de fumée ou d’étincelles : coupez le courant et appelez le 18 ou le 112. Aucune visio n’est proposée dans ce cas.',
+          'Le client ne fait que les gestes indiqués par l’intervenant, sans prendre de risque : pas d’escabeau instable, pas d’outil électrique, pas de démontage.',
+          'Électricité : ne jamais ouvrir un tableau électrique ou une boîte de dérivation, ni toucher un conducteur, ni intervenir sans avoir coupé le disjoncteur général à la demande de l’intervenant. Sur une borne de recharge, seuls le réarmement et la lecture de l’affichage sont autorisés.',
+          'Eau : en cas de fuite, couper l’arrivée d’eau générale avant tout geste.',
+          'En cas d’odeur de brûlé, de gaz, de fumée ou d’étincelles : quitter la pièce, couper le courant si c’est possible sans danger, et appeler le 18 ou le 112. Aucune visio n’est proposée dans ce cas.',
           'Le client accepte expressément ces règles avant chaque paiement.',
         ],
       },
@@ -192,24 +209,35 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         title: 'Prix et paiement',
         body: [
           'Le prix de la visio est affiché TTC avant le paiement. Une empreinte bancaire est réalisée avant l’appel, le débit intervient après l’appel.',
-          'La visio est remboursée si le problème n’est pas réglé, s’il faut un déplacement, ou si le client signe le devis proposé.',
+          'La visio est remboursée si le problème n’est pas réglé, s’il faut un déplacement, si le client signe le devis proposé, ou si aucun intervenant n’a pu la réaliser.',
         ],
       },
       {
         title: 'Droit de rétractation',
         body: [
           'Conformément à l’article L.221-28 du Code de la consommation, le client qui demande l’exécution immédiate de la visio et renonce expressément à son droit de rétractation ne peut plus l’exercer une fois la visio pleinement exécutée. Cette renonciation est recueillie avant chaque paiement.',
-          'Pour un créneau réservé plus tard, le client peut annuler sans frais tant que l’expert n’a pas lancé la visio.',
+          'Pour un créneau réservé plus tard, le client peut annuler sans frais tant que l’intervenant n’a pas lancé la visio.',
         ],
       },
       {
         title: 'Devis et intervention',
-        body: ['Le devis éventuel est émis par l’artisan. Il n’engage le client qu’après sa signature. L’intervention fait l’objet d’un contrat distinct.'],
+        body: ['Le devis éventuel est émis par l’artisan, en son nom. Il n’engage le client qu’après sa signature. L’intervention fait l’objet d’un contrat distinct entre le client et l’artisan, qui en assume seul l’exécution et les garanties (dont la garantie décennale le cas échéant).'],
       },
       {
         title: 'Responsabilité',
         body: [
-          `${c.legalName} est assurée en responsabilité civile professionnelle (${c.insurer}). Elle ne saurait être tenue responsable des conséquences d’un geste réalisé par le client en violation des règles de sécurité ci-dessus.`,
+          `${c.legalName} est responsable du bon fonctionnement de la plateforme (mise en relation, visio, paiement, protection des données) et met en œuvre les moyens raisonnables pour l’assurer.${c.insurer ? ` Elle est assurée en responsabilité civile professionnelle (${c.insurer}).` : ''}`,
+          `${c.legalName} n’est pas responsable : des conséquences d’un geste réalisé en violation des règles de sécurité ou au-delà des indications de l’intervenant ; du contenu des conseils donnés par l’intervenant, qui en répond ; des travaux réalisés après la visio ; d’une coupure due au réseau ou au matériel du client ; d’un cas de force majeure.`,
+          'Ces limites ne privent pas le client des droits que lui accorde la loi : la responsabilité de Dépanéo reste entière en cas de dommage corporel causé par sa faute, de faute lourde ou intentionnelle, et pour les garanties légales dues au consommateur.',
+        ],
+      },
+      {
+        title: 'Engagements des intervenants',
+        body: [
+          'L’intervenant donne des informations exactes sur son identité, ses compétences et, pour un artisan, son entreprise et son assurance, qu’il maintient à jour.',
+          'Il n’intervient que dans ses compétences, n’indique que des gestes sans danger pour un non-professionnel, rappelle les règles de sécurité et arrête la visio dès qu’une situation dépasse ce cadre.',
+          'Il répond seul de ses conseils, de ses devis et de ses travaux, et garantit Dépanéo contre toute réclamation qui résulterait d’un manquement à ces engagements.',
+          'Un particulier bricoleur n’exerce pas à titre professionnel par l’intermédiaire de Dépanéo ; il déclare lui-même ses revenus. Un manquement entraîne la suspension du compte intervenant.',
         ],
       },
       {
