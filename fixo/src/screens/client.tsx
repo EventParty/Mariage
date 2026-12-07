@@ -789,8 +789,11 @@ const ETA_SECONDS = 180;
 /** Notifications déjà programmées par demande (évite les doublons si on revient sur l'écran). */
 const scheduledReady = new Map<string, string | null>();
 
+/** Demandes dont la visio a déjà été ouverte automatiquement (évite de la rouvrir au retour sur C8). */
+const autoJoined = new Set<string>();
+
 export function C8Waiting() {
-  const { push, activeId, reset } = useStore();
+  const { push, activeId, reset, refresh } = useStore();
   const r = useRequest(activeId);
   const expert = useRequestExpert(r);
   const [busy, setBusy] = useState(false);
@@ -840,12 +843,29 @@ export function C8Waiting() {
     push({ name: 'C9' });
   };
 
+  // Filet de sécurité : le temps réel peut décrocher (veille, réseau). Tant que l'intervenant
+  // n'a pas lancé la visio, on recharge toutes les 3 secondes.
+  const waitingLive = !!r && instant && isLive(r) && !realReady;
+  useEffect(() => {
+    if (!waitingLive) return;
+    const t = setInterval(() => refresh().catch(() => undefined), 3000);
+    return () => clearInterval(t);
+  }, [waitingLive, refresh]);
+
+  // L'intervenant a lancé la visio : on y entre tout de suite (une fois par demande).
+  useEffect(() => {
+    if (!realReady || !r || autoJoined.has(r.id)) return;
+    autoJoined.add(r.id);
+    join();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [realReady, r?.id]);
+
   const mm = String(Math.floor(remaining / 60)).padStart(2, '0');
   const ss = String(remaining % 60).padStart(2, '0');
   const label = !r
     ? 'Chargement…'
     : ready
-      ? `${expert.name} est prêt`
+      ? `${expert.name} vous attend`
       : !instant
         ? `Visio prévue ${r.slot.kind === 'later' ? r.slot.label : ''}`
         : remaining > 0
