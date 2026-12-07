@@ -3,7 +3,7 @@
 // Toute modification de fond des CGU ou de la politique : changer LEGAL_VERSION (les utilisateurs
 // acceptent une version datée, enregistrée dans profiles.terms_version).
 
-export const LEGAL_VERSION = '2026-12-07';
+export const LEGAL_VERSION = '2026-12-08';
 
 // Éditeur : EVENT PARTY (mêmes informations que mariageparty.com, Mariage Party étant aussi une marque d'Event Party).
 // Source : mentions légales de mariageparty.com + annuaire officiel des entreprises (6 déc. 2026) :
@@ -69,7 +69,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         body: [
           'Données et comptes : Supabase Inc., 970 Toa Payoh North #07-04, Singapour 318992 — données hébergées dans l’Union européenne [région du projet À VÉRIFIER dans le dashboard Supabase].',
           'Visioconférence : LiveKit Inc., 2261 Market Street #4925, San Francisco, CA 94114, États-Unis.',
-          'Mises à jour de l’application : 650 Industries Inc. (Expo), Palo Alto, Californie, États-Unis.',
+          'Mises à jour de l’application et envoi des notifications : 650 Industries Inc. (Expo), Palo Alto, Californie, États-Unis.',
         ],
       },
       {
@@ -108,6 +108,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
           'Demandes : catégorie, symptôme, précisions, texte libre, jusqu’à 3 photos, créneau choisi.',
           'Visio : horaires et durée de l’appel. Le son et l’image transitent en direct et ne sont jamais enregistrés.',
           'Suite de la visio : compte rendu, devis, note et commentaire.',
+          'Notifications (si vous les autorisez) : identifiant technique de votre téléphone, supprimé à la déconnexion. Les messages ne contiennent ni nom ni adresse : seulement le domaine, le problème et le créneau.',
           'Paiement : statut et montant de l’empreinte bancaire. Les numéros de carte sont traités uniquement par notre prestataire de paiement, jamais par Dépanéo.',
           'Aucun traceur publicitaire, aucun cookie, aucune mesure d’audience n’est utilisé dans l’application.',
         ],
@@ -125,7 +126,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         title: 'Destinataires',
         body: [
           'L’expert qui traite votre demande (vos coordonnées lui servent à préparer la visio et un éventuel déplacement).',
-          'Nos sous-traitants techniques : Supabase (hébergement des données), LiveKit (transport de la visio), Expo (mises à jour de l’application), prestataire de paiement. Ils agissent sur nos instructions et sont liés par un accord de traitement des données.',
+          'Nos sous-traitants techniques : Supabase (hébergement des données), LiveKit (transport de la visio), Expo (mises à jour de l’application, notifications), prestataire de paiement. Ils agissent sur nos instructions et sont liés par un accord de traitement des données.',
           'Certains sous-traitants sont établis aux États-Unis : les transferts sont encadrés par le Data Privacy Framework UE–États-Unis ou par les clauses contractuelles types de la Commission européenne.',
           'Vos données ne sont jamais vendues ni utilisées à des fins publicitaires.',
         ],

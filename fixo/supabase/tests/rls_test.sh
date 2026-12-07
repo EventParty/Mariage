@@ -230,4 +230,44 @@ expect_err "un particulier n'envoie pas de devis" as $L "insert into quotes(requ
 expect_eq  "l'administrateur voit la demande et les coordonnées" "1|1" as $X "select (select count(*) from requests where id='$RB')||'|'||(select count(*) from request_contacts where request_id='$RB')"
 expect_eq  "Lucie ne lit pas le profil de Paul" 0 as $L "select count(*) from profiles where id='$P'"
 
+echo "--- Notifications push (file d'envoi, jetons)"
+TL='ExponentPushToken[lucie-111]'; TP='ExponentPushToken[paul-222]'; TA='ExponentPushToken[client-333]'
+SR() { Q -c "set role service_role; $*"; }
+SR "select count(*) from claim_push_batch()" >/dev/null   # vide la file des tests précédents
+expect_err "jeton au mauvais format refusé" as $L "select register_push_token('n-importe-quoi','ios')"
+expect_err "un visiteur ne peut pas enregistrer de jeton" Q -c "begin; set local role anon; select register_push_token('$TL','ios'); commit;"
+expect_ok  "Lucie, Paul et A enregistrent leur téléphone" bash -c "$(declare -f Q as); D=$D; as $L \"select register_push_token('$TL','ios')\" && as $P \"select register_push_token('$TP','android')\" && as $A \"select register_push_token('$TA','ios')\""
+expect_eq  "A ne lit pas les jetons" 0 as $A "select count(*) from push_tokens"
+expect_eq  "A ne lit pas la file d'envoi" 0 as $A "select count(*) from push_outbox"
+expect_err "A ne peut pas lire les envois" as $A "select * from claim_push_batch()"
+expect_err "un visiteur non plus" Q -c "begin; set local role anon; select * from claim_push_batch(); commit;"
+Q -c "update profiles set available=true where id in ('$L','$P')" >/dev/null
+RN=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','bricolage','meuble','Monter un lit') returning id" | grep -E '^[0-9a-f-]{36}$')
+expect_eq  "brouillon : aucune notification" 0 SR "select count(*) from push_outbox where request_id='$RN'"
+as $A "select simulate_payment('$RN')" >/dev/null
+expect_eq  "paiement → Lucie et Paul notifiés (pas A, pas Alex)" "$TL,$TP" SR "select string_agg(token, ',' order by token) from claim_push_batch()"
+expect_eq  "déjà envoyé : rien de plus" 0 SR "select count(*) from claim_push_batch()"
+expect_ok  "Lucie prend la demande" as $L "update requests set status='en_visio', expert_id='$L' where id='$RN'"
+expect_eq  "le client est prévenu" "$TA|Lucie vous attend, rejoignez la visio|expert-ready" SR "select token||'|'||body||'|'||(data->>'type') from claim_push_batch()"
+Q -c "update profiles set available=false where id='$P'" >/dev/null
+RN2=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label,slot_kind,slot_at) values('$A','bricolage','meuble','Poser une étagère','later','2026-12-09 13:00+00') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RN2')" >/dev/null
+expect_eq  "créneau : envoyé même aux indisponibles, heure de Paris" "$TL|« Poser une étagère » · créneau le 09/12 à 14h00. Touchez pour la prendre.,$TP|« Poser une étagère » · créneau le 09/12 à 14h00. Touchez pour la prendre." SR "select string_agg(token||'|'||body, ',' order by token) from claim_push_batch()"
+RN4=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','bricolage','meuble','Monter un bureau') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RN4')" >/dev/null
+expect_eq  "visio maintenant : l'intervenant indisponible n'est pas notifié" "$TL" SR "select string_agg(token, ',') from claim_push_batch()"
+RN3=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','bricolage','meuble','Monter une table') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RN3')" >/dev/null
+as $L "update requests set status='en_visio', expert_id='$L' where id='$RN3'" >/dev/null
+expect_eq  "demande déjà prise avant l'envoi : seul le client est notifié" "$TA" SR "select string_agg(token, ',') from claim_push_batch()"
+expect_ok  "rappel après la visio" as $L "update requests set status='terminee' where id='$RN3'; update requests set status='en_visio' where id='$RN3'"
+expect_eq  "…le client reçoit « vous rappelle »" "Lucie vous rappelle, rejoignez la visio" SR "select body from claim_push_batch()"
+expect_eq  "Paul ne peut pas supprimer le jeton de Lucie" 1 bash -c "$(declare -f Q as); D=$D; as $P \"select unregister_push_token('$TL')\" >/dev/null; Q -c \"select count(*) from push_tokens where token='$TL'\""
+expect_eq  "même téléphone, autre compte : le jeton suit le compte connecté" "$P" bash -c "$(declare -f Q as); D=$D; as $P \"select register_push_token('$TL','ios')\" >/dev/null; Q -c \"select user_id from push_tokens where token='$TL'\""
+M=$(Q -c "insert into auth.users(email,raw_user_meta_data) values('marc@test.fr','{\"full_name\":\"Marc\"}') returning id" | head -1)
+Q -c "insert into pro_applications(user_id,applicant_kind,full_name,trade,categories) values('$M','particulier','Marc','Bricoleur','{bricolage}')" >/dev/null
+expect_ok  "l'administrateur valide Marc" as $X "select review_pro_application((select id from pro_applications where user_id='$M'), true)"
+expect_eq  "intervenant validé : disponible d'office" t Q -c "select available from profiles where id='$M'"
+expect_eq  "déconnexion : jeton supprimé" 0 bash -c "$(declare -f Q as); D=$D; as $P \"select unregister_push_token('$TL')\" >/dev/null; Q -c \"select count(*) from push_tokens where token='$TL'\""
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

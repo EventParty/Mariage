@@ -43,6 +43,7 @@ Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer 
 | 6 | `20261205000000_pro_verification.sql` | Vérification des artisans (SIRET, attestation RC Pro, badge « Pro vérifié ») | oui |
 | 7 | `20261206000000_issues.sql` | « Problème réglé ? » et « Signaler un problème » après la visio | conseillé |
 | 8 | `20261207000000_providers.sql` | Nouveaux métiers, particuliers bricoleurs, une demande = un intervenant, coordonnées client protégées. **Puis redéployer la fonction `livekit-token`.** | oui |
+| 9 | `20261208000000_push.sql` | Notifications push : nouvelle demande → intervenants de la catégorie ; visio lancée → client. **Puis créer la fonction `notify` (« Verify JWT » désactivé).** | oui |
 
 ### 3b. Réglages d'authentification
 

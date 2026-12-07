@@ -525,12 +525,14 @@ export async function createRequest(me: string, n: NewRequest, contact: ClientPr
 
   const { error: e3 } = await supabase.rpc('simulate_payment', { rid: id });
   if (e3) throw e3;
+  kickNotify(); // prévenir les intervenants de la catégorie
   return id;
 }
 
 async function setStatus(id: string, status: Status, extra: Record<string, unknown> = {}) {
   const { error } = await supabase.from('requests').update({ status: TO_DB[status], ...extra }).eq('id', id);
   if (error) throw error;
+  if (status === 'en visio') kickNotify(); // rappel : prévenir le client
 }
 
 export const cancelRequest = (id: string) => setStatus(id, 'annulée');
@@ -546,6 +548,7 @@ export async function acceptAndStartVisio(id: string, expertId: string) {
     .select('id');
   if (error) throw error;
   if (!data?.length) throw new Error('Demande déjà prise par un autre intervenant');
+  kickNotify(); // prévenir le client
 }
 
 /** Refus : la demande passe en « remboursée » (le remboursement réel sera fait par Stripe côté serveur). */
@@ -806,4 +809,22 @@ export function errorMessage(e: unknown): string {
   if (/Function not found|404/i.test(m)) return 'Le service de visio n’est pas encore installé sur le serveur (fonction livekit-token).';
   if (/network|fetch/i.test(m)) return 'Pas de connexion internet.';
   return m;
+}
+
+/* ---------- Notifications push (script SQL 9) ---------- */
+
+/** Associe le jeton push de ce téléphone au compte connecté. Sans le script 9 : ignoré. */
+export async function registerPushToken(token: string, platform: string) {
+  const { error } = await supabase.rpc('register_push_token', { p_token: token, p_platform: platform });
+  if (error && !/register_push_token|schema cache/.test(error.message)) throw error;
+}
+
+/** Retire le jeton (déconnexion) : ce téléphone ne reçoit plus les notifications du compte. */
+export async function unregisterPushToken(token: string) {
+  await supabase.rpc('unregister_push_token', { p_token: token });
+}
+
+/** Réveille l'envoi des notifications (doublon de sécurité du réveil par la base ; sans effet si la file est vide). */
+export function kickNotify() {
+  supabase.functions.invoke('notify', { body: {} }).catch(() => undefined);
 }

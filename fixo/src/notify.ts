@@ -1,18 +1,59 @@
-// Notifications locales (expo-notifications, fonctionne dans Expo Go).
-// Prototype : « Alex est prêt » est programmée localement. En production, la notification viendra
-// du serveur (push Expo envoyé quand l'expert accepte), pour fonctionner même app fermée.
+// Notifications : locales (expo-notifications, fonctionne dans Expo Go) et push serveur (script SQL 9 +
+// fonction Edge « notify ») : « Nouvelle demande » aux intervenants, « X vous attend » au client, app fermée.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-// Afficher la bannière même quand l'app est au premier plan.
+const isPush = (n: Notifications.Notification) => (n.request.trigger as { type?: string } | null)?.type === 'push';
+
+// Bannière même au premier plan, sauf le push « X vous attend » : l'app ouvert affiche déjà la visio
+// (et envoie sa notification locale), on évite le doublon.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (n) => {
+    const type = (n.request.content.data as { type?: string } | undefined)?.type;
+    const show = !(isPush(n) && type === 'expert-ready');
+    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+  },
 });
+
+// Android : canal utilisé par les push serveur (channelId « default »).
+if (Platform.OS === 'android') {
+  Notifications.setNotificationChannelAsync('default', {
+    name: 'Demandes et visios',
+    importance: Notifications.AndroidImportance.HIGH,
+    sound: 'default',
+  }).catch(() => undefined);
+}
+
+const PUSH_TOKEN_KEY = 'depaneo.pushToken';
+
+/**
+ * Jeton push Expo de ce téléphone (autorisation déjà accordée), ou null : web, simulateur,
+ * Expo Go Android, autorisation refusée.
+ */
+export async function getPushToken(): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return null;
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+    const { data } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    await AsyncStorage.setItem(PUSH_TOKEN_KEY, data).catch(() => undefined);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/** Dernier jeton enregistré (pour le retirer à la déconnexion). */
+export async function storedPushToken(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(PUSH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
 
 /** Demande l'autorisation (une seule fois, l'OS mémorise la réponse). Renvoie true si autorisé. */
 export async function ensureNotificationPermission(): Promise<boolean> {
@@ -38,7 +79,7 @@ export async function scheduleExpertReady(requestId: string, expertName: string,
     return await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Dépanéo',
-        body: body ?? `${expertName} est prêt, rejoignez la visio`,
+        body: body ?? `${expertName} vous attend, rejoignez la visio`,
         data: { type: 'expert-ready', requestId },
         sound: true,
       },
@@ -61,12 +102,20 @@ export async function cancelNotification(id: string | null | undefined) {
   }
 }
 
-/** Écoute les appuis sur « {expert} est prêt » (y compris au démarrage de l'app) et appelle onOpen(requestId). */
-export function listenExpertReady(onOpen: (requestId: string) => void): () => void {
+/**
+ * Écoute les appuis sur les notifications (y compris celle qui a ouvert l'app) :
+ * « X vous attend » → onExpertReady(requestId) ; « Nouvelle demande » → onNewRequest(requestId).
+ */
+export function listenNotificationTaps(h: { onExpertReady: (requestId: string) => void; onNewRequest: (requestId: string) => void }): () => void {
   if (Platform.OS === 'web') return () => undefined;
+  const seen = new Set<string>();
   const handle = (r: Notifications.NotificationResponse | null) => {
-    const data = r?.notification.request.content.data as { type?: string; requestId?: string } | undefined;
-    if (data?.type === 'expert-ready' && data.requestId) onOpen(data.requestId);
+    if (!r || seen.has(r.notification.request.identifier)) return;
+    seen.add(r.notification.request.identifier);
+    const data = r.notification.request.content.data as { type?: string; requestId?: string } | undefined;
+    if (!data?.requestId) return;
+    if (data.type === 'expert-ready') h.onExpertReady(data.requestId);
+    else if (data.type === 'new-request') h.onNewRequest(data.requestId);
   };
   Notifications.getLastNotificationResponseAsync().then(handle).catch(() => undefined);
   const sub = Notifications.addNotificationResponseReceivedListener(handle);

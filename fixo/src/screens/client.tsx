@@ -24,7 +24,7 @@ import { LoginSheet } from './auth';
 import { shareReportPdf } from '../pdf';
 import { COMPANY } from '../legal';
 import { GOOGLE_REVIEW_ONLY_5_STARS, GOOGLE_REVIEW_URL } from '../config';
-import { cancelNotification, ensureNotificationPermission, scheduleExpertReady } from '../notify';
+import { cancelNotification, ensureNotificationPermission, getPushToken, scheduleExpertReady } from '../notify';
 import { canUseLiveKit } from '../video/env';
 import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ParticulierBadge, VerifiedBadge, ago, fmtTime } from '../ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -818,6 +818,9 @@ export function C8Waiting() {
     scheduledReady.set(r.id, null);
     (async () => {
       if (!(await ensureNotificationPermission())) return;
+      // Push serveur « X vous attend » : fonctionne même app fermée.
+      const token = await getPushToken();
+      if (token) api.registerPushToken(token, Platform.OS).catch(() => undefined);
       if (!canUseLiveKit) scheduledReady.set(r.id, await scheduleExpertReady(r.id, expert.name, remaining));
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

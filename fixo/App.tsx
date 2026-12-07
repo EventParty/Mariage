@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -31,13 +31,13 @@ import { ProContactScreen, ProScreen } from './src/screens/pro';
 import { AdminVerifScreen, ProApplyScreen } from './src/screens/verification';
 import { AdminIssuesScreen, ReportIssueScreen } from './src/screens/issues';
 import { Logo } from './src/ui';
-import { listenExpertReady, scheduleExpertReady } from './src/notify';
+import { listenNotificationTaps, scheduleExpertReady } from './src/notify';
 import { TabBar, isTabRoot } from './src/TabBar';
 import { ClientProfileScreen, ExpertProfileScreen } from './src/screens/profile';
 import { E0Dashboard, E1Queue, E2Detail, E3Video, E4Report } from './src/screens/expert';
 
 function Router() {
-  const { route, canGoBack, back, reset, push, booting, session, role, needsTerms, setActiveId, requests, expert, mode } = useStore();
+  const { route, canGoBack, back, reset, push, booting, session, role, needsTerms, setActiveId, requests, expert, mode, refresh } = useStore();
 
   // Mode dégradé : l'expert rappelle (terminée → en visio) → notification au client.
   const prevStatus = useRef(new Map<string, string>());
@@ -62,16 +62,30 @@ function Router() {
     return () => sub.remove();
   }, [canGoBack, back]);
 
-  // Appui sur la notification « Alex est prêt » : ouvre la visio de la demande.
+  // Appui sur une notification : « X vous attend » ouvre la visio ; « Nouvelle demande » ouvre la demande.
+  // App lancée par la notification : on attend que le compte soit chargé (sinon l'accueil du rôle passerait par-dessus).
+  const [pendingTap, setPendingTap] = useState<{ kind: 'ready' | 'new'; requestId: string }>();
   useEffect(
     () =>
-      listenExpertReady((requestId) => {
-        setActiveId(requestId);
-        reset({ name: 'C8' });
-        push({ name: 'C9' });
+      listenNotificationTaps({
+        onExpertReady: (requestId) => setPendingTap({ kind: 'ready', requestId }),
+        onNewRequest: (requestId) => setPendingTap({ kind: 'new', requestId }),
       }),
-    [setActiveId, reset, push],
+    [],
   );
+  useEffect(() => {
+    if (!pendingTap || booting || (session && !role)) return;
+    setPendingTap(undefined);
+    if (pendingTap.kind === 'ready') {
+      setActiveId(pendingTap.requestId);
+      reset({ name: 'C8' });
+      push({ name: 'C9' });
+    } else if (role === 'expert') {
+      refresh().catch(() => undefined);
+      reset({ name: 'E1' });
+      push({ name: 'E2', requestId: pendingTap.requestId });
+    }
+  }, [pendingTap, booting, session, role, setActiveId, reset, push, refresh]);
 
   // Prend le relais de l'écran de démarrage natif (même fond blanc, même logo) pendant le chargement de la session.
   // Seulement au démarrage : une connexion en plein parcours (paiement) ne doit pas démonter l'écran en cours.

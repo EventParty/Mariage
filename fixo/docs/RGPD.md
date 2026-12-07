@@ -16,7 +16,7 @@
 | Durées de conservation | Edge Function `purge-data`, chaque nuit : photos effacées après **90 jours**, comptes clients inactifs depuis **3 ans** supprimés. |
 | Pas d'enregistrement vidéo | LiveKit : aucun enregistrement activé, le flux passe en direct. |
 | Pas de traceurs | Aucun cookie, aucune publicité, aucune mesure d'audience : **pas de bandeau de consentement nécessaire**. |
-| Sécurité | HTTPS, mots de passe chiffrés (Supabase Auth), RLS testée (165 tests, `supabase/tests/`), photos dans un bucket privé avec liens temporaires d'une heure. |
+| Sécurité | HTTPS, mots de passe chiffrés (Supabase Auth), RLS testée (187 tests, `supabase/tests/`), photos dans un bucket privé avec liens temporaires d'une heure. |
 
 ## 2. Mise en place côté Supabase
 
@@ -55,6 +55,7 @@
 | Vérification des artisans | Sécurité des clients (catégories à risque réservées aux pros assurés) | Contrat ; intérêt légitime | Artisans candidats | Nom, téléphone, SIRET, entreprise, code d'activité, métier, assureur, date de fin et photo de l'attestation RC Pro | Administrateur Dépanéo, Supabase ; SIRET vérifié via l'API publique de l'État (recherche-entreprises.api.gouv.fr) | Durée du compte artisan ; candidature refusée : à purger après 6 mois (à automatiser) | Idem Supabase |
 | Signalements après la visio | Traitement des réclamations, qualité du service | Contrat ; intérêt légitime | Clients | Réponse « problème réglé », motif, message, réponse de Dépanéo, décision (remboursement) | Administrateur Dépanéo, Supabase (pas l'artisan) | Durée du compte ; preuve d'un remboursement : 10 ans avec le paiement | Idem Supabase |
 | Avis | Qualité du service | Intérêt légitime | Clients | Note, commentaire | Expert | Durée du compte | — |
+| Notifications push | Prévenir l'intervenant d'une nouvelle demande, le client du début de la visio | Contrat (autorisation du téléphone requise) | Clients, intervenants | Jeton technique du téléphone, plateforme ; messages sans nom ni adresse du client | Expo (service push), Apple / Google | Jusqu'à la déconnexion ou la désinstallation ; file d'envoi 30 jours | États-Unis : Data Privacy Framework |
 | Mises à jour de l'app | Fonctionnement technique | Intérêt légitime | Tous | Données techniques de l'appareil (aucune donnée de compte) | Expo (650 Industries) | Selon Expo | États-Unis : Data Privacy Framework |
 
 Responsable du traitement : EVENT PARTY (marques Mariage Party et Dépanéo), SARL au capital de 1 €, RCS Nantes 914 026 430 (SIRET 914 026 430 00019, TVA FR76 914 026 430), 27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, responsable de la publication Alexandre Lemerle, contact support@bornesandco.fr. Infos dans `src/legal.ts` (`COMPANY`).

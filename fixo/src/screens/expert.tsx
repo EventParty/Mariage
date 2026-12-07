@@ -87,7 +87,7 @@ export function E0Dashboard() {
           <Text style={{ fontWeight: '700', fontSize: 16, color: expertAvailable ? C.ok : C.muted }}>
             {expertAvailable ? 'Disponible' : 'Indisponible'}
           </Text>
-          <P muted>{expertAvailable ? 'Les clients peuvent vous appeler maintenant.' : 'Seuls les créneaux sont proposés.'}</P>
+          <P muted>{expertAvailable ? 'Vous êtes prévenu de chaque nouvelle demande de vos domaines.' : 'Vous êtes prévenu seulement des demandes sur créneau.'}</P>
         </View>
         <Switch value={expertAvailable} onValueChange={setExpertAvailable} accessibilityLabel="Disponible pour les visios immédiates" />
       </Card>
@@ -257,10 +257,27 @@ export function E1Queue() {
 
 /* E2 — Fiche demande */
 export function E2Detail({ requestId }: { requestId: string }) {
-  const { push, back, me, refresh, pro, skipRequest } = useStore();
+  const { push, back, me, refresh, pro, skipRequest, loading } = useStore();
   const r = useRequest(requestId);
   const [busy, setBusy] = useState(false);
-  if (!r) return null;
+  if (!r) {
+    // Ouverte depuis une notification : en cours de chargement, ou déjà prise par un autre intervenant.
+    return (
+      <Screen title="Fiche demande" footer={<Btn label="Voir les demandes" variant="ghost" onPress={back} />}>
+        <Card style={{ alignItems: 'center' }}>
+          {loading ? (
+            <ActivityIndicator color={C.primary} />
+          ) : (
+            <>
+              <Ionicons name="checkmark-done-outline" size={28} color={C.muted} />
+              <Gap h={8} />
+              <P muted>Cette demande a déjà été prise par un autre intervenant.</P>
+            </>
+          )}
+        </Card>
+      </Screen>
+    );
+  }
   const open = ['payée', 'en attente', 'acceptée'].includes(r.status);
   // Seul l'administrateur rembourse une demande libre ; un intervenant la passe (elle reste aux autres).
   const canRefund = pro.isAdmin || r.expertId === me;

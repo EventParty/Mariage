@@ -1,9 +1,9 @@
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { Annotation, CLIENT, CallShared, Capture, CategoryId, ClientProfile, EMPTY_CALL, EXPERT, ExpertProfile, ProStatus, Request } from './data';
-import { scheduleRcProReminder } from './notify';
+import { ensureNotificationPermission, getPushToken, scheduleRcProReminder, storedPushToken } from './notify';
 import { LEGAL_VERSION } from './legal';
 import * as api from './lib/api';
 import { supabase } from './lib/supabase';
@@ -193,6 +193,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Notifications push : l'intervenant est invité à les autoriser (c'est ainsi qu'il reçoit les demandes) ;
+  // le client, s'il les a déjà autorisées (salle d'attente), enregistre aussi son téléphone.
+  useEffect(() => {
+    if (!me || !role) return;
+    let alive = true;
+    (async () => {
+      if (role === 'expert') await ensureNotificationPermission();
+      const token = alive ? await getPushToken() : null;
+      if (token && alive) await api.registerPushToken(token, Platform.OS).catch(() => undefined);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [me, role]);
+
   // À la connexion : charger puis ouvrir l'écran d'accueil du rôle.
   useEffect(() => {
     if (!me) {
@@ -348,6 +363,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    // Ce téléphone ne doit plus recevoir les notifications de ce compte.
+    const token = await storedPushToken();
+    if (token) await api.unregisterPushToken(token).catch(() => undefined);
     await supabase.auth.signOut();
     setStack([{ name: 'C1' }]);
     setDraftState({});
