@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LEGAL_VERSION, LegalDocId } from '../legal';
-import { DemoProvider, errorMessage } from '../lib/api';
+import { errorMessage } from '../lib/api';
+import { AuthCancelled, appleAvailable } from '../lib/socialAuth';
 import { supabase } from '../lib/supabase';
 import { useStore } from '../store';
 import { Btn, C, Gap, Logo, P } from '../ui';
@@ -85,6 +86,9 @@ export function AuthScreen({ onClose, onDone, signup }: { onClose?: () => void; 
             />
           </View>
         ) : (
+          <>
+          <SocialButtons onDone={() => onDone?.()} />
+          <Text style={st.orText}>ou avec votre e-mail</Text>
           <View style={st.card}>
             <View style={st.tabs}>
               {(['in', 'up'] as const).map((t) => (
@@ -104,6 +108,8 @@ export function AuthScreen({ onClose, onDone, signup }: { onClose?: () => void; 
               disabled={busy || (tab === 'up' && !accepted)}
             />
           </View>
+          <Text style={st.sheetLegal}>Avec Apple ou Google, vous acceptez les conditions générales et la politique de confidentialité.</Text>
+          </>
         )}
 
         <Gap />
@@ -217,53 +223,70 @@ const st = StyleSheet.create({
   sheetBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, marginBottom: 10 },
   sheetBtnText: { fontSize: 16, fontWeight: '700', color: C.text, marginLeft: 10 },
   sheetLegal: { fontSize: 12, lineHeight: 17, color: C.muted, textAlign: 'center', marginTop: 6 },
-  demo: { fontSize: 11, color: C.warn, textAlign: 'center', marginTop: 8 },
   consent: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 },
   consentText: { flex: 1, marginLeft: 10, fontSize: 14, lineHeight: 20, color: C.text },
   inlineLink: { color: C.primary, textDecorationLine: 'underline', fontWeight: '600' },
   expertNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  orText: { textAlign: 'center', color: C.muted, fontSize: 13, marginVertical: 12 },
   expertText: { color: C.muted, fontSize: 13, marginLeft: 6, flexShrink: 1, textAlign: 'center' },
 });
 
 /* ---------- Feuille « Pour suivre votre demande » (au paiement) ---------- */
 
-/**
- * Connexion demandée seulement au moment du paiement. PROTOTYPE : les trois options sont simulées
- * (un appui crée et connecte un compte client fictif, voir api.demoSignIn). La saisie du parcours
- * (brouillon dans le store) n'est pas touchée.
- */
-export function LoginSheet({ visible, onClose, onSignedIn }: { visible: boolean; onClose: () => void; onSignedIn: () => void }) {
-  const insets = useSafeAreaInsets();
-  const { demoSignIn } = useStore();
-  const [busy, setBusy] = useState<DemoProvider | null>(null);
-  const [doc, setDoc] = useState<LegalDocId | null>(null);
-
-  const go = async (p: DemoProvider) => {
+/** Boutons « Continuer avec Apple » (iPhone) et « Continuer avec Google » : vraie connexion. */
+export function SocialButtons({ onDone }: { onDone: () => void }) {
+  const { socialSignIn } = useStore();
+  const [busy, setBusy] = useState<'apple' | 'google' | null>(null);
+  const [apple, setApple] = useState(false);
+  useEffect(() => {
+    appleAvailable().then(setApple);
+  }, []);
+  const go = async (p: 'apple' | 'google') => {
     setBusy(p);
     try {
-      await demoSignIn(p);
-      onSignedIn();
+      await socialSignIn(p);
+      onDone();
     } catch (e) {
-      Alert.alert('Connexion impossible', errorMessage(e));
+      if (!(e instanceof AuthCancelled)) Alert.alert('Connexion impossible', errorMessage(e));
     } finally {
       setBusy(null);
     }
   };
+  return (
+    <>
+      {apple ? <SheetBtn label="Continuer avec Apple" icon="logo-apple" dark busy={busy === 'apple'} disabled={!!busy} onPress={() => go('apple')} /> : null}
+      <SheetBtn label="Continuer avec Google" icon="logo-google" busy={busy === 'google'} disabled={!!busy} onPress={() => go('google')} />
+    </>
+  );
+}
+
+/**
+ * Connexion demandée seulement au moment du paiement : Apple, Google, ou e-mail (écran AUTH, puis retour ici).
+ * La saisie du parcours (brouillon dans le store) n'est pas touchée.
+ */
+export function LoginSheet({ visible, onClose, onSignedIn }: { visible: boolean; onClose: () => void; onSignedIn: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { push } = useStore();
+  const [doc, setDoc] = useState<LegalDocId | null>(null);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={st.backdrop} onPress={busy ? undefined : onClose} accessibilityLabel="Fermer" />
+      <Pressable style={st.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
       <View style={[st.sheet, { paddingBottom: insets.bottom + 16 }]}>
         <View style={st.grabber} />
         <Text style={st.sheetTitle}>Pour suivre votre demande</Text>
         <Text style={st.sheetText}>
-          Créez votre accès en un geste : vous serez prévenu quand l’artisan est prêt et retrouverez votre compte rendu.
+          Créez votre accès en un geste : vous serez prévenu quand l’intervenant vous attend et retrouverez votre compte rendu.
         </Text>
-        {Platform.OS === 'ios' ? (
-          <SheetBtn label="Continuer avec Apple" icon="logo-apple" dark busy={busy === 'apple'} disabled={!!busy} onPress={() => go('apple')} />
-        ) : null}
-        <SheetBtn label="Continuer avec Google" icon="logo-google" busy={busy === 'google'} disabled={!!busy} onPress={() => go('google')} />
-        <SheetBtn label="Recevoir un lien par e-mail" icon="mail-outline" busy={busy === 'email'} disabled={!!busy} onPress={() => go('email')} />
+        <SocialButtons onDone={onSignedIn} />
+        <SheetBtn
+          label="Continuer avec mon e-mail"
+          icon="mail-outline"
+          onPress={() => {
+            onClose();
+            push({ name: 'AUTH', signup: true, thenBack: true });
+          }}
+        />
         <Text style={st.sheetLegal}>
           En continuant, vous acceptez les{' '}
           <Text style={st.inlineLink} onPress={() => setDoc('terms')}>
@@ -275,7 +298,6 @@ export function LoginSheet({ visible, onClose, onSignedIn }: { visible: boolean;
           </Text>
           .
         </Text>
-        <Text style={st.demo}>Démo : connexion simulée, aucun compte Apple ou Google n’est utilisé.</Text>
       </View>
       <LegalModal doc={doc} onClose={() => setDoc(null)} />
     </Modal>

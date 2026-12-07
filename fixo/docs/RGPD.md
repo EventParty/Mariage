@@ -47,7 +47,7 @@
 
 | Traitement | Finalité | Base légale | Personnes | Données | Destinataires | Durée | Transferts hors UE |
 |---|---|---|---|---|---|---|---|
-| Comptes | Accès au service | Contrat | Clients, expert | Nom, e-mail, mot de passe chiffré, téléphone, adresse, type de logement | Bornes&Co, Supabase | Durée du compte, puis suppression après 3 ans d'inactivité | Supabase Inc. (siège à Singapour/États-Unis) : données hébergées dans l'UE, accès support encadré par des clauses contractuelles types |
+| Comptes | Accès au service | Contrat | Clients, expert | Nom, e-mail (ou adresse relais Apple), mot de passe chiffré ou connexion Apple / Google, téléphone, adresse, type de logement | Bornes&Co, Supabase | Durée du compte, puis suppression après 3 ans d'inactivité | Supabase Inc. (siège à Singapour/États-Unis) : données hébergées dans l'UE, accès support encadré par des clauses contractuelles types |
 | Demandes de dépannage | Diagnostic | Contrat | Clients | Catégorie, symptôme, précisions, texte, photos (jusqu'à 3), photos prises pendant la visio à la demande de l'artisan, créneau | Expert, Supabase | Photos 90 jours ; demande : durée du compte | Idem |
 | Visioconférence | Diagnostic à distance | Contrat | Clients, expert | Flux audio et vidéo **non enregistré**, horaires, durée | LiveKit | Flux : aucune conservation ; horaires : durée du compte | LiveKit Inc. (États-Unis) : Data Privacy Framework ou clauses contractuelles types, à vérifier dans son DPA |
 | Comptes rendus et devis | Suite du diagnostic | Contrat ; obligation légale pour les devis signés | Clients | Diagnostic, conseils, urgence, devis | Client, expert | Durée du compte ; devis signés 10 ans (comptabilité) | — |
@@ -70,7 +70,8 @@ Responsable du traitement : EVENT PARTY (marques Mariage Party et Dépanéo), SA
 - [ ] **Remplacer le faux avis** de la page d'accueil (« Sophie, Lyon ») par de vrais avis, ou le retirer. Un avis fictif présenté comme réel est une pratique commerciale trompeuse.
 - [ ] **Pièces comptables** : avec Stripe, conserver paiements et devis signés pendant 10 ans dans une archive, **avant** la suppression d'un compte. Aujourd'hui, la suppression les efface aussi, ce qui ne pose pas de problème tant qu'il n'y a pas de vrais paiements.
 - [ ] **Formulaires des stores** : renseigner les « App Privacy » d'Apple et la « Data safety » de Google Play à partir du registre ci-dessus. Il faut aussi une **URL publique** de la politique de confidentialité, par exemple sur bornesandco.fr.
-- [ ] **Comptes de démonstration** : les connexions Apple / Google / e-mail simulées créent des comptes `demo-…@depaneo-demo.fr`. Les supprimer régulièrement (Authentication > Users, filtrer « depaneo-demo ») et remplacer la simulation par la vraie connexion avant le lancement.
+- [ ] **Comptes de démonstration** : la connexion simulée est remplacée par la vraie (Apple / Google, v1.1.0). Supprimer les anciens comptes `demo-…@depaneo-demo.fr` (Authentication > Users, filtrer « depaneo-demo »).
+- [ ] **Sign in with Apple** : révoquer le jeton Apple à la suppression du compte (exigence App Store).
 - [ ] **« Me prévenir » (plomberie, chauffage)** : l'e-mail est seulement gardé sur le téléphone (AsyncStorage). Avant d'en faire une vraie liste d'attente, ajouter la finalité au registre et à la politique de confidentialité.
 - [ ] **Coordonnées client** : masquées à l'affichage avant acceptation ; ajouter un masquage côté serveur (vue dédiée) avant le lancement.
 - [ ] **Demandes « Dépanéo Pro »** (structure, nom, e-mail, téléphone) : aujourd'hui gardées sur le téléphone. Avant de les envoyer à un outil commercial, ajouter le traitement « prospection B2B » au registre et à la politique de confidentialité.

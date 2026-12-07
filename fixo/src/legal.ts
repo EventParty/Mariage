@@ -3,7 +3,7 @@
 // Toute modification de fond des CGU ou de la politique : changer LEGAL_VERSION (les utilisateurs
 // acceptent une version datée, enregistrée dans profiles.terms_version).
 
-export const LEGAL_VERSION = '2026-12-09';
+export const LEGAL_VERSION = '2026-12-10';
 
 // Éditeur : EVENT PARTY (mêmes informations que mariageparty.com, Mariage Party étant aussi une marque d'Event Party).
 // Source : mentions légales de mariageparty.com + annuaire officiel des entreprises (6 déc. 2026) :
@@ -104,6 +104,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         title: 'Données collectées',
         body: [
           'Compte : nom, adresse e-mail, mot de passe (chiffré, jamais lisible par nous).',
+          'Connexion avec Apple ou Google (si vous la choisissez) : nous recevons seulement votre nom et votre adresse e-mail (avec Apple, éventuellement une adresse relais qui masque la vôtre). Aucun mot de passe ne nous est transmis.',
           'Coordonnées (facultatives) : téléphone, adresse, type de logement.',
           'Demandes : catégorie, symptôme, précisions, texte libre, jusqu’à 3 photos, créneau choisi.',
           'Visio : horaires et durée de l’appel. Le son et l’image transitent en direct et ne sont jamais enregistrés.',

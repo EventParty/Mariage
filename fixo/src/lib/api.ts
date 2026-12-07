@@ -702,25 +702,22 @@ export async function rateExpert(req: Request, me: string, stars: number, commen
   if (error) throw error;
 }
 
-/* ---------- Connexion simulée (prototype) ---------- */
-
-export type DemoProvider = 'apple' | 'google' | 'email';
+/* ---------- Après une connexion Apple / Google ---------- */
 
 /**
- * PROTOTYPE : « Continuer avec Apple / Google » et « Recevoir un lien par e-mail » sont simulés.
- * Un appui crée un compte client fictif (e-mail et mot de passe aléatoires) et ouvre sa session,
- * pour que la demande, les photos et le paiement simulé soient enregistrés normalement.
- * Nécessite « Confirm email » désactivé dans Supabase. À remplacer par signInWithIdToken (Apple / Google)
- * et signInWithOtp (lien magique) avant la mise en production.
+ * Enregistre l'acceptation des conditions (le bouton dit « En continuant, vous acceptez… ») et,
+ * pour Apple, le nom transmis à la 1re connexion si le profil n'en a pas encore.
  */
-export async function demoSignIn(provider: DemoProvider, termsVersion: string) {
-  const rand = Math.random().toString(36).slice(2, 10);
-  const email = `demo-${provider}-${Date.now().toString(36)}-${rand}@depaneo-demo.fr`;
-  const password = `Demo-${rand}-${Math.random().toString(36).slice(2, 10)}`;
-  const names: Record<DemoProvider, string> = { apple: 'Client Apple (démo)', google: 'Client Google (démo)', email: 'Client e-mail (démo)' };
-  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: names[provider], terms_version: termsVersion } } });
-  if (error) throw error;
-  if (!data.session) throw new Error('Connexion de démonstration impossible : désactivez « Confirm email » dans Supabase (Authentication > Sign In / Providers > Email).');
+export async function afterSocialSignIn(name: string, termsVersion: string) {
+  await acceptTerms(termsVersion).catch(() => undefined); // sans le script RGPD : ignoré
+  const { data } = await supabase.auth.getUser();
+  const uid = data.user?.id;
+  if (!uid) return;
+  const meta = data.user?.user_metadata ?? {};
+  const best = name || meta.full_name || meta.name || '';
+  if (!best) return;
+  await supabase.from('profiles').update({ full_name: best }).eq('id', uid).eq('full_name', '');
+  if (name && !meta.full_name) await supabase.auth.updateUser({ data: { full_name: name } });
 }
 
 /* ---------- RGPD ---------- */
@@ -797,6 +794,7 @@ export async function fetchVideoToken(requestId: string): Promise<{ token: strin
 /** Message d'erreur lisible pour l'utilisateur. */
 export function errorMessage(e: unknown): string {
   const m = (e as any)?.message ?? String(e);
+  if (/provider is not enabled|Unsupported provider/i.test(m)) return 'Cette connexion n’est pas encore activée sur le serveur Dépanéo (Supabase > Authentication > Providers).';
   if (/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
   if (/Email not confirmed/i.test(m)) return 'Confirmez d’abord votre e-mail (lien reçu par mail).';
   if (/User already registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Depaneo",
     "slug": "depaneo",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -16,7 +16,8 @@
       },
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -89,7 +90,9 @@
         {
           "label": "Dépanéo"
         }
-      ]
+      ],
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "owner": "gato50",
     "runtimeVersion": {

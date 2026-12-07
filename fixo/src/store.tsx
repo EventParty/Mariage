@@ -6,6 +6,7 @@ import { Annotation, CLIENT, CallShared, Capture, CategoryId, ClientProfile, EMP
 import { ensureNotificationPermission, getPushToken, scheduleRcProReminder, storedPushToken } from './notify';
 import { LEGAL_VERSION } from './legal';
 import * as api from './lib/api';
+import { signInWithApple, signInWithGoogle } from './lib/socialAuth';
 import { supabase } from './lib/supabase';
 
 export type Route =
@@ -96,7 +97,8 @@ type Store = {
   acceptTerms: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   /** PROTOTYPE : connexion simulée Apple / Google / e-mail (compte client fictif). */
-  demoSignIn: (provider: api.DemoProvider) => Promise<void>;
+  /** Vraie connexion Apple / Google (src/lib/socialAuth.ts). Lève AuthCancelled si l'utilisateur annule. */
+  socialSignIn: (provider: 'apple' | 'google') => Promise<void>;
   /**
    * Annotations et captures de la visio, par demande. PROTOTYPE : partagées seulement sur ce téléphone
    * (en mémoire). TODO : diffuser les annotations via le canal de données LiveKit et envoyer les captures
@@ -141,6 +143,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [client, setClientState] = useState<ClientProfile>(CLIENT);
   const [pro, setPro] = useState<ProStatus>({ isAdmin: false, verified: false });
   const [termsVersion, setTermsVersion] = useState<string | null | undefined>();
+  // Connexion Apple / Google en cours : les conditions sont acceptées par le geste (« En continuant… ») ;
+  // évite d'afficher l'écran d'acceptation le temps que la base enregistre la version.
+  const pendingTerms = useRef(false);
+  const termsOf = (v: string | null | undefined) => (pendingTerms.current ? LEGAL_VERSION : v);
   const [calls, setCalls] = useState<Record<string, CallShared>>({});
   const me = session?.user.id;
   const mode: Mode = role === 'expert' ? 'expert' : 'client';
@@ -168,7 +174,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setProviders(provs);
       if (profile) {
         setRole(profile.role);
-        setTermsVersion('terms_version' in profile ? profile.terms_version : undefined);
+        setTermsVersion(termsOf('terms_version' in profile ? profile.terms_version : undefined));
         setClientState(api.toClientProfile(profile));
         setPro(api.toProStatus(profile));
       }
@@ -233,7 +239,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
       setRole(profile?.role ?? 'client');
       // Colonne absente (migration RGPD pas encore exécutée) : on ne bloque pas l'utilisateur.
-      setTermsVersion(profile && 'terms_version' in profile ? profile.terms_version : undefined);
+      setTermsVersion(termsOf(profile && 'terms_version' in profile ? profile.terms_version : undefined));
       // L'expert arrive sur son tableau de bord. Le client, lui, garde son parcours en cours
       // (la connexion peut avoir lieu au moment du paiement, la saisie doit être conservée).
       if (profile?.role === 'expert') setStack([{ name: 'E0' }]);
@@ -385,9 +391,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setActiveId(undefined);
   }, [me]);
 
-  const demoSignIn = useCallback(async (provider: api.DemoProvider) => {
-    await api.demoSignIn(provider, LEGAL_VERSION);
-  }, []);
+  const socialSignIn = useCallback(
+    async (provider: 'apple' | 'google') => {
+      pendingTerms.current = true;
+      try {
+        const name = provider === 'apple' ? await signInWithApple() : (await signInWithGoogle(), '');
+        await api.afterSocialSignIn(name, LEGAL_VERSION);
+        setTermsVersion(LEGAL_VERSION);
+        await refresh().catch(() => undefined);
+      } finally {
+        pendingTerms.current = false;
+      }
+    },
+    [refresh],
+  );
 
   const callShared = useCallback((id?: string) => (id && calls[id]) || EMPTY_CALL, [calls]);
   const patchCall = useCallback(
@@ -440,13 +457,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       needsTerms,
       acceptTerms,
       deleteAccount,
-      demoSignIn,
+      socialSignIn,
       callShared,
       addAnnotation,
       clearAnnotations,
       addCapture,
     }),
-    [booting, session, me, role, mode, stack, push, back, reset, shown, providers, skipRequest, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, pro, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount, demoSignIn, callShared, addAnnotation, clearAnnotations, addCapture],
+    [booting, session, me, role, mode, stack, push, back, reset, shown, providers, skipRequest, loading, refresh, draft, setDraft, clearDraft, submitDraft, activeId, setExpertAvailable, expert, setExpert, pro, client, setClient, signOut, needsTerms, acceptTerms, deleteAccount, socialSignIn, callShared, addAnnotation, clearAnnotations, addCapture],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

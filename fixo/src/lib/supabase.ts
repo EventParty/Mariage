@@ -14,6 +14,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
+    flowType: 'pkce', // connexion Google : code échangé dans l'app (src/lib/socialAuth.ts)
   },
 });
 

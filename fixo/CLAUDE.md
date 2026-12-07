@@ -10,7 +10,7 @@ Nom de l'app : **Dépanéo** (anciennement Fixo puis allofix). `expo.name` = « 
 
 App **branchée sur Supabase** (projet `qyzkknmmzbceoglugyck`), Expo SDK 58, TypeScript. Paiement encore **simulé**. Visio : **LiveKit** dans l'app de test EAS (profil `preview`), **simulée** dans Expo Go (`src/video/env.ts` → `canUseLiveKit`). Mise en place : `docs/VISIO.md`.
 
-- `App.tsx` : routeur maison (pile d'écrans en mémoire, bouton retour Android). **Pas de connexion obligatoire** : le visiteur arrive sur l'accueil ; la connexion est demandée au paiement (feuille `LoginSheet` « Pour suivre votre demande », Apple iOS / Google / lien e-mail **simulés** → `api.demoSignIn` crée un compte client fictif `demo-…@depaneo-demo.fr`). Écran de connexion e-mail = route `AUTH` (Profil, « Vous êtes artisan ? »). Le store ne réinitialise pas la navigation à la connexion d'un client (saisie conservée) ; seul l'expert est renvoyé vers E0.
+- `App.tsx` : routeur maison (pile d'écrans en mémoire, bouton retour Android). **Pas de connexion obligatoire** : le visiteur arrive sur l'accueil ; la connexion est demandée au paiement (feuille `LoginSheet` « Pour suivre votre demande » : **vraie connexion** Apple (iOS, `expo-apple-authentication` + nonce `expo-crypto` → `signInWithIdToken`) et Google (OAuth Supabase PKCE dans `expo-web-browser`, retour `depaneo://auth-callback`), `src/lib/socialAuth.ts`, store `socialSignIn` (acceptation des CGU + nom Apple via `api.afterSocialSignIn`) ; « Continuer avec mon e-mail » → route AUTH. Version 1.1.0 (nouveau runtime : app de test à refabriquer). Réglages serveur : `docs/CONNEXION.md`). Écran de connexion e-mail = route `AUTH` (Profil, « Vous êtes artisan ? »). Le store ne réinitialise pas la navigation à la connexion d'un client (saisie conservée) ; seul l'expert est renvoyé vers E0.
 - `src/lib/supabase.ts` : client Supabase (URL + clé publishable, session dans AsyncStorage). `src/lib/api.ts` : conversion base ⇄ app (statuts `en_attente` ⇄ `en attente`…) et toutes les actions (créer une demande + photos + paiement simulé, accepter, raccrocher, compte rendu, devis, signature, note).
 - `src/store.tsx` : session, rôle (le **mode client / expert vient du rôle du compte** dans `profiles`), demandes rechargées à chaque changement temps réel sur `requests`, profils. `attempt()` pour les actions réseau avec alerte d'erreur.
 - `src/data.ts` : catégories, symptômes (dangereux → C4), types, créneaux calculés (`upcomingSlots`).
@@ -61,7 +61,7 @@ puis ouvrir `exp://u.expo.dev/<projectId>/group/<updateGroupId>` dans Expo Go (o
 ## Prochaines étapes (dans l'ordre)
 
 1. Expo Router (`src/app/`) à la place du routeur maison.
-2. Supabase : fait (schéma, RLS, Auth e-mail, photos, temps réel). Reste : vraie connexion Apple / Google / lien magique (remplacer `demoSignIn`), masquage serveur des coordonnées client avant acceptation.
+2. Supabase : fait (schéma, RLS, Auth e-mail, photos, temps réel). Connexion Apple / Google réelle (déc. 2026). Reste : révocation du jeton Apple à la suppression de compte (exigence App Store).
 3. Visio réelle : LiveKit intégré et **validée sur deux iPhone** (5 déc. 2026, build EAS `preview`), annotations et photos partagées en direct (6 déc.).
 4. Stripe PaymentSheet (empreinte avant l'appel, débit après, remboursement si devis signé).
 5. Notifications push serveur (alerte expert à chaque nouvelle demande, « expert prêt » app fermée) ; signature Yousign ; export PDF fait.
