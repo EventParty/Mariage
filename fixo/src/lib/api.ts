@@ -301,8 +301,8 @@ export type NewApplication = {
   trade: string;
   categories: CategoryId[];
   insurer: string;
-  expiresOn: string; // AAAA-MM-JJ
-  documentUri: string; // photo locale de l'attestation
+  expiresOn: string | null; // AAAA-MM-JJ ; null = attestation envoyée plus tard (script SQL 11)
+  documentUri: string | null; // photo locale de l'attestation
 };
 
 /** Particulier bricoleur (script SQL 8) : pas de SIRET ni d'attestation, compétences sans danger. */
@@ -321,8 +321,8 @@ export async function submitParticulierApplication(me: string, n: { fullName: st
 
 /** Envoie l'attestation (bucket privé « pro-documents ») puis la candidature. */
 export async function submitProApplication(me: string, n: NewApplication) {
-  const path = `${me}/rc-pro-${Date.now()}.jpg`;
-  await uploadFile('pro-documents', path, n.documentUri);
+  const path = n.documentUri ? `${me}/rc-pro-${Date.now()}.jpg` : null;
+  if (path && n.documentUri) await uploadFile('pro-documents', path, n.documentUri);
   const { error } = await supabase.from('pro_applications').insert({
     user_id: me,
     kind: n.kind,
@@ -339,7 +339,7 @@ export async function submitProApplication(me: string, n: NewApplication) {
     rc_pro_expires_on: n.expiresOn,
   });
   if (error) {
-    await supabase.storage.from('pro-documents').remove([path]);
+    if (path) await supabase.storage.from('pro-documents').remove([path]);
     throw error;
   }
 }

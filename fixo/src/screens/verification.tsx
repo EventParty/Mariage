@@ -73,7 +73,8 @@ export function ProApplyScreen({ renewal }: { renewal?: boolean }) {
   if (sent || pending) return <PendingScreen title={title} app={pending} justSent={sent} onReload={load} />;
   // (Un particulier déjà validé qui veut devenir artisan voit le formulaire.)
   const upgrading = pro.kind === 'particulier' && apps[0]?.applicant === 'particulier';
-  if (!renewal && apps[0]?.status === 'validee' && !upgrading) return <ApprovedScreen title={title} particulier={apps[0].applicant === 'particulier'} />;
+  if (!renewal && apps[0]?.status === 'validee' && !upgrading)
+    return <ApprovedScreen title={title} particulier={apps[0].applicant === 'particulier'} noRc={apps[0].applicant === 'pro' && !apps[0].expiresOn} />;
   const refused = apps[0]?.status === 'refusee' ? apps[0] : undefined;
   return (
     <ApplyForm
@@ -89,7 +90,7 @@ export function ProApplyScreen({ renewal }: { renewal?: boolean }) {
 }
 
 /** Candidature validée : le compte devient artisan (rechargement du rôle puis tableau de bord). */
-function ApprovedScreen({ title, particulier }: { title: string; particulier?: boolean }) {
+function ApprovedScreen({ title, particulier, noRc }: { title: string; particulier?: boolean; noRc?: boolean }) {
   const { refresh, reset } = useStore();
   const [busy, setBusy] = useState(false);
   return (
@@ -117,7 +118,9 @@ function ApprovedScreen({ title, particulier }: { title: string; particulier?: b
         <Text style={st.center}>
           {particulier
             ? 'Votre profil d’intervenant particulier est validé. Vous recevrez les demandes de vos domaines. Complétez votre présentation dans Mon profil.'
-            : 'Votre profil est validé : vous avez le badge « Pro vérifié ». Complétez votre présentation et votre tarif dans Mon profil.'}
+            : noRc
+              ? 'Votre SIRET est validé : vous recevez les demandes en plomberie, menuiserie, bricolage et électroménager. Envoyez votre attestation RC Pro depuis Mon profil pour obtenir le badge « Pro vérifié » et toutes les catégories.'
+              : 'Votre profil est validé : vous avez le badge « Pro vérifié ». Complétez votre présentation et votre tarif dans Mon profil.'}
         </Text>
       </View>
     </Screen>
@@ -132,10 +135,10 @@ function ArtisanPitch() {
       <Gap />
       <Card>
         <Step icon="business-outline" text="Votre SIRET, contrôlé automatiquement dans l’annuaire officiel des entreprises" />
-        <Step icon="document-text-outline" text="Une photo de votre attestation d’assurance RC Pro en cours de validité" />
-        <Step icon="shield-checkmark-outline" text="Dépanéo valide votre profil sous 48 h : vous recevez le badge « Pro vérifié »" />
+        <Step icon="document-text-outline" text="Votre attestation RC Pro, maintenant ou plus tard, pour le badge « Pro vérifié »" />
+        <Step icon="shield-checkmark-outline" text="Dépanéo valide votre profil sous 48 h" />
       </Card>
-      <P muted>Pas d’entreprise ? Choisissez « Particulier bricoleur » ci-dessous et déclarez simplement vos compétences.</P>
+      <P muted>Pas d’entreprise ? Inscrivez-vous comme « Particulier bricoleur » : vos compétences suffisent.</P>
     </>
   );
 }
@@ -166,9 +169,15 @@ function PendingScreen({ title, app, justSent, onReload }: { title: string; app?
       </View>
       {app ? (
         <Card>
-          <InfoLine label="SIRET" value={api.formatSiret(app.siret)} />
-          <InfoLine label="Entreprise" value={app.company || '—'} />
-          <InfoLine label="Assurance RC Pro" value={`${app.insurer || '—'} · jusqu’au ${frDate(app.expiresOn)}`} />
+          {app.applicant === 'particulier' ? (
+            <InfoLine label="Domaines" value={app.categories.map(categoryLabel).join(', ') || '—'} />
+          ) : (
+            <>
+              <InfoLine label="SIRET" value={api.formatSiret(app.siret)} />
+              <InfoLine label="Entreprise" value={app.company || '—'} />
+              <InfoLine label="Assurance RC Pro" value={app.expiresOn ? `${app.insurer || '—'} · jusqu’au ${frDate(app.expiresOn)}` : 'À envoyer plus tard'} />
+            </>
+          )}
         </Card>
       ) : null}
     </Screen>
@@ -238,17 +247,48 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
       { text: 'Annuler', style: 'cancel' },
     ]);
 
+  // Inscription en petites étapes (le renouvellement garde un seul écran : juste l'attestation).
+  // Artisan : 1. Vous · 2. Entreprise · 3. Domaines · 4. Assurance. Particulier : 1. Vous · 2. Compétences · 3. Domaines.
+  const [step, setStep] = useState(1);
+  const [rcLater, setRcLater] = useState(false);
+  const steps = isParticulier ? 3 : 4;
+  const last = isRenewal || step === steps;
+  const siretOk = () => {
+    if (!api.isValidSiret(digits)) return Alert.alert('SIRET invalide', 'Le SIRET comporte 14 chiffres (sur votre Kbis ou avis de situation INSEE).'), false;
+    if (check && check !== 'loading' && check.status === 'closed') return Alert.alert('Établissement fermé', 'Ce SIRET correspond à un établissement fermé. Indiquez celui de votre activité actuelle.'), false;
+    if (check && check !== 'loading' && check.status === 'not_found') return Alert.alert('SIRET introuvable', 'Ce SIRET n’existe pas dans l’annuaire des entreprises. Vérifiez-le.'), false;
+    return true;
+  };
+  /** Vérifie l'étape en cours ; renvoie false (avec un message) si quelque chose manque. */
+  const stepOk = (n: number): boolean => {
+    if (n === 1) {
+      if (!name.trim()) return Alert.alert('Nom manquant', 'Indiquez votre prénom et nom.'), false;
+      if (!phone.trim()) return Alert.alert('Téléphone manquant', 'Indiquez un numéro où Dépanéo peut vous joindre.'), false;
+    }
+    if (n === 2 && isParticulier && trade.trim().length < 10)
+      return Alert.alert('Vos compétences', 'Décrivez en quelques mots ce que vous savez faire (10 caractères minimum).'), false;
+    if (n === 2 && !isParticulier) {
+      if (!siretOk()) return false;
+      if (!company.trim()) return Alert.alert('Entreprise manquante', 'Indiquez le nom de votre entreprise.'), false;
+      if (!trade.trim()) return Alert.alert('Métier manquant', 'Indiquez votre métier et vos qualifications.'), false;
+    }
+    if (n === 3) {
+      const chosen = isParticulier ? cats.filter((c) => !isProOnly(c)) : cats;
+      if (!chosen.length) return Alert.alert('Aucun domaine', 'Choisissez au moins un domaine.'), false;
+      if (isParticulier && !certify) return Alert.alert('Engagement requis', 'Cochez la case pour confirmer vos engagements.'), false;
+    }
+    return true;
+  };
+  const next = () => {
+    if (!stepOk(step)) return;
+    setStep((s) => s + 1);
+  };
+
   const submitParticulier = async () => {
-    if (!me) return;
-    if (!name.trim()) return Alert.alert('Nom manquant', 'Indiquez votre prénom et nom.');
-    if (!phone.trim()) return Alert.alert('Téléphone manquant', 'Indiquez un numéro où Dépanéo peut vous joindre.');
-    const chosen = cats.filter((c) => !isProOnly(c));
-    if (!chosen.length) return Alert.alert('Aucune compétence', 'Choisissez au moins un domaine.');
-    if (trade.trim().length < 10) return Alert.alert('Expérience', 'Décrivez en quelques mots ce que vous savez faire (10 caractères minimum).');
-    if (!certify) return Alert.alert('Engagement requis', 'Cochez la case pour confirmer vos engagements.');
+    if (!me || !stepOk(1) || !stepOk(2) || !stepOk(3)) return;
     setBusy(true);
     const ok = await attempt(
-      () => api.submitParticulierApplication(me, { fullName: name.trim(), phone: phone.trim(), trade: trade.trim(), categories: chosen }),
+      () => api.submitParticulierApplication(me, { fullName: name.trim(), phone: phone.trim(), trade: trade.trim(), categories: cats.filter((c) => !isProOnly(c)) }),
       (m) => Alert.alert('Envoi impossible', m),
     );
     setBusy(false);
@@ -258,25 +298,18 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
   const submit = async () => {
     if (!me) return;
     if (isParticulier) return submitParticulier();
+    if (isRenewal && needSiret && !siretOk()) return;
+    const later = !isRenewal && rcLater;
     const iso = parseFrDate(expires);
-    if (!isRenewal && !name.trim()) return Alert.alert('Nom manquant', 'Indiquez votre prénom et nom.');
-    if (needSiret) {
-      if (!api.isValidSiret(digits)) return Alert.alert('SIRET invalide', 'Le SIRET comporte 14 chiffres (sur votre Kbis ou avis de situation INSEE).');
-      if (check && check !== 'loading' && check.status === 'closed') return Alert.alert('Établissement fermé', 'Ce SIRET correspond à un établissement fermé. Indiquez celui de votre activité actuelle.');
-      if (check && check !== 'loading' && check.status === 'not_found') return Alert.alert('SIRET introuvable', 'Ce SIRET n’existe pas dans l’annuaire des entreprises. Vérifiez-le.');
+    if (!later) {
+      if (!doc) return Alert.alert('Attestation manquante', 'Ajoutez une photo de votre attestation RC Pro, ou touchez « Je l’enverrai plus tard ».');
+      if (!insurer.trim()) return Alert.alert('Assureur manquant', 'Indiquez le nom de votre assureur.');
+      if (!iso) return Alert.alert('Date invalide', 'Indiquez la date de fin de validité au format JJ/MM/AAAA.');
+      const left = daysLeft(iso) ?? 0;
+      if (left <= 0) return Alert.alert('Attestation expirée', 'Cette attestation n’est plus valable : envoyez la plus récente.');
+      if (left > 3 * 366) return Alert.alert('Date à vérifier', 'Une attestation RC Pro est en général valable un an. Vérifiez la date de fin.');
     }
-    if (!isRenewal) {
-      if (!company.trim()) return Alert.alert('Entreprise manquante', 'Indiquez le nom de votre entreprise.');
-      if (!trade.trim()) return Alert.alert('Métier manquant', 'Indiquez votre métier et vos qualifications.');
-      if (!cats.length) return Alert.alert('Aucune catégorie', 'Choisissez au moins une catégorie.');
-    }
-    if (!doc) return Alert.alert('Attestation manquante', 'Ajoutez une photo de votre attestation RC Pro.');
-    if (!insurer.trim()) return Alert.alert('Assureur manquant', 'Indiquez le nom de votre assureur.');
-    if (!iso) return Alert.alert('Date invalide', 'Indiquez la date de fin de validité au format JJ/MM/AAAA.');
-    const left = daysLeft(iso) ?? 0;
-    if (left <= 0) return Alert.alert('Attestation expirée', 'Cette attestation n’est plus valable : envoyez la plus récente.');
-    if (left > 3 * 366) return Alert.alert('Date à vérifier', 'Une attestation RC Pro est en général valable un an. Vérifiez la date de fin.');
-    if (!certify) return Alert.alert('Certification requise', 'Cochez la case pour certifier l’authenticité de vos documents.');
+    if (!certify) return Alert.alert('Engagement requis', 'Cochez la case pour confirmer vos engagements.');
     setBusy(true);
     const ok = await attempt(
       () =>
@@ -290,9 +323,9 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
           siretChecked: !!check && check !== 'loading' && check.status === 'ok',
           trade: trade.trim(),
           categories: cats,
-          insurer: insurer.trim(),
-          expiresOn: iso,
-          documentUri: doc,
+          insurer: later ? '' : insurer.trim(),
+          expiresOn: later ? null : iso,
+          documentUri: later ? null : doc!,
         }),
       (m) => Alert.alert('Envoi impossible', m),
     );
@@ -300,125 +333,41 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
     if (ok) onSent();
   };
 
-  return (
-    <Screen title={title} footer={<Btn label={busy ? 'Envoi…' : 'Envoyer à Dépanéo'} onPress={submit} disabled={busy} />}>
-      {isRenewal ? (
-        <>
-          <H1>Nouvelle attestation</H1>
-          <P muted>Envoyez votre attestation RC Pro à jour pour garder le badge « Pro vérifié » et l’accès aux demandes en électricité, VMC, borne et chauffage.</P>
-          <Gap />
-        </>
-      ) : (
-        <>
-          <ArtisanPitch />
-          {pro.kind === 'particulier' ? null : (
-            <>
-              <Text style={st.label}>Vous êtes</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
-                <Chip label="Artisan (SIRET)" selected={applicant === 'pro'} onPress={() => setApplicant('pro')} />
-                <Chip label="Particulier bricoleur" selected={applicant === 'particulier'} onPress={() => setApplicant('particulier')} />
-              </View>
-            </>
-          )}
-          {isParticulier ? (
-            <P muted>
-              Sans entreprise, vous pouvez aider en plomberie, menuiserie, bricolage et électroménager. L’électricité, le gaz, la VMC et les bornes restent réservés aux artisans vérifiés. Le client voit la mention « Particulier ».
-            </P>
-          ) : null}
-          <Gap h={4} />
-        </>
-      )}
-
-      {isRenewal && needSiret ? (
-        <>
-          <H2>Votre entreprise</H2>
-          <Field
-            label="SIRET (14 chiffres)"
-            value={siret}
-            onChangeText={(v) => setSiret(api.formatSiret(v))}
-            keyboardType="number-pad"
-            placeholder="934 415 621 00010"
-            hint={digits.length === 14 && !api.isValidSiret(digits) ? 'Ce numéro n’est pas un SIRET valide : vérifiez les chiffres.' : 'Pas encore enregistré : il sera vérifié dans l’annuaire officiel des entreprises.'}
-          />
-          <SiretResult check={check} />
-        </>
+  const catChips = (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
+      {offered.map((c) => (
+        <Chip
+          key={c.id}
+          label={c.label}
+          selected={cats.includes(c.id as CategoryId)}
+          onPress={() => setCats((l) => (l.includes(c.id as CategoryId) ? l.filter((x) => x !== c.id) : [...l, c.id as CategoryId]))}
+        />
+      ))}
+    </View>
+  );
+  const checkbox = (text: string) => (
+    <Pressable onPress={() => setCertify((v) => !v)} style={st.checkRow} accessibilityRole="checkbox" accessibilityState={{ checked: certify }}>
+      <Ionicons name={certify ? 'checkbox' : 'square-outline'} size={24} color={certify ? C.primary : C.muted} />
+      <Text style={st.checkText}>{text}</Text>
+    </Pressable>
+  );
+  const footer = isRenewal ? (
+    <Btn label={busy ? 'Envoi…' : 'Envoyer à Dépanéo'} onPress={submit} disabled={busy} />
+  ) : (
+    <View style={{ flexDirection: 'row' }}>
+      {step > 1 ? (
+        <View style={{ flex: 1, marginRight: 8 }}>
+          <Btn label="Précédent" variant="secondary" onPress={() => setStep((s) => s - 1)} disabled={busy} />
+        </View>
       ) : null}
+      <View style={{ flex: 2 }}>
+        <Btn label={busy ? 'Envoi…' : last ? 'Envoyer à Dépanéo' : 'Continuer'} onPress={last ? submit : next} disabled={busy} />
+      </View>
+    </View>
+  );
 
-      {refused ? (
-        <Card style={{ backgroundColor: C.dangerSoft, borderColor: C.dangerSoft }}>
-          <Text style={{ fontWeight: '700', color: C.danger }}>Candidature précédente refusée</Text>
-          <P>{refused.reviewNote}</P>
-        </Card>
-      ) : null}
-
-      {!isRenewal ? (
-        <>
-          <H2>Vous</H2>
-          <Field label="Prénom et nom" value={name} onChangeText={setName} autoCapitalize="words" />
-          <Field label={isParticulier ? 'Téléphone' : 'Téléphone professionnel'} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-        </>
-      ) : null}
-
-      {isParticulier ? (
-        <>
-          <H2>Vos compétences</H2>
-          <Field
-            label="Ce que vous savez faire"
-            value={trade}
-            onChangeText={setTrade}
-            placeholder="Ex : 10 ans de bricolage, montage de meubles, petite plomberie (joints, siphons)"
-          />
-          <Text style={st.label}>Domaines</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
-            {offered.map((c) => (
-              <Chip
-                key={c.id}
-                label={c.label}
-                selected={cats.includes(c.id as CategoryId)}
-                onPress={() => setCats((l) => (l.includes(c.id as CategoryId) ? l.filter((x) => x !== c.id) : [...l, c.id as CategoryId]))}
-              />
-            ))}
-          </View>
-          <Pressable onPress={() => setCertify((v) => !v)} style={st.checkRow} accessibilityRole="checkbox" accessibilityState={{ checked: certify }}>
-            <Ionicons name={certify ? 'checkbox' : 'square-outline'} size={24} color={certify ? C.primary : C.muted} />
-            <Text style={st.checkText}>
-              Je n’interviens que dans mes compétences, je n’indique que des gestes sans danger et je n’oriente jamais un client vers des travaux dangereux (électricité, gaz). Je réponds seul de mes conseils (voir « Engagements des intervenants » dans les conditions générales). Si cette activité devient régulière, je me déclare (micro-entreprise) et je déclare mes revenus.
-            </Text>
-          </Pressable>
-        </>
-      ) : null}
-
-      {!isRenewal && !isParticulier ? (
-        <>
-          <H2>Votre entreprise</H2>
-          <Field
-            label="SIRET (14 chiffres)"
-            value={siret}
-            onChangeText={(v) => setSiret(api.formatSiret(v))}
-            keyboardType="number-pad"
-            placeholder="934 415 621 00010"
-            hint={digits.length === 14 && !api.isValidSiret(digits) ? 'Ce numéro n’est pas un SIRET valide : vérifiez les chiffres.' : 'Sur votre Kbis, votre avis de situation INSEE ou vos factures.'}
-          />
-          <SiretResult check={check} />
-          <Field label="Nom de l’entreprise" value={company} onChangeText={setCompany} />
-          <Field label="Métier et qualifications" value={trade} onChangeText={setTrade} placeholder="Ex : Électricien IRVE Q1/Q2, Qualifelec" />
-          <Text style={st.label}>Catégories que vous traitez</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
-            {offered.map((c) => (
-              <Chip
-                key={c.id}
-                label={c.label}
-                selected={cats.includes(c.id as CategoryId)}
-                onPress={() => setCats((l) => (l.includes(c.id as CategoryId) ? l.filter((x) => x !== c.id) : [...l, c.id as CategoryId]))}
-              />
-            ))}
-          </View>
-        </>
-      ) : null}
-
-      {isParticulier ? null : (
-      <>
-      <H2>Assurance RC Pro</H2>
+  const rcFields = (
+    <>
       <Pressable onPress={pickDoc} style={({ pressed }) => [st.docBox, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityLabel="Ajouter l’attestation">
         {doc ? (
           <Image source={{ uri: doc }} style={st.docImg} resizeMode="cover" />
@@ -444,15 +393,150 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
         placeholder="JJ/MM/AAAA"
         hint="Date de fin indiquée sur l’attestation. Vous serez prévenu un mois avant."
       />
+    </>
+  );
+  const proCertify = 'Je certifie que mes informations sont exactes et j’accepte les « Engagements des intervenants » des conditions générales (je réponds seul de mes conseils, devis et travaux). Un document faux ou périmé entraîne la suppression de mon compte artisan.';
 
-      <Pressable onPress={() => setCertify((v) => !v)} style={st.checkRow} accessibilityRole="checkbox" accessibilityState={{ checked: certify }}>
-        <Ionicons name={certify ? 'checkbox' : 'square-outline'} size={24} color={certify ? C.primary : C.muted} />
-        <Text style={st.checkText}>
-          Je certifie que ces documents sont authentiques et à jour, et j’accepte les « Engagements des intervenants » des conditions générales (je réponds seul de mes conseils, devis et travaux). Un document faux ou périmé entraîne la suppression de mon compte artisan.
+  if (isRenewal)
+    return (
+      <Screen title={title} footer={footer}>
+        <H1>Nouvelle attestation</H1>
+        <P muted>Envoyez votre attestation RC Pro à jour pour obtenir ou garder le badge « Pro vérifié » et l’accès aux demandes en électricité, VMC, borne et chauffage.</P>
+        <Gap />
+        {needSiret ? (
+          <>
+            <H2>Votre entreprise</H2>
+            <Field
+              label="SIRET (14 chiffres)"
+              value={siret}
+              onChangeText={(v) => setSiret(api.formatSiret(v))}
+              keyboardType="number-pad"
+              placeholder="934 415 621 00010"
+              hint={digits.length === 14 && !api.isValidSiret(digits) ? 'Ce numéro n’est pas un SIRET valide : vérifiez les chiffres.' : 'Pas encore enregistré : il sera vérifié dans l’annuaire officiel des entreprises.'}
+            />
+            <SiretResult check={check} />
+          </>
+        ) : null}
+        <H2>Assurance RC Pro</H2>
+        {rcFields}
+        {checkbox(proCertify)}
+      </Screen>
+    );
+
+  const stepTitle = step === 1 ? 'Vous' : step === 2 ? (isParticulier ? 'Vos compétences' : 'Votre entreprise') : step === 3 ? 'Vos domaines' : 'Assurance RC Pro';
+  return (
+    <Screen title={title} footer={footer}>
+      {step === 1 ? (
+        <>
+          <ArtisanPitch />
+          <Gap />
+        </>
+      ) : null}
+      <View style={st.progressRow}>
+        <Text style={st.progressText}>
+          Étape {step} sur {steps} · {stepTitle}
         </Text>
-      </Pressable>
-      </>
-      )}
+      </View>
+      <View style={st.progressTrack}>
+        <View style={[st.progressFill, { width: `${(step / steps) * 100}%` }]} />
+      </View>
+      <Gap h={12} />
+
+      {refused && step === 1 ? (
+        <Card style={{ backgroundColor: C.dangerSoft, borderColor: C.dangerSoft }}>
+          <Text style={{ fontWeight: '700', color: C.danger }}>Candidature précédente refusée</Text>
+          <P>{refused.reviewNote}</P>
+        </Card>
+      ) : null}
+
+      {step === 1 ? (
+        <>
+          {pro.kind === 'particulier' ? null : (
+            <>
+              <Text style={st.label}>Vous êtes</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4 }}>
+                <Chip label="Artisan (SIRET)" selected={applicant === 'pro'} onPress={() => setApplicant('pro')} />
+                <Chip label="Particulier bricoleur" selected={applicant === 'particulier'} onPress={() => setApplicant('particulier')} />
+              </View>
+              <P muted>
+                {isParticulier
+                  ? 'Sans entreprise : plomberie, menuiserie, bricolage et électroménager. Le client voit la mention « Particulier ».'
+                  : 'Avec un SIRET : toutes les catégories, et le badge « Pro vérifié » avec votre attestation RC Pro.'}
+              </P>
+              <Gap h={8} />
+            </>
+          )}
+          <Field label="Prénom et nom" value={name} onChangeText={setName} autoCapitalize="words" />
+          <Field label={isParticulier ? 'Téléphone' : 'Téléphone professionnel'} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+        </>
+      ) : null}
+
+      {step === 2 && isParticulier ? (
+        <Field
+          label="Ce que vous savez faire"
+          value={trade}
+          onChangeText={setTrade}
+          placeholder="Ex : 10 ans de bricolage, montage de meubles, petite plomberie (joints, siphons)"
+        />
+      ) : null}
+
+      {step === 2 && !isParticulier ? (
+        <>
+          <Field
+            label="SIRET (14 chiffres)"
+            value={siret}
+            onChangeText={(v) => setSiret(api.formatSiret(v))}
+            keyboardType="number-pad"
+            placeholder="934 415 621 00010"
+            hint={digits.length === 14 && !api.isValidSiret(digits) ? 'Ce numéro n’est pas un SIRET valide : vérifiez les chiffres.' : 'Sur votre Kbis, votre avis de situation INSEE ou vos factures. Le nom de l’entreprise se remplit tout seul.'}
+          />
+          <SiretResult check={check} />
+          <Field label="Nom de l’entreprise" value={company} onChangeText={setCompany} />
+          <Field label="Métier et qualifications" value={trade} onChangeText={setTrade} placeholder="Ex : Électricien IRVE Q1/Q2, Qualifelec" />
+        </>
+      ) : null}
+
+      {step === 3 ? (
+        <>
+          <P muted>Vous recevrez une notification pour chaque nouvelle demande de ces domaines.</P>
+          <Gap h={8} />
+          {catChips}
+          {!isParticulier && cats.some(isProOnly) ? (
+            <P muted>Électricité, VMC, bornes et chauffage : accessibles avec le badge « Pro vérifié » (attestation RC Pro validée).</P>
+          ) : null}
+          {isParticulier
+            ? checkbox(
+                'Je n’interviens que dans mes compétences, je n’indique que des gestes sans danger et je n’oriente jamais un client vers des travaux dangereux (électricité, gaz). Je réponds seul de mes conseils (voir « Engagements des intervenants » dans les conditions générales). Si cette activité devient régulière, je me déclare (micro-entreprise) et je déclare mes revenus.',
+              )
+            : null}
+        </>
+      ) : null}
+
+      {step === 4 ? (
+        <>
+          {rcLater ? (
+            <Card style={{ backgroundColor: C.primarySoft, borderColor: C.primarySoft }}>
+              <Text style={{ fontWeight: '700', color: C.text }}>Attestation envoyée plus tard</Text>
+              <Gap h={4} />
+              <P>
+                Une fois votre SIRET validé, vous recevez les demandes en plomberie, menuiserie, bricolage et électroménager. Ajoutez l’attestation depuis Mon profil pour obtenir le badge « Pro vérifié » et l’électricité, la VMC, les bornes et le chauffage.
+              </P>
+              <Gap h={4} />
+              <Pressable onPress={() => setRcLater(false)} hitSlop={8}>
+                <Text style={{ color: C.primary, fontWeight: '700' }}>Finalement, je l’ajoute maintenant</Text>
+              </Pressable>
+            </Card>
+          ) : (
+            <>
+              {rcFields}
+              <Pressable onPress={() => setRcLater(true)} hitSlop={8} style={{ alignSelf: 'center', marginVertical: 8 }}>
+                <Text style={{ color: C.primary, fontWeight: '700' }}>Je n’ai pas l’attestation sous la main</Text>
+              </Pressable>
+            </>
+          )}
+          {checkbox(proCertify)}
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -508,14 +592,20 @@ export function ProStatusCard() {
       <H2>Vérification Pro</H2>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          {pro.verified ? <VerifiedBadge /> : <Badge label="Badge suspendu" tone="danger" />}
+          {pro.verified ? <VerifiedBadge /> : <Badge label={pro.expiresOn ? 'Badge suspendu' : 'Attestation à envoyer'} tone={pro.expiresOn ? 'danger' : 'warn'} />}
           {tone === 'warn' ? <Badge label={`Expire dans ${left} j`} tone="warn" /> : null}
         </View>
         <InfoLine label="SIRET" value={pro.siret ? api.formatSiret(pro.siret) : 'À envoyer'} />
         <InfoLine label="Assurance RC Pro" value={pro.expiresOn ? `${pro.insurer ?? 'Attestation'} · jusqu’au ${frDate(pro.expiresOn)}` : 'À envoyer'} />
-        {!pro.verified ? <P muted>Sans attestation à jour, vous ne pouvez plus accepter les demandes en électricité, VMC, borne ou chauffage.</P> : null}
+        {!pro.verified ? (
+          <P muted>
+            {pro.expiresOn
+              ? 'Sans attestation à jour, vous ne pouvez plus accepter les demandes en électricité, VMC, borne ou chauffage.'
+              : 'Envoyez votre attestation RC Pro pour obtenir le badge « Pro vérifié » et les demandes en électricité, VMC, borne et chauffage.'}
+          </P>
+        ) : null}
         <Gap h={8} />
-        <Btn label="Envoyer une nouvelle attestation" variant={tone === 'ok' ? 'secondary' : 'primary'} onPress={() => push({ name: 'PRO_APPLY', renewal: true })} />
+        <Btn label={pro.expiresOn ? 'Envoyer une nouvelle attestation' : 'Envoyer mon attestation'} variant={tone === 'ok' ? 'secondary' : 'primary'} onPress={() => push({ name: 'PRO_APPLY', renewal: true })} />
       </Card>
       {pro.isAdmin ? <AdminEntry count={pendingCount} /> : null}
       {pro.isAdmin ? <AdminEntry count={issuesCount} issues /> : null}
@@ -532,6 +622,8 @@ export function ProDashboardAlerts() {
   const left = daysLeft(pro.expiresOn);
   const alert = pro.kind === 'particulier'
     ? null
+    : !pro.verified && !pro.expiresOn
+    ? { tone: C.primary, bg: C.primarySoft, icon: 'document-text-outline' as const, text: 'Envoyez votre attestation RC Pro pour obtenir le badge « Pro vérifié » et les demandes en électricité, VMC, borne et chauffage.' }
     : !pro.verified
     ? { tone: C.danger, bg: C.dangerSoft, icon: 'alert-circle' as const, text: 'Badge « Pro vérifié » suspendu : envoyez votre attestation RC Pro à jour pour accepter les demandes.' }
     : left != null && left <= 30
@@ -667,7 +759,9 @@ function ApplicationCard({ a, onZoom, onDone }: { a: ProApplication; onZoom: (u:
         ? `Le badge sera prolongé jusqu’au ${frDate(a.expiresOn)}.`
         : a.applicant === 'particulier'
           ? 'Il deviendra intervenant particulier : il verra les demandes libres de ses domaines (jamais électricité, gaz, VMC ni bornes), sans badge.'
-          : 'Il deviendra artisan Dépanéo avec le badge « Pro vérifié » et verra les demandes libres de ses catégories.',
+          : !a.expiresOn
+            ? 'Il deviendra artisan Dépanéo sans badge (attestation à venir) : plomberie, menuiserie, bricolage et électroménager seulement.'
+            : 'Il deviendra artisan Dépanéo avec le badge « Pro vérifié » et verra les demandes libres de ses catégories.',
       [
         { text: 'Annuler', style: 'cancel' },
         { text: 'Valider', onPress: () => decide(true) },
@@ -710,8 +804,14 @@ function ApplicationCard({ a, onZoom, onDone }: { a: ProApplication; onZoom: (u:
           {a.phone ? <InfoLine label="Téléphone" value={a.phone} /> : null}
         </>
       ) : null}
-      <InfoLine label="Assureur" value={a.insurer || '—'} />
-      <InfoLine label="Valable jusqu’au" value={`${frDate(a.expiresOn)} (${left} j)`} />
+      {a.expiresOn ? (
+        <>
+          <InfoLine label="Assureur" value={a.insurer || '—'} />
+          <InfoLine label="Valable jusqu’au" value={`${frDate(a.expiresOn)} (${left} j)`} />
+        </>
+      ) : (
+        <P muted>Attestation RC Pro envoyée plus tard : validé, il n’aura pas le badge et seulement les domaines sans risque.</P>
+      )}
       <Gap h={8} />
       {a.documentUrl ? (
         <Pressable onPress={() => onZoom(a.documentUrl!)} accessibilityLabel="Agrandir l’attestation">
@@ -796,6 +896,10 @@ const st = StyleSheet.create({
   docImg: { width: '100%', height: '100%' },
   docThumb: { width: '100%', height: 180, borderRadius: 12, backgroundColor: C.border },
   checkRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 8 },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+  progressText: { fontSize: 14, fontWeight: '700', color: C.text },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: C.primary },
   checkText: { flex: 1, marginLeft: 10, fontSize: 14, lineHeight: 20, color: C.text },
   info: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5 },
   infoLabel: { color: C.muted, fontSize: 14, marginRight: 12 },

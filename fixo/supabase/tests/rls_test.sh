@@ -283,4 +283,20 @@ expect_ok  "Lucie prend la demande" as $L "update requests set status='en_visio'
 expect_err "déjà prise : plus de changement de créneau" as $A "select reschedule_waiting_request('$RW', now()+interval '2 days')"
 expect_err "A ne peut toujours pas modifier le créneau directement" as $A "update requests set slot_at=now()+interval '3 days' where id='$RW'"
 
+echo "--- Artisan sans attestation (envoyée plus tard)"
+N=$(Q -c "insert into auth.users(email,raw_user_meta_data) values('nina@test.fr','{\"full_name\":\"Nina Plombier\"}') returning id" | head -1)
+expect_err "renouvellement sans attestation refusé" as $N "insert into pro_applications(user_id,kind,siret) values('$N','renouvellement','93441562100010')"
+expect_err "attestation sans date refusée" as $N "insert into pro_applications(user_id,siret,rc_pro_path) values('$N','93441562100010','$N/x.jpg')"
+AN=$(as $N "insert into pro_applications(user_id,full_name,siret,company,trade,categories) values('$N','Nina Plombier','93441562100010','Nina Plomberie','Plombière','{plomberie,elec}') returning id" | grep -E '^[0-9a-f-]{36}$')
+[ -n "$AN" ] && { pass=$((pass+1)); echo "OK    inscription d'artisan sans attestation"; } || { fail=$((fail+1)); echo "FAIL  inscription sans attestation"; }
+expect_ok  "l'administrateur valide Nina" as $X "select review_pro_application('$AN', true)"
+expect_eq  "artisan, SIRET enregistré, sans badge" "expert|pro|93441562100010|false" Q -c "select role||'|'||provider_kind||'|'||siret||'|'||(verified_at is not null) from profiles where id='$N'"
+RNP=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','plomberie','fuite','Fuite sous évier') returning id" | grep -E '^[0-9a-f-]{36}$')
+REL=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Disjoncteur Nina') returning id" | grep -E '^[0-9a-f-]{36}$')
+as $A "select simulate_payment('$RNP'); select simulate_payment('$REL')" >/dev/null
+expect_eq  "Nina voit la plomberie, pas l'électricité" "1|0" as $N "select (select count(*) from requests where id='$RNP')||'|'||(select count(*) from requests where id='$REL')"
+AN2=$(as $N "insert into pro_applications(user_id,kind,siret,insurer,rc_pro_path,rc_pro_expires_on) values('$N','renouvellement','93441562100010','AXA','$N/rc.jpg',current_date+300) returning id" | grep -E '^[0-9a-f-]{36}$')
+expect_ok  "attestation envoyée plus tard, validée" as $X "select review_pro_application('$AN2', true)"
+expect_eq  "Nina a le badge et voit l'électricité" "true|1" as $N "select (select is_verified_pro('$N'))||'|'||(select count(*) from requests where id='$REL')"
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"
