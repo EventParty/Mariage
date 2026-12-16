@@ -45,13 +45,13 @@ depuis le lien EAS. Les mises à jour « preview » de la version 1.1.0 ne vont 
 
 ## Site public (liens pour Google, Apple et Google Play)
 
-- Accueil : https://depaneo.expo.app
-- Confidentialité : https://depaneo.expo.app/confidentialite.html
-- CGU : https://depaneo.expo.app/cgu.html
-- Mentions légales : https://depaneo.expo.app/mentions-legales.html
-- Suppression de compte (Google Play) : https://depaneo.expo.app/suppression-compte.html
+- Accueil : https://depanvisio.fr
+- Confidentialité : https://depanvisio.fr/confidentialite.html
+- CGU : https://depanvisio.fr/cgu.html
+- Mentions légales : https://depanvisio.fr/mentions-legales.html
+- Suppression de compte (Google Play) : https://depanvisio.fr/suppression-compte.html
 
-Google Auth Platform › Branding : page d'accueil, règles de confidentialité et conditions d'utilisation = les 3 premiers liens ; domaine autorisé `depaneo.expo.app` en plus de `qyzkknmmzbceoglugyck.supabase.co`. Le site est généré depuis `src/legal.ts` (`scripts/make-site.mjs`).
+Google Auth Platform › Branding : page d'accueil, règles de confidentialité et conditions d'utilisation = les 3 premiers liens ; domaine autorisé `depanvisio.fr` en plus de `qyzkknmmzbceoglugyck.supabase.co`. Le site est généré depuis `src/legal.ts` (`scripts/make-site.mjs`).
 
 ## À savoir
 

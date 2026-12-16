@@ -5,7 +5,9 @@
 //   node --experimental-strip-types scripts/make-site.mjs           # refuse les [À COMPLÉTER]
 //   node --experimental-strip-types scripts/make-site.mjs --draft   # aperçu, même incomplet
 //
-// À relancer après chaque modification de src/legal.ts, puis republier le dossier site/.
+// À relancer après chaque modification de src/legal.ts, puis republier le dossier site/ :
+//   sur https://depanvisio.fr (hébergement d'Alex : envoyer le contenu de site/ dans public_html,
+//   zip prêt : cd site && zip -r ../docs/site/depanvisio-site.zip .) et, en secours, EAS Hosting.
 import { mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -141,4 +143,17 @@ mkdirSync(out, { recursive: true });
 for (const [file, h] of Object.entries(html)) writeFileSync(join(out, file), h);
 copyFileSync(join(root, 'assets/icon.png'), join(out, 'icon.png'));
 copyFileSync(join(root, 'assets/favicon.png'), join(out, 'favicon.png'));
+// Hébergement Apache / LiteSpeed (depanvisio.fr) : https obligatoire, sans www.
+writeFileSync(
+  join(out, '.htaccess'),
+  [
+    '# Force l\'adresse sécurisée https://depanvisio.fr (sans www)',
+    'RewriteEngine On',
+    'RewriteCond %{HTTPS} off [OR]',
+    'RewriteCond %{HTTP_HOST} ^www\\. [NC]',
+    'RewriteRule ^ https://depanvisio.fr%{REQUEST_URI} [L,R=301]',
+    'ErrorDocument 404 /index.html',
+    '',
+  ].join('\n'),
+);
 console.log(`site/ : ${Object.keys(html).length} pages${todo.length ? ' (BROUILLON : textes incomplets)' : ''}`);
