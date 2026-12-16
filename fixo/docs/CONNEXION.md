@@ -43,6 +43,16 @@ EAS demande de vous connecter à votre compte Apple Developer (saisie dans votre
 acceptez qu'il mette à jour l'identifiant de l'app et le profil d'installation. Installez ensuite la nouvelle app
 depuis le lien EAS. Les mises à jour « preview » de la version 1.1.0 ne vont qu'à cette nouvelle app.
 
+## Site public (liens pour Google, Apple et Google Play)
+
+- Accueil : https://depaneo.expo.app
+- Confidentialité : https://depaneo.expo.app/confidentialite.html
+- CGU : https://depaneo.expo.app/cgu.html
+- Mentions légales : https://depaneo.expo.app/mentions-legales.html
+- Suppression de compte (Google Play) : https://depaneo.expo.app/suppression-compte.html
+
+Google Auth Platform › Branding : page d'accueil, règles de confidentialité et conditions d'utilisation = les 3 premiers liens ; domaine autorisé `depaneo.expo.app` en plus de `qyzkknmmzbceoglugyck.supabase.co`. Le site est généré depuis `src/legal.ts` (`scripts/make-site.mjs`).
+
 ## À savoir
 
 - Le nom n'est transmis par Apple qu'à la toute première connexion ; l'app l'enregistre dans le profil.
