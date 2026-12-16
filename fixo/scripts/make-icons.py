@@ -1,5 +1,5 @@
 """Génère l'icône (proposition A : « dé » bleu + orange sur blanc), l'icône adaptative Android
-et l'image de l'écran de démarrage (logo « dépanéo ») dans assets/.
+et l'image de l'écran de démarrage (logo « dépanvisio ») dans assets/.
 Usage : python3 scripts/make-icons.py   (depuis le dossier fixo/, après npm install)."""
 from PIL import Image, ImageDraw, ImageFont
 import os
@@ -69,8 +69,8 @@ mono = Image.new('RGBA', (N, N), (0, 0, 0, 0))
 draw_runs(mono, [('d', WHITE), ('é', WHITE)], fit_size(DE, N * 0.46, N * 0.50))
 mono.save(os.path.join(A, 'android-icon-monochrome.png'))
 
-# Écran de démarrage : logo « dépanéo » sur fond transparent (le fond blanc est réglé dans app.json).
-LOGO = [('dépa', BLUE), ('néo', ORANGE)]
+# Écran de démarrage : logo « dépanvisio » sur fond transparent (le fond blanc est réglé dans app.json).
+LOGO = [('dépan', BLUE), ('visio', ORANGE)]
 splash = Image.new('RGBA', (1200, 400), (0, 0, 0, 0))
 draw_runs(splash, LOGO, fit_size(LOGO, 1140, 380))
 splash = splash.crop(splash.getbbox())

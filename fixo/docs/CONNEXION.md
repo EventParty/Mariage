@@ -14,13 +14,13 @@ Côté Apple, rien à faire à la main : la fabrication EAS (étape 4) active «
 
 ## 2. Google (15 minutes)
 
-1. Ouvrez https://console.cloud.google.com et créez un projet « Dépanéo ».
+1. Ouvrez https://console.cloud.google.com et créez un projet « Dépanvisio ».
 2. **API et services**, puis **Écran de consentement OAuth** (« Google Auth Platform ») :
-   - type **Externe** ; nom de l'app **Dépanéo** ; e-mail d'assistance support@bornesandco.fr ;
+   - type **Externe** ; nom de l'app **Dépanvisio** ; e-mail d'assistance support@bornesandco.fr ;
    - domaine autorisé : `supabase.co` ;
    - publiez l'app (« Publier l'application ») pour que tout le monde puisse se connecter.
 3. **Identifiants**, puis **Créer des identifiants**, puis **ID client OAuth** :
-   - type **Application Web**, nom « Dépanéo Supabase » ;
+   - type **Application Web**, nom « Dépanvisio Supabase » ;
    - **URI de redirection autorisés** : `https://qyzkknmmzbceoglugyck.supabase.co/auth/v1/callback`
    - Créer : Google affiche un **ID client** et un **code secret du client**.
 4. Supabase : **Authentication**, puis **Sign In / Providers**, puis **Google** : activez, collez l'ID client et le code secret, **Save**.

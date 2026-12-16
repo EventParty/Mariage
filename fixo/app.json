@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Depaneo",
+    "name": "Depanvisio",
     "slug": "depaneo",
     "version": "1.1.0",
     "orientation": "portrait",
@@ -12,7 +12,7 @@
       "bitcode": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "CFBundleDisplayName": "Dépanéo"
+        "CFBundleDisplayName": "Dépanvisio"
       },
       "config": {
         "usesNonExemptEncryption": false
@@ -47,15 +47,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Dépanéo utilise la caméra pour montrer la panne à l’expert en visio.",
-          "microphonePermission": "Dépanéo utilise le micro pour parler à l’expert en visio."
+          "cameraPermission": "Dépanvisio utilise la caméra pour montrer la panne à l’expert en visio.",
+          "microphonePermission": "Dépanvisio utilise le micro pour parler à l’expert en visio."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Dépanéo accède à vos photos pour joindre des photos de la panne.",
-          "cameraPermission": "Dépanéo utilise la caméra pour photographier la panne."
+          "photosPermission": "Dépanvisio accède à vos photos pour joindre des photos de la panne.",
+          "cameraPermission": "Dépanvisio utilise la caméra pour photographier la panne."
         }
       ],
       "expo-font",
@@ -88,7 +88,7 @@
       [
         "./plugins/withAndroidAppLabel",
         {
-          "label": "Dépanéo"
+          "label": "Dépanvisio"
         }
       ],
       "expo-web-browser",

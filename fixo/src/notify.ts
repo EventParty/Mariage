@@ -78,7 +78,7 @@ export async function scheduleExpertReady(requestId: string, expertName: string,
   try {
     return await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Dépanéo',
+        title: 'Dépanvisio',
         body: body ?? `${expertName} vous attend, rejoignez la visio`,
         data: { type: 'expert-ready', requestId },
         sound: true,
@@ -144,7 +144,7 @@ export async function scheduleRcProReminder(expiresOn: string) {
       if (p.at.getTime() <= Date.now()) continue;
       await Notifications.scheduleNotificationAsync({
         identifier: p.id,
-        content: { title: 'Dépanéo Pro', body: p.body, data: { type: 'rc-pro' } },
+        content: { title: 'Dépanvisio Pro', body: p.body, data: { type: 'rc-pro' } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at },
       });
     }

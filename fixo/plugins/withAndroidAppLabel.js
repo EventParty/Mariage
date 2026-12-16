@@ -1,5 +1,5 @@
 // Nom affiché sous l'icône Android (avec accents), indépendant du nom technique `expo.name`
-// qui doit rester en ASCII (« Depaneo ») : les accents cassent la fabrication iOS sur EAS
+// qui doit rester en ASCII (« Depanvisio ») : les accents cassent la fabrication iOS sur EAS
 // (cible Xcode « Dpano » introuvable).
 const { withStringsXml, AndroidConfig } = require('expo/config-plugins');
 

@@ -1,4 +1,4 @@
-# RGPD et obligations légales — Dépanéo
+# RGPD et obligations légales — Dépanvisio
 
 > Ce document et les textes de l'app (`src/legal.ts`) sont des **brouillons**. Ils doivent être validés par un juriste avant le lancement auprès de vrais clients, comme le prévoit le cahier des charges (section 8).
 
@@ -52,18 +52,18 @@
 | Visioconférence | Diagnostic à distance | Contrat | Clients, expert | Flux audio et vidéo **non enregistré**, horaires, durée | LiveKit | Flux : aucune conservation ; horaires : durée du compte | LiveKit Inc. (États-Unis) : Data Privacy Framework ou clauses contractuelles types, à vérifier dans son DPA |
 | Comptes rendus et devis | Suite du diagnostic | Contrat ; obligation légale pour les devis signés | Clients | Diagnostic, conseils, urgence, devis | Client, expert | Durée du compte ; devis signés 10 ans (comptabilité) | — |
 | Paiements | Encaissement et remboursement | Contrat et obligation légale | Clients | Montant, statut, identifiant de paiement (jamais la carte) | Prestataire de paiement (Stripe, à venir) | 10 ans | Stripe : Data Privacy Framework |
-| Vérification des artisans | Sécurité des clients (catégories à risque réservées aux pros assurés) | Contrat ; intérêt légitime | Artisans candidats | Nom, téléphone, SIRET, entreprise, code d'activité, métier, assureur, date de fin et photo de l'attestation RC Pro | Administrateur Dépanéo, Supabase ; SIRET vérifié via l'API publique de l'État (recherche-entreprises.api.gouv.fr) | Durée du compte artisan ; candidature refusée : à purger après 6 mois (à automatiser) | Idem Supabase |
-| Signalements après la visio | Traitement des réclamations, qualité du service | Contrat ; intérêt légitime | Clients | Réponse « problème réglé », motif, message, réponse de Dépanéo, décision (remboursement) | Administrateur Dépanéo, Supabase (pas l'artisan) | Durée du compte ; preuve d'un remboursement : 10 ans avec le paiement | Idem Supabase |
+| Vérification des artisans | Sécurité des clients (catégories à risque réservées aux pros assurés) | Contrat ; intérêt légitime | Artisans candidats | Nom, téléphone, SIRET, entreprise, code d'activité, métier, assureur, date de fin et photo de l'attestation RC Pro | Administrateur Dépanvisio, Supabase ; SIRET vérifié via l'API publique de l'État (recherche-entreprises.api.gouv.fr) | Durée du compte artisan ; candidature refusée : à purger après 6 mois (à automatiser) | Idem Supabase |
+| Signalements après la visio | Traitement des réclamations, qualité du service | Contrat ; intérêt légitime | Clients | Réponse « problème réglé », motif, message, réponse de Dépanvisio, décision (remboursement) | Administrateur Dépanvisio, Supabase (pas l'artisan) | Durée du compte ; preuve d'un remboursement : 10 ans avec le paiement | Idem Supabase |
 | Avis | Qualité du service | Intérêt légitime | Clients | Note, commentaire | Expert | Durée du compte | — |
 | Notifications push | Prévenir l'intervenant d'une nouvelle demande, le client du début de la visio | Contrat (autorisation du téléphone requise) | Clients, intervenants | Jeton technique du téléphone, plateforme ; messages sans nom ni adresse du client | Expo (service push), Apple / Google | Jusqu'à la déconnexion ou la désinstallation ; file d'envoi 30 jours | États-Unis : Data Privacy Framework |
 | Mises à jour de l'app | Fonctionnement technique | Intérêt légitime | Tous | Données techniques de l'appareil (aucune donnée de compte) | Expo (650 Industries) | Selon Expo | États-Unis : Data Privacy Framework |
 
-Responsable du traitement : EVENT PARTY (marques Mariage Party et Dépanéo), SARL au capital de 1 €, RCS Nantes 914 026 430 (SIRET 914 026 430 00019, TVA FR76 914 026 430), 27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, responsable de la publication Alexandre Lemerle, contact support@bornesandco.fr. Infos dans `src/legal.ts` (`COMPANY`).
+Responsable du traitement : EVENT PARTY (marques Mariage Party et Dépanvisio), SARL au capital de 1 €, RCS Nantes 914 026 430 (SIRET 914 026 430 00019, TVA FR76 914 026 430), 27 rue de la Rigaudière, 44640 Saint-Jean-de-Boiseau, responsable de la publication Alexandre Lemerle, contact support@bornesandco.fr. Infos dans `src/legal.ts` (`COMPANY`).
 
 ## 4. À faire avant le lancement (non technique)
 
 - [ ] **Compléter `COMPANY`** dans `src/legal.ts` : éditeur repris de mariageparty.com (EVENT PARTY, SARL, SIRET, RCS, TVA, adresse, responsable de la publication). Reste à renseigner le **médiateur**. Assureur RC Pro d'EVENT PARTY : facultatif (`COMPANY.insurer = null` → pas de mention) mais conseillé.
-- [ ] **Faire relire** les clauses de responsabilité (« Rôle de Dépanéo », « Responsabilité », « Engagements des intervenants ») : opposables aux intervenants, limitées face aux consommateurs (clauses abusives, art. R.212-1). Le modèle « Dépanéo encaisse pour le compte de l'intervenant » devra être aligné avec Stripe Connect.
+- [ ] **Faire relire** les clauses de responsabilité (« Rôle de Dépanvisio », « Responsabilité », « Engagements des intervenants ») : opposables aux intervenants, limitées face aux consommateurs (clauses abusives, art. R.212-1). Le modèle « Dépanvisio encaisse pour le compte de l'intervenant » devra être aligné avec Stripe Connect.
 - [ ] **Faire relire** les mentions légales, la politique de confidentialité et les CGU/CGV par un juriste, en particulier la renonciation au droit de rétractation (art. L.221-28) et les remboursements.
 - [ ] **Adhérer à un médiateur de la consommation** (obligatoire pour la vente aux particuliers) et l'indiquer.
 - [ ] **Accepter les accords de traitement (DPA)** des sous-traitants : Supabase (dashboard, puis Legal Documents), LiveKit, Expo et, plus tard, Stripe.
@@ -74,6 +74,6 @@ Responsable du traitement : EVENT PARTY (marques Mariage Party et Dépanéo), SA
 - [ ] **Sign in with Apple** : révoquer le jeton Apple à la suppression du compte (exigence App Store).
 - [ ] **« Me prévenir » (plomberie, chauffage)** : l'e-mail est seulement gardé sur le téléphone (AsyncStorage). Avant d'en faire une vraie liste d'attente, ajouter la finalité au registre et à la politique de confidentialité.
 - [ ] **Coordonnées client** : masquées à l'affichage avant acceptation ; ajouter un masquage côté serveur (vue dédiée) avant le lancement.
-- [ ] **Demandes « Dépanéo Pro »** (structure, nom, e-mail, téléphone) : aujourd'hui gardées sur le téléphone. Avant de les envoyer à un outil commercial, ajouter le traitement « prospection B2B » au registre et à la politique de confidentialité.
+- [ ] **Demandes « Dépanvisio Pro »** (structure, nom, e-mail, téléphone) : aujourd'hui gardées sur le téléphone. Avant de les envoyer à un outil commercial, ajouter le traitement « prospection B2B » au registre et à la politique de confidentialité.
 - [ ] **Avis Google** : ne pas réserver la sollicitation aux clients satisfaits (règles Google sur le « review gating » ; réglage `GOOGLE_REVIEW_ONLY_5_STARS` dans `src/config.ts`).
 - [ ] **Procédure en cas de violation de données** : notification à la CNIL sous 72 h, et information des personnes si le risque est élevé.

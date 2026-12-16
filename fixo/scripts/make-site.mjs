@@ -1,4 +1,4 @@
-// Génère le site public de Dépanéo (dossier site/) à partir des textes de l'app (src/legal.ts).
+// Génère le site public de Dépanvisio (dossier site/) à partir des textes de l'app (src/legal.ts).
 // Pages : accueil, mentions légales, confidentialité, CGU, suppression de compte.
 // Utilisé pour Google (écran de consentement OAuth), l'App Store et Google Play (URL de confidentialité).
 //

@@ -114,7 +114,7 @@ function ApprovedScreen({ title, particulier, noRc }: { title: string; particuli
           <Ionicons name="shield-checkmark" size={36} color={C.ok} />
         </View>
         <Gap />
-        <H2>Bienvenue chez Dépanéo !</H2>
+        <H2>Bienvenue chez Dépanvisio !</H2>
         <Text style={st.center}>
           {particulier
             ? 'Votre profil d’intervenant particulier est validé. Vous recevrez les demandes de vos domaines. Complétez votre présentation dans Mon profil.'
@@ -130,13 +130,13 @@ function ApprovedScreen({ title, particulier, noRc }: { title: string; particuli
 function ArtisanPitch() {
   return (
     <>
-      <H1>Rejoignez Dépanéo</H1>
+      <H1>Rejoignez Dépanvisio</H1>
       <P muted>Dépannez des particuliers en visio depuis votre téléphone, et décrochez des chantiers près de chez vous.</P>
       <Gap />
       <Card>
         <Step icon="business-outline" text="Votre SIRET, contrôlé automatiquement dans l’annuaire officiel des entreprises" />
         <Step icon="document-text-outline" text="Votre attestation RC Pro, maintenant ou plus tard, pour le badge « Pro vérifié »" />
-        <Step icon="shield-checkmark-outline" text="Dépanéo valide votre profil sous 48 h" />
+        <Step icon="shield-checkmark-outline" text="Dépanvisio valide votre profil sous 48 h" />
       </Card>
       <P muted>Pas d’entreprise ? Inscrivez-vous comme « Particulier bricoleur » : vos compétences suffisent.</P>
     </>
@@ -162,7 +162,7 @@ function PendingScreen({ title, app, justSent, onReload }: { title: string; app?
         </View>
         <Gap />
         <H2>{justSent ? 'Candidature envoyée' : 'Candidature en cours d’examen'}</H2>
-        <Text style={st.center}>Dépanéo vérifie vos documents et vous répond sous 48 h. La décision s’affichera sur cet écran.</Text>
+        <Text style={st.center}>Dépanvisio vérifie vos documents et vous répond sous 48 h. La décision s’affichera sur cet écran.</Text>
         <Pressable onPress={onReload} hitSlop={8} style={{ marginTop: 10 }}>
           <Text style={st.link}>Actualiser</Text>
         </Pressable>
@@ -263,7 +263,7 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
   const stepOk = (n: number): boolean => {
     if (n === 1) {
       if (!name.trim()) return Alert.alert('Nom manquant', 'Indiquez votre prénom et nom.'), false;
-      if (!phone.trim()) return Alert.alert('Téléphone manquant', 'Indiquez un numéro où Dépanéo peut vous joindre.'), false;
+      if (!phone.trim()) return Alert.alert('Téléphone manquant', 'Indiquez un numéro où Dépanvisio peut vous joindre.'), false;
     }
     if (n === 2 && isParticulier && trade.trim().length < 10)
       return Alert.alert('Vos compétences', 'Décrivez en quelques mots ce que vous savez faire (10 caractères minimum).'), false;
@@ -352,7 +352,7 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
     </Pressable>
   );
   const footer = isRenewal ? (
-    <Btn label={busy ? 'Envoi…' : 'Envoyer à Dépanéo'} onPress={submit} disabled={busy} />
+    <Btn label={busy ? 'Envoi…' : 'Envoyer à Dépanvisio'} onPress={submit} disabled={busy} />
   ) : (
     <View style={{ flexDirection: 'row' }}>
       {step > 1 ? (
@@ -361,7 +361,7 @@ function ApplyForm({ renewal, title, refused, onSent }: { renewal?: boolean; tit
         </View>
       ) : null}
       <View style={{ flex: 2 }}>
-        <Btn label={busy ? 'Envoi…' : last ? 'Envoyer à Dépanéo' : 'Continuer'} onPress={last ? submit : next} disabled={busy} />
+        <Btn label={busy ? 'Envoi…' : last ? 'Envoyer à Dépanvisio' : 'Continuer'} onPress={last ? submit : next} disabled={busy} />
       </View>
     </View>
   );
@@ -551,10 +551,10 @@ function SiretResult({ check }: { check: api.SiretCheck | 'loading' | null }) {
       </View>
     );
   const map = {
-    ok: { icon: 'checkmark-circle' as const, color: C.ok, bg: C.okSoft, text: check.status === 'ok' ? `${check.company} · ${check.city}\nEntreprise en activité${check.building ? '' : ' (activité principale hors bâtiment : Dépanéo vérifiera)'}` : '' },
+    ok: { icon: 'checkmark-circle' as const, color: C.ok, bg: C.okSoft, text: check.status === 'ok' ? `${check.company} · ${check.city}\nEntreprise en activité${check.building ? '' : ' (activité principale hors bâtiment : Dépanvisio vérifiera)'}` : '' },
     closed: { icon: 'close-circle' as const, color: C.danger, bg: C.dangerSoft, text: `${check.status === 'closed' ? check.company : ''}\nÉtablissement fermé` },
     not_found: { icon: 'alert-circle' as const, color: C.danger, bg: C.dangerSoft, text: 'SIRET introuvable dans l’annuaire des entreprises' },
-    unavailable: { icon: 'cloud-offline-outline' as const, color: C.warn, bg: C.warnSoft, text: 'Vérification automatique indisponible : Dépanéo contrôlera votre SIRET à la main.' },
+    unavailable: { icon: 'cloud-offline-outline' as const, color: C.warn, bg: C.warnSoft, text: 'Vérification automatique indisponible : Dépanvisio contrôlera votre SIRET à la main.' },
   }[check.status];
   return (
     <View style={[st.siretBox, { backgroundColor: map.bg }]}>
@@ -682,7 +682,7 @@ export function ArtisanEntry() {
       <Ionicons name="construct-outline" size={20} color={C.primary} />
       <View style={{ flex: 1, marginLeft: 10 }}>
         <Text style={{ fontWeight: '700', fontSize: 15, color: C.text }}>Vous êtes artisan ou bricoleur ?</Text>
-        <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>Rejoignez Dépanéo et dépannez en visio, avec ou sans entreprise</Text>
+        <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>Rejoignez Dépanvisio et dépannez en visio, avec ou sans entreprise</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color={C.muted} />
     </Pressable>
@@ -703,7 +703,7 @@ export function AdminVerifScreen() {
   if (!pro.isAdmin) {
     return (
       <Screen title="Artisans à valider">
-        <P muted>Réservé aux administrateurs Dépanéo.</P>
+        <P muted>Réservé aux administrateurs Dépanvisio.</P>
       </Screen>
     );
   }
@@ -760,8 +760,8 @@ function ApplicationCard({ a, onZoom, onDone }: { a: ProApplication; onZoom: (u:
         : a.applicant === 'particulier'
           ? 'Il deviendra intervenant particulier : il verra les demandes libres de ses domaines (jamais électricité, gaz, VMC ni bornes), sans badge.'
           : !a.expiresOn
-            ? 'Il deviendra artisan Dépanéo sans badge (attestation à venir) : plomberie, menuiserie, bricolage et électroménager seulement.'
-            : 'Il deviendra artisan Dépanéo avec le badge « Pro vérifié » et verra les demandes libres de ses catégories.',
+            ? 'Il deviendra artisan Dépanvisio sans badge (attestation à venir) : plomberie, menuiserie, bricolage et électroménager seulement.'
+            : 'Il deviendra artisan Dépanvisio avec le badge « Pro vérifié » et verra les demandes libres de ses catégories.',
       [
         { text: 'Annuler', style: 'cancel' },
         { text: 'Valider', onPress: () => decide(true) },

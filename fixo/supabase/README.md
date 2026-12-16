@@ -1,4 +1,4 @@
-# Base de données Supabase — Dépanéo
+# Base de données Supabase — Dépanvisio
 
 Le schéma complet est dans `migrations/20261130000000_init.sql` :
 
@@ -30,7 +30,8 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
 10. **Lancer le 9ᵉ script** : `migrations/20261208000000_push.sql` (notifications push : jetons des téléphones, file d'envoi, déclencheur sur `requests` qui réveille la fonction `notify` via pg_net ; intervenant validé = disponible d'office). **Ensuite, créer la fonction `notify`** (`docs/supabase-a-coller/fonction-notify.ts`) avec **« Verify JWT » désactivé** (elle ne fait que vider la file : aucun secret). pg_net doit être activé (Database > Extensions).
 11. **Lancer le 10ᵉ script** : `migrations/20261209000000_waiting_fallback.sql` (salle d'attente : personne n'a répondu au bout de 5 min → le client transforme sa demande en créneau sans repayer, RPC `reschedule_waiting_request`).
 12. **Lancer le 11ᵉ script** : `migrations/20261210000000_rc_pro_later.sql` (un artisan peut s'inscrire sans attestation RC Pro : validé sans badge, domaines sans risque ; badge après envoi de l'attestation).
-13. **Créer le compte expert** (pour un nouvel artisan, préférer la candidature dans l'app : Profil, « Vous êtes artisan ? », puis validation par l'administrateur)
+13. **Lancer le 12ᵉ script** (facultatif) : `migrations/20261216000000_rename.sql` (nouveau nom Dépanvisio : titre de la notification « X vous attend » = « Votre visio est prête »).
+14. **Créer le compte expert** (pour un nouvel artisan, préférer la candidature dans l'app : Profil, « Vous êtes artisan ? », puis validation par l'administrateur)
    - Dans **Authentication**, puis **Users**, clique sur **Add user**.
    - Saisis l'e-mail d'Alex et un mot de passe, et coche « Auto Confirm User ».
    - De retour dans le **SQL Editor**, exécute la requête suivante :
@@ -42,7 +43,7 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
          is_admin = true, verified_at = now(), rc_pro_expires_on = current_date + 30  -- script 6 : badge provisoire 30 jours
      where email = 'EMAIL_D_ALEX';
      ```
-14. **Récupérer les clés pour l'app**
+15. **Récupérer les clés pour l'app**
    - Ouvre **Project Settings**, puis **API**.
    - Copie le **Project URL** et la clé **anon / publishable**. Elles ne sont pas secrètes : la RLS protège les données.
    - Ne mets **jamais** la clé `service_role` dans l'app.
