@@ -1,5 +1,5 @@
 // Textes juridiques de Dépanéo — BROUILLONS à faire valider par un juriste avant publication.
-// Les informations marquées [À COMPLÉTER] sont à renseigner dans COMPANY ci-dessous (une seule fois).
+// Les informations de l'éditeur sont dans COMPANY ci-dessous (une seule fois). Reste à désigner : le médiateur.
 // Toute modification de fond des CGU ou de la politique : changer LEGAL_VERSION (les utilisateurs
 // acceptent une version datée, enregistrée dans profiles.terms_version).
 
@@ -23,7 +23,8 @@ export const COMPANY = {
   phone: '06 88 81 06 57',
   /** Assureur RC Pro d'EVENT PARTY (facultatif légalement pour cette activité) : null = pas de mention. */
   insurer: null as string | null,
-  mediator: '[médiateur de la consommation : nom, site, adresse À COMPLÉTER]',
+  /** Médiateur de la consommation (obligatoire avant la sortie publique) : « nom, site, adresse ». null = en cours de désignation. */
+  mediator: null as string | null,
   dpoEmail: 'support@bornesandco.fr',
 };
 
@@ -52,6 +53,10 @@ const editorLine = [
   .filter(Boolean)
   .join(', ');
 
+const mediatorLine = c.mediator
+  ? `Médiateur : ${c.mediator}.`
+  : `Médiateur en cours de désignation : en attendant, adressez vos réclamations à ${c.email}.`;
+
 export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
   mentions: {
     id: 'mentions',
@@ -68,7 +73,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
       {
         title: 'Hébergement et prestataires techniques',
         body: [
-          'Données et comptes : Supabase Inc., 970 Toa Payoh North #07-04, Singapour 318992 — données hébergées dans l’Union européenne [région du projet À VÉRIFIER dans le dashboard Supabase].',
+          'Données et comptes : Supabase Inc., 970 Toa Payoh North #07-04, Singapour 318992 — données hébergées dans l’Union européenne (Irlande, région eu-west-1).',
           'Visioconférence : LiveKit Inc., 2261 Market Street #4925, San Francisco, CA 94114, États-Unis.',
           'Mises à jour de l’application et envoi des notifications : 650 Industries Inc. (Expo), Palo Alto, Californie, États-Unis.',
         ],
@@ -86,7 +91,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
       {
         title: 'Médiation de la consommation',
         body: [
-          `Conformément aux articles L.611-1 et suivants du Code de la consommation, en cas de litige non résolu avec notre service client, vous pouvez recourir gratuitement au médiateur : ${c.mediator}.`,
+          `Conformément aux articles L.611-1 et suivants du Code de la consommation, en cas de litige non résolu avec notre service client, vous pouvez recourir gratuitement à un médiateur de la consommation. ${mediatorLine}`,
         ],
       },
     ],
@@ -248,7 +253,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
       {
         title: 'Litiges et médiation',
         body: [
-          `Réclamations : ${c.email}. À défaut d’accord, le client peut saisir gratuitement le médiateur de la consommation : ${c.mediator}.`,
+          `Réclamations : ${c.email}. À défaut d’accord, le client peut saisir gratuitement un médiateur de la consommation. ${mediatorLine}`,
           'Droit applicable : droit français.',
         ],
       },
