@@ -1,4 +1,4 @@
--- Dépanvisio — nouveau nom de l'app (anciennement Dépanéo, nom déjà déposé comme marque par un tiers).
+-- Dépanlive — nouveau nom de l'app (anciennement Dépanéo, nom déjà déposé comme marque par un tiers).
 -- Script 12 : à exécuter APRÈS 20261210000000_rc_pro_later.sql. Facultatif mais conseillé.
 -- Seul changement : le titre de la notification « X vous attend » envoyée au client
 -- (« Dépanéo » → « Votre visio est prête » ; le nom de l'app est déjà affiché par le téléphone).

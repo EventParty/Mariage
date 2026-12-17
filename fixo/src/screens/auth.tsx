@@ -165,7 +165,7 @@ export function TermsGate() {
         <Gap h={24} />
         <View style={st.card}>
           <Text style={st.title}>Nos conditions ont évolué</Text>
-          <P muted>Pour continuer à utiliser Dépanvisio, merci de prendre connaissance de nos conditions générales et de notre politique de confidentialité (version du {LEGAL_VERSION}).</P>
+          <P muted>Pour continuer à utiliser Dépanlive, merci de prendre connaissance de nos conditions générales et de notre politique de confidentialité (version du {LEGAL_VERSION}).</P>
           <Gap />
           <Consent checked={accepted} onToggle={() => setAccepted(!accepted)} onOpen={setDoc} />
           <Btn

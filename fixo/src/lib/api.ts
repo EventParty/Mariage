@@ -743,7 +743,7 @@ export async function exportMyData(me: string) {
     profil: profile,
     demandes: requests ?? [],
     paiements: payments ?? [],
-    note: 'Export Dépanvisio (RGPD, art. 15 et 20). Les photos sont accessibles depuis l’app tant qu’elles sont conservées.',
+    note: 'Export Dépanlive (RGPD, art. 15 et 20). Les photos sont accessibles depuis l’app tant qu’elles sont conservées.',
   };
 }
 
@@ -794,7 +794,7 @@ export async function fetchVideoToken(requestId: string): Promise<{ token: strin
 /** Message d'erreur lisible pour l'utilisateur. */
 export function errorMessage(e: unknown): string {
   const m = (e as any)?.message ?? String(e);
-  if (/provider is not enabled|Unsupported provider/i.test(m)) return 'Cette connexion n’est pas encore activée sur le serveur Dépanvisio (Supabase > Authentication > Providers).';
+  if (/provider is not enabled|Unsupported provider/i.test(m)) return 'Cette connexion n’est pas encore activée sur le serveur Dépanlive (Supabase > Authentication > Providers).';
   if (/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
   if (/Email not confirmed/i.test(m)) return 'Confirmez d’abord votre e-mail (lien reçu par mail).';
   if (/User already registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';

@@ -264,7 +264,7 @@ export type ExpertProfile = {
   reviews?: number;
   available?: boolean;
   id?: string;
-  /** Badge « Pro vérifié » : SIRET contrôlé et attestation RC Pro à jour, validés par Dépanvisio. */
+  /** Badge « Pro vérifié » : SIRET contrôlé et attestation RC Pro à jour, validés par Dépanlive. */
   verified?: boolean;
   /** Pro (SIRET + RC Pro) ou particulier bricoleur (script SQL 8). */
   kind?: 'pro' | 'particulier';
@@ -348,7 +348,7 @@ export const EMPTY_CALL: CallShared = { annotations: [], captures: [] };
 
 /**
  * Type de compte. « particulier » : client actuel. « pro » : agence, syndic ou gestionnaire qui couvre
- * plusieurs logements (offre Dépanvisio Pro, facture mensuelle).
+ * plusieurs logements (offre Dépanlive Pro, facture mensuelle).
  * TODO : écran de gestion des logements, rattachement des locataires, table SQL `pro_accounts` /
  * `dwellings` avec RLS, et rôle « pro » dans profiles. Pour l'instant : modèle seulement.
  */
@@ -378,7 +378,7 @@ export type ProAccount = {
   dwellings: Dwelling[];
 };
 
-/** Demande de rappel envoyée depuis l'écran « Dépanvisio Pro ». */
+/** Demande de rappel envoyée depuis l'écran « Dépanlive Pro ». */
 export type ProLead = {
   structure: string;
   name: string;

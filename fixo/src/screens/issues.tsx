@@ -35,7 +35,7 @@ export function AfterCallCard({ r }: { r: Request }) {
     return (
       <Card style={{ borderColor: C.primary, borderWidth: 1 }}>
         <H2>Votre problème est-il réglé ?</H2>
-        <P muted>Votre réponse aide {expert.name} et Dépanvisio à s’améliorer.</P>
+        <P muted>Votre réponse aide {expert.name} et Dépanlive à s’améliorer.</P>
         <Gap h={10} />
         <View style={{ flexDirection: 'row' }}>
           <Btn label="Pas tout à fait" variant="secondary" disabled={busy} onPress={() => answer(false)} style={{ flex: 1, marginRight: 8 }} />
@@ -52,7 +52,7 @@ export function AfterCallCard({ r }: { r: Request }) {
           {r.report?.needsIntervention
             ? 'Une intervention sur place est recommandée : demandez un devis, la visio vous sera remboursée si vous le signez. '
             : ''}
-          Si quelque chose ne s’est pas bien passé, dites-le à Dépanvisio : nous regardons chaque cas.
+          Si quelque chose ne s’est pas bien passé, dites-le à Dépanlive : nous regardons chaque cas.
         </P>
         {api.canReportIssue(r) ? (
           <>
@@ -99,11 +99,11 @@ function IssueStatusCard({ r }: { r: Request }) {
         {issueReasonLabel(i.reason)} · envoyé le {dateFr(i.createdAt)}
       </P>
       {open ? (
-        <P>Dépanvisio étudie votre message et vous répond ici sous 48 h.</P>
+        <P>Dépanlive étudie votre message et vous répond ici sous 48 h.</P>
       ) : (
         <>
           <Gap h={6} />
-          <Text style={{ fontWeight: '700', color: C.text }}>Réponse de Dépanvisio</Text>
+          <Text style={{ fontWeight: '700', color: C.text }}>Réponse de Dépanlive</Text>
           <P>{i.resolutionNote}</P>
         </>
       )}
@@ -132,16 +132,16 @@ export function ReportIssueScreen({ requestId }: { requestId: string }) {
     }, (m) => Alert.alert('Envoi impossible', m));
     setBusy(false);
     if (ok) {
-      Alert.alert('Message envoyé', 'Merci. Dépanvisio étudie votre signalement et vous répond dans le compte rendu sous 48 h.');
+      Alert.alert('Message envoyé', 'Merci. Dépanlive étudie votre signalement et vous répond dans le compte rendu sous 48 h.');
       back();
     }
   };
 
   return (
-    <Screen title="Signaler un problème" footer={<Btn label={busy ? 'Envoi…' : 'Envoyer à Dépanvisio'} onPress={send} disabled={busy} />}>
+    <Screen title="Signaler un problème" footer={<Btn label={busy ? 'Envoi…' : 'Envoyer à Dépanlive'} onPress={send} disabled={busy} />}>
       <H1>Que s’est-il passé ?</H1>
       <P muted>
-        Votre message est lu par l’équipe Dépanvisio, pas directement par l’artisan. Nous regardons chaque cas et vous répondons sous 48 h. Possible jusqu’à{' '}
+        Votre message est lu par l’équipe Dépanlive, pas directement par l’artisan. Nous regardons chaque cas et vous répondons sous 48 h. Possible jusqu’à{' '}
         {ISSUE_WINDOW_DAYS} jours après la visio.
       </P>
       <Gap />
@@ -187,7 +187,7 @@ export function AdminIssuesScreen() {
   if (!pro.isAdmin) {
     return (
       <Screen title="Signalements">
-        <P muted>Réservé aux administrateurs Dépanvisio.</P>
+        <P muted>Réservé aux administrateurs Dépanlive.</P>
       </Screen>
     );
   }

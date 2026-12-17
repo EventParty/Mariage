@@ -1,4 +1,4 @@
-# Dépanvisio — tout installer, depuis le début
+# Dépanlive — tout installer, depuis le début
 
 Ordre conseillé. Les étapes 1 à 4 suffisent pour tester dans **Expo Go**. Les étapes 5 à 7 servent à la **vraie visio** et à l'app installée sur l'iPhone. L'étape 8 rassemble ce qu'il reste à compléter avant le lancement.
 
@@ -46,7 +46,7 @@ Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer 
 | 9 | `20261208000000_push.sql` | Notifications push : nouvelle demande → intervenants de la catégorie ; visio lancée → client. **Puis créer la fonction `notify` (« Verify JWT » désactivé).** | oui |
 | 10 | `20261209000000_waiting_fallback.sql` | Salle d'attente : passage en créneau quand personne n'a répondu au bout de 5 min. | oui |
 | 11 | `20261210000000_rc_pro_later.sql` | Inscription d'artisan sans attestation RC Pro (envoyée plus tard). | oui |
-| 12 | `20261216000000_rename.sql` | Nouveau nom Dépanvisio : titre de la notification « X vous attend ». | facultatif |
+| 12 | `20261216000000_rename.sql` | Nouveau nom Dépanlive : titre de la notification « X vous attend ». | facultatif |
 
 ### 3b. Réglages d'authentification
 

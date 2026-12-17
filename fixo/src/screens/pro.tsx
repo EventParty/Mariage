@@ -1,4 +1,4 @@
-// Offre Dépanvisio Pro (agences, syndics, gestionnaires) : présentation, formules, demande de rappel.
+// Offre Dépanlive Pro (agences, syndics, gestionnaires) : présentation, formules, demande de rappel.
 import React, { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View, KeyboardTypeOptions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -23,7 +23,7 @@ const price = (p: number | null) => `${p == null ? '[PRIX]' : String(p).replace(
 export function ProScreen() {
   const { push } = useStore();
   return (
-    <Screen title="Dépanvisio Pro" footer={<Btn label="Être recontacté" onPress={() => push({ name: 'PRO_CONTACT' })} />}>
+    <Screen title="Dépanlive Pro" footer={<Btn label="Être recontacté" onPress={() => push({ name: 'PRO_CONTACT' })} />}>
       <View style={st.hero}>
         <Text style={st.kicker}>Agences · Syndics · Gestionnaires</Text>
         <Text style={st.heroTitle}>Vos locataires dépannés en visio, sans déplacement inutile</Text>
@@ -85,7 +85,7 @@ export function ProContactScreen() {
 
   if (sent) {
     return (
-      <Screen title="Dépanvisio Pro" hideBack>
+      <Screen title="Dépanlive Pro" hideBack>
         <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
           <Ionicons name="checkmark-circle" size={48} color={C.ok} />
           <Gap h={10} />
@@ -100,14 +100,14 @@ export function ProContactScreen() {
 
   return (
     <Screen title="Être recontacté" footer={<Btn label={busy ? 'Envoi…' : 'Envoyer'} onPress={send} disabled={busy} />}>
-      <P muted>Laissez vos coordonnées : un conseiller vous rappelle pour vous présenter Dépanvisio Pro.</P>
+      <P muted>Laissez vos coordonnées : un conseiller vous rappelle pour vous présenter Dépanlive Pro.</P>
       <Gap />
       <Field label="Structure" value={f.structure} onChangeText={(v) => set({ structure: v })} placeholder="Agence, syndic, gestionnaire…" />
       <Field label="Nom" value={f.name} onChangeText={(v) => set({ name: v })} autoCapitalize="words" />
       <Field label="E-mail" value={f.email} onChangeText={(v) => set({ email: v })} keyboardType="email-address" autoCapitalize="none" />
       <Field label="Téléphone" value={f.phone} onChangeText={(v) => set({ phone: v })} keyboardType="phone-pad" />
       <Field label="Nombre de logements" value={f.dwellings} onChangeText={(v) => set({ dwellings: v.replace(/\D/g, '') })} keyboardType="number-pad" placeholder="Ex : 120" />
-      <Text style={st.legal}>Vos coordonnées servent uniquement à vous recontacter au sujet de Dépanvisio Pro.</Text>
+      <Text style={st.legal}>Vos coordonnées servent uniquement à vous recontacter au sujet de Dépanlive Pro.</Text>
     </Screen>
   );
 }

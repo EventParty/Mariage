@@ -59,7 +59,7 @@ export function C1Home() {
   const call18 = () => Linking.openURL('tel:18').catch(() => Alert.alert('Appel impossible', 'Composez le 18'));
   return (
     <Screen
-      title="Dépanvisio"
+      title="Dépanlive"
       titleNode={<Logo />}
     >
       <View style={st.hero}>

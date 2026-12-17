@@ -14,13 +14,13 @@ Côté Apple, rien à faire à la main : la fabrication EAS (étape 4) active «
 
 ## 2. Google (15 minutes)
 
-1. Ouvrez https://console.cloud.google.com et créez un projet « Dépanvisio ».
+1. Ouvrez https://console.cloud.google.com et créez un projet « Dépanlive ».
 2. **API et services**, puis **Écran de consentement OAuth** (« Google Auth Platform ») :
-   - type **Externe** ; nom de l'app **Dépanvisio** ; e-mail d'assistance support@bornesandco.fr ;
+   - type **Externe** ; nom de l'app **Dépanlive** ; e-mail d'assistance support@bornesandco.fr ;
    - domaine autorisé : `supabase.co` ;
    - publiez l'app (« Publier l'application ») pour que tout le monde puisse se connecter.
 3. **Identifiants**, puis **Créer des identifiants**, puis **ID client OAuth** :
-   - type **Application Web**, nom « Dépanvisio Supabase » ;
+   - type **Application Web**, nom « Dépanlive Supabase » ;
    - **URI de redirection autorisés** : `https://qyzkknmmzbceoglugyck.supabase.co/auth/v1/callback`
    - Créer : Google affiche un **ID client** et un **code secret du client**.
 4. Supabase : **Authentication**, puis **Sign In / Providers**, puis **Google** : activez, collez l'ID client et le code secret, **Save**.
@@ -45,13 +45,13 @@ depuis le lien EAS. Les mises à jour « preview » de la version 1.1.0 ne vont 
 
 ## Site public (liens pour Google, Apple et Google Play)
 
-- Accueil : https://depanvisio.fr
-- Confidentialité : https://depanvisio.fr/confidentialite.html
-- CGU : https://depanvisio.fr/cgu.html
-- Mentions légales : https://depanvisio.fr/mentions-legales.html
-- Suppression de compte (Google Play) : https://depanvisio.fr/suppression-compte.html
+- Accueil : https://depanlive.fr
+- Confidentialité : https://depanlive.fr/confidentialite.html
+- CGU : https://depanlive.fr/cgu.html
+- Mentions légales : https://depanlive.fr/mentions-legales.html
+- Suppression de compte (Google Play) : https://depanlive.fr/suppression-compte.html
 
-Google Auth Platform › Branding : page d'accueil, règles de confidentialité et conditions d'utilisation = les 3 premiers liens ; domaine autorisé `depanvisio.fr` en plus de `qyzkknmmzbceoglugyck.supabase.co`. Le site est généré depuis `src/legal.ts` (`scripts/make-site.mjs`).
+Google Auth Platform › Branding : page d'accueil, règles de confidentialité et conditions d'utilisation = les 3 premiers liens ; domaine autorisé `depanlive.fr` en plus de `qyzkknmmzbceoglugyck.supabase.co`. Le site est généré depuis `src/legal.ts` (`scripts/make-site.mjs`).
 
 ## À savoir
 

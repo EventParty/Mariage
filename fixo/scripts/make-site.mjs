@@ -1,4 +1,4 @@
-// Génère le site public de Dépanvisio (dossier site/) à partir des textes de l'app (src/legal.ts).
+// Génère le site public de Dépanlive (dossier site/) à partir des textes de l'app (src/legal.ts).
 // Pages : accueil, mentions légales, confidentialité, CGU, suppression de compte.
 // Utilisé pour Google (écran de consentement OAuth), l'App Store et Google Play (URL de confidentialité).
 //
@@ -6,8 +6,8 @@
 //   node --experimental-strip-types scripts/make-site.mjs --draft   # aperçu, même incomplet
 //
 // À relancer après chaque modification de src/legal.ts, puis republier le dossier site/ :
-//   sur https://depanvisio.fr (hébergement d'Alex : envoyer le contenu de site/ dans public_html,
-//   zip prêt : cd site && zip -r ../docs/site/depanvisio-site.zip .) et, en secours, EAS Hosting.
+//   sur https://depanlive.fr (hébergement d'Alex : envoyer le contenu de site/ dans public_html,
+//   zip prêt : cd site && zip -r ../docs/site/depanlive-site.zip .) et, en secours, EAS Hosting.
 import { mkdirSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,15 +143,15 @@ mkdirSync(out, { recursive: true });
 for (const [file, h] of Object.entries(html)) writeFileSync(join(out, file), h);
 copyFileSync(join(root, 'assets/icon.png'), join(out, 'icon.png'));
 copyFileSync(join(root, 'assets/favicon.png'), join(out, 'favicon.png'));
-// Hébergement Apache / LiteSpeed (depanvisio.fr) : https obligatoire, sans www.
+// Hébergement Apache / LiteSpeed (depanlive.fr) : https obligatoire, www et .com redirigés vers https://depanlive.fr.
 writeFileSync(
   join(out, '.htaccess'),
   [
-    '# Force l\'adresse sécurisée https://depanvisio.fr (sans www)',
+    '# Une seule adresse : https://depanlive.fr (http, www et depanlive.com y sont redirigés)',
     'RewriteEngine On',
     'RewriteCond %{HTTPS} off [OR]',
-    'RewriteCond %{HTTP_HOST} ^www\\. [NC]',
-    'RewriteRule ^ https://depanvisio.fr%{REQUEST_URI} [L,R=301]',
+    'RewriteCond %{HTTP_HOST} !^depanlive\\.fr$ [NC]',
+    'RewriteRule ^ https://depanlive.fr%{REQUEST_URI} [L,R=301]',
     'ErrorDocument 404 /index.html',
     '',
   ].join('\n'),

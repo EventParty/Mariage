@@ -228,7 +228,7 @@ function MyData({ expert }: { expert?: boolean }) {
     setBusy('export');
     const ok = await attempt(async () => {
       const data = await exportMyData(me);
-      await Share.share({ title: 'Mes données Dépanvisio', message: JSON.stringify(data, null, 2) });
+      await Share.share({ title: 'Mes données Dépanlive', message: JSON.stringify(data, null, 2) });
     }, (m) => Alert.alert('Export impossible', m));
     setBusy(null);
     return ok;
@@ -269,7 +269,7 @@ function MyData({ expert }: { expert?: boolean }) {
   );
 }
 
-/** Accès à l'offre Dépanvisio Pro (agences, syndics, gestionnaires). */
+/** Accès à l'offre Dépanlive Pro (agences, syndics, gestionnaires). */
 function ProEntry() {
   const { push } = useStore();
   return (
@@ -279,7 +279,7 @@ function ProEntry() {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', fontSize: 15, color: C.text }}>Vous êtes une agence ou un syndic ?</Text>
-        <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>Découvrez Dépanvisio Pro pour vos locataires</Text>
+        <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>Découvrez Dépanlive Pro pour vos locataires</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color={C.muted} />
     </Pressable>

@@ -58,7 +58,7 @@ npx eas-cli@latest build --platform ios --profile preview
   - Connecte-toi avec ton **identifiant Apple** quand on te le demande.
   - Réponds **Yes** pour laisser EAS créer le certificat et le profil de provisionnement.
   - La fabrication prend environ 15 à 30 minutes sur les serveurs Expo.
-  - À la fin, ouvre le lien ou le QR code **sur l'iPhone** pour installer **Dépanvisio**.
+  - À la fin, ouvre le lien ou le QR code **sur l'iPhone** pour installer **Dépanlive**.
 
 Ensuite, les mises à jour publiées sur la branche `preview` arrivent **automatiquement** dans cette app : ferme-la puis rouvre-la, deux fois si besoin. Il faut refabriquer l'app uniquement quand on ajoute du code natif, par exemple Stripe ou les notifications.
 

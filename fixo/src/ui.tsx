@@ -94,7 +94,7 @@ export function Screen({
         <View style={{ flex: 1 }}>
           {titleNode ?? (
             <Text style={s.headerTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-              {title ?? 'Dépanvisio'}
+              {title ?? 'Dépanlive'}
             </Text>
           )}
         </View>
@@ -181,12 +181,12 @@ export function Badge({ label, tone = 'info' }: { label: string; tone?: 'info' |
   );
 }
 
-/** Logo texte « dépanvisio » (Plus Jakarta Sans 800, chargée dans App.tsx). */
+/** Logo texte « dépanlive » (Plus Jakarta Sans 800, chargée dans App.tsx). */
 export function Logo({ align = 'center' }: { align?: 'center' | 'left' }) {
   return (
-    <Text style={[s.logo, { textAlign: align }]} accessibilityRole="header" accessibilityLabel="Dépanvisio" maxFontSizeMultiplier={1.15}>
+    <Text style={[s.logo, { textAlign: align }]} accessibilityRole="header" accessibilityLabel="Dépanlive" maxFontSizeMultiplier={1.15}>
       <Text style={{ color: '#1D4ED8' }}>dépan</Text>
-      <Text style={{ color: '#EA580C' }}>visio</Text>
+      <Text style={{ color: '#EA580C' }}>live</Text>
     </Text>
   );
 }
@@ -236,7 +236,7 @@ export function VerifiedBadge({ compact }: { compact?: boolean }) {
   const explain = () =>
     Alert.alert(
       'Pro vérifié',
-      'Dépanvisio a contrôlé que cet artisan est une entreprise en activité (SIRET) et que son assurance responsabilité civile professionnelle est à jour. Le badge disparaît automatiquement si l’attestation expire.',
+      'Dépanlive a contrôlé que cet artisan est une entreprise en activité (SIRET) et que son assurance responsabilité civile professionnelle est à jour. Le badge disparaît automatiquement si l’attestation expire.',
     );
   return (
     <Pressable onPress={explain} hitSlop={8} style={s.verified} accessibilityRole="button" accessibilityLabel="Pro vérifié, en savoir plus">
@@ -253,7 +253,7 @@ export function ParticulierBadge() {
   const explain = () =>
     Alert.alert(
       'Particulier',
-      'Cet intervenant est un particulier bricoleur, pas une entreprise. Il a déclaré ses compétences à Dépanvisio et n’intervient jamais en électricité, gaz, VMC ou borne de recharge.',
+      'Cet intervenant est un particulier bricoleur, pas une entreprise. Il a déclaré ses compétences à Dépanlive et n’intervient jamais en électricité, gaz, VMC ou borne de recharge.',
     );
   return (
     <Pressable onPress={explain} hitSlop={8} style={[s.verified, { backgroundColor: '#F1F5F9' }]} accessibilityRole="button" accessibilityLabel="Particulier, en savoir plus">

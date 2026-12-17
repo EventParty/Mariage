@@ -1,16 +1,16 @@
-// Textes juridiques de Dépanvisio — BROUILLONS à faire valider par un juriste avant publication.
+// Textes juridiques de Dépanlive — BROUILLONS à faire valider par un juriste avant publication.
 // Les informations de l'éditeur sont dans COMPANY ci-dessous (une seule fois). Reste à désigner : le médiateur.
 // Toute modification de fond des CGU ou de la politique : changer LEGAL_VERSION (les utilisateurs
 // acceptent une version datée, enregistrée dans profiles.terms_version).
 
-export const LEGAL_VERSION = '2026-12-16';
+export const LEGAL_VERSION = '2026-12-17';
 
 // Éditeur : EVENT PARTY (mêmes informations que mariageparty.com, Mariage Party étant aussi une marque d'Event Party).
 // Source : mentions légales de mariageparty.com + annuaire officiel des entreprises (6 déc. 2026) :
 // SARL (nature juridique 5499), siège à Saint-Jean-de-Boiseau, gérants Alexandre Lemerle et Marion Coden.
 // TVA FR76 914 026 430 (clé vérifiée). Les champs vides ('') ne sont pas affichés.
 export const COMPANY = {
-  brand: 'Dépanvisio',
+  brand: 'Dépanlive',
   legalName: 'EVENT PARTY',
   form: 'SARL',
   capital: '1 €',
@@ -115,7 +115,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
           'Visio : horaires et durée de l’appel. Le son et l’image transitent en direct et ne sont jamais enregistrés.',
           'Suite de la visio : compte rendu, devis, note et commentaire.',
           'Notifications (si vous les autorisez) : identifiant technique de votre téléphone, supprimé à la déconnexion. Les messages ne contiennent ni nom ni adresse : seulement le domaine, le problème et le créneau.',
-          'Paiement : statut et montant de l’empreinte bancaire. Les numéros de carte sont traités uniquement par notre prestataire de paiement, jamais par Dépanvisio.',
+          'Paiement : statut et montant de l’empreinte bancaire. Les numéros de carte sont traités uniquement par notre prestataire de paiement, jamais par Dépanlive.',
           'Aucun traceur publicitaire, aucun cookie, aucune mesure d’audience n’est utilisé dans l’application.',
         ],
       },
@@ -185,12 +185,12 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         ],
       },
       {
-        title: 'Rôle de Dépanvisio',
+        title: 'Rôle de Dépanlive',
         body: [
           `${c.legalName} exploite une plateforme de mise en relation au sens de l’article L.111-7 du Code de la consommation. Elle fournit l’application, la visio, la sélection des intervenants et l’encaissement du prix.`,
-          'Le diagnostic, les conseils et les gestes indiqués pendant la visio sont donnés par l’intervenant, sous sa propre responsabilité. Les travaux éventuels font l’objet d’un contrat distinct entre le client et l’artisan : Dépanvisio n’y est pas partie.',
-          'Avant d’ouvrir un compte intervenant, Dépanvisio contrôle le SIRET et l’attestation d’assurance des artisans, et recueille l’engagement des particuliers sur leurs compétences. Ces contrôles portent sur les documents fournis : ils ne garantissent pas la qualité de chaque conseil.',
-          'Lorsque l’intervenant est un particulier, il n’agit pas en tant que professionnel : les règles du Code de la consommation qui s’appliquent entre un professionnel et un consommateur ne s’appliquent pas à votre relation avec lui (elles continuent de s’appliquer à votre relation avec Dépanvisio).',
+          'Le diagnostic, les conseils et les gestes indiqués pendant la visio sont donnés par l’intervenant, sous sa propre responsabilité. Les travaux éventuels font l’objet d’un contrat distinct entre le client et l’artisan : Dépanlive n’y est pas partie.',
+          'Avant d’ouvrir un compte intervenant, Dépanlive contrôle le SIRET et l’attestation d’assurance des artisans, et recueille l’engagement des particuliers sur leurs compétences. Ces contrôles portent sur les documents fournis : ils ne garantissent pas la qualité de chaque conseil.',
+          'Lorsque l’intervenant est un particulier, il n’agit pas en tant que professionnel : les règles du Code de la consommation qui s’appliquent entre un professionnel et un consommateur ne s’appliquent pas à votre relation avec lui (elles continuent de s’appliquer à votre relation avec Dépanlive).',
         ],
       },
       {
@@ -234,7 +234,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         body: [
           `${c.legalName} est responsable du bon fonctionnement de la plateforme (mise en relation, visio, paiement, protection des données) et met en œuvre les moyens raisonnables pour l’assurer.${c.insurer ? ` Elle est assurée en responsabilité civile professionnelle (${c.insurer}).` : ''}`,
           `${c.legalName} n’est pas responsable : des conséquences d’un geste réalisé en violation des règles de sécurité ou au-delà des indications de l’intervenant ; du contenu des conseils donnés par l’intervenant, qui en répond ; des travaux réalisés après la visio ; d’une coupure due au réseau ou au matériel du client ; d’un cas de force majeure.`,
-          'Ces limites ne privent pas le client des droits que lui accorde la loi : la responsabilité de Dépanvisio reste entière en cas de dommage corporel causé par sa faute, de faute lourde ou intentionnelle, et pour les garanties légales dues au consommateur.',
+          'Ces limites ne privent pas le client des droits que lui accorde la loi : la responsabilité de Dépanlive reste entière en cas de dommage corporel causé par sa faute, de faute lourde ou intentionnelle, et pour les garanties légales dues au consommateur.',
         ],
       },
       {
@@ -242,8 +242,8 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         body: [
           'L’intervenant donne des informations exactes sur son identité, ses compétences et, pour un artisan, son entreprise et son assurance, qu’il maintient à jour.',
           'Il n’intervient que dans ses compétences, n’indique que des gestes sans danger pour un non-professionnel, rappelle les règles de sécurité et arrête la visio dès qu’une situation dépasse ce cadre.',
-          'Il répond seul de ses conseils, de ses devis et de ses travaux, et garantit Dépanvisio contre toute réclamation qui résulterait d’un manquement à ces engagements.',
-          'Un particulier bricoleur n’exerce pas à titre professionnel par l’intermédiaire de Dépanvisio ; il déclare lui-même ses revenus. Un manquement entraîne la suspension du compte intervenant.',
+          'Il répond seul de ses conseils, de ses devis et de ses travaux, et garantit Dépanlive contre toute réclamation qui résulterait d’un manquement à ces engagements.',
+          'Un particulier bricoleur n’exerce pas à titre professionnel par l’intermédiaire de Dépanlive ; il déclare lui-même ses revenus. Un manquement entraîne la suspension du compte intervenant.',
         ],
       },
       {
