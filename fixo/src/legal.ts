@@ -5,6 +5,11 @@
 
 export const LEGAL_VERSION = '2026-12-19';
 
+// Limites du tarif d'une visio : mêmes valeurs que PRICE_MIN / PRICE_MAX (src/data.ts) et que la contrainte
+// SQL profiles_visio_price_cents_check (script 13). Recopiées ici : ce fichier est aussi lu par le générateur du site.
+const PRICE_MIN = 15;
+const PRICE_MAX = 60;
+
 // Éditeur : EVENT PARTY (mêmes informations que mariageparty.com, Mariage Party étant aussi une marque d'Event Party).
 // Source : mentions légales de mariageparty.com + annuaire officiel des entreprises (6 déc. 2026) :
 // SARL (nature juridique 5499), siège à Saint-Jean-de-Boiseau, gérants Alexandre Lemerle et Marion Coden.
@@ -214,7 +219,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
       {
         title: 'Prix et paiement',
         body: [
-          'Le prix de la visio est affiché TTC avant le paiement. Le paiement est traité par Stripe (carte bancaire, Apple Pay, Google Pay) : une empreinte bancaire est réalisée avant l’appel et le débit intervient après l’appel. Si la visio n’a pas lieu (demande annulée, aucun intervenant disponible), l’empreinte est libérée sans débit.',
+          `Chaque intervenant fixe le prix de sa visio, entre ${PRICE_MIN} et ${PRICE_MAX} € TTC. Avant le paiement, le client voit le prix, ou la fourchette des prix des intervenants qui peuvent prendre sa demande. Le paiement est traité par Stripe (carte bancaire, Apple Pay, Google Pay) : une empreinte bancaire du prix le plus élevé de cette fourchette est réalisée avant l’appel ; après l’appel, seul le prix de l’intervenant qui a réalisé la visio est débité et le reste de l’empreinte est libéré. Si la visio n’a pas lieu (demande annulée, aucun intervenant disponible), l’empreinte est libérée sans débit.`,
           'La visio est remboursée si le problème n’est pas réglé, s’il faut un déplacement, si le client signe le devis proposé, ou si aucun intervenant n’a pu la réaliser.',
         ],
       },

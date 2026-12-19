@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardTypeOptions, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { CATEGORIES, CategoryId, ClientProfile, ExpertProfile, HOUSING, isProOnly } from '../data';
+import { CATEGORIES, CategoryId, ClientProfile, ExpertProfile, HOUSING, PRICE_MAX, PRICE_MIN, isProOnly } from '../data';
 import { exportMyData } from '../lib/api';
 import { AuthCancelled } from '../lib/socialAuth';
 import { AddressParts, citiesForPostalCode, isPostalCode, joinAddress, splitAddress } from '../lib/address';
@@ -42,7 +42,7 @@ export function ExpertProfileScreen() {
     const p = Number(price.replace(',', '.'));
     if (!form.name.trim()) return Alert.alert('Nom manquant', 'Indiquez votre prénom ou nom.');
     if (!form.categories.length) return Alert.alert('Aucune catégorie', 'Choisissez au moins une catégorie traitée.');
-    if (!Number.isFinite(p) || p < 5 || p > 200) return Alert.alert('Tarif invalide', 'Le tarif de la visio doit être entre 5 et 200 €.');
+    if (!Number.isFinite(p) || p < PRICE_MIN || p > PRICE_MAX) return Alert.alert('Tarif invalide', `Le tarif de la visio doit être entre ${PRICE_MIN} et ${PRICE_MAX} €.`);
     setBusy(true);
     const ok = await attempt(
       () => setExpert({ ...form, name: form.name.trim(), company: form.company.trim(), title: form.title.trim(), zone: form.zone.trim(), bio: form.bio.trim(), price: Math.round(p) }),
@@ -89,7 +89,7 @@ export function ExpertProfileScreen() {
       <Gap />
 
       <Field label="Zone d’intervention" value={form.zone} onChangeText={(v) => set({ zone: v })} placeholder="Ex : Lyon et alentours (30 km)" />
-      <Field label="Tarif de la visio (€ TTC)" value={price} onChangeText={setPrice} keyboardType="number-pad" hint="Affiché partout dans le parcours client." />
+      <Field label="Tarif de la visio (€ TTC)" value={price} onChangeText={setPrice} keyboardType="number-pad" hint={`Entre ${PRICE_MIN} et ${PRICE_MAX} €. Le client voit la fourchette des tarifs du domaine et ne paie que le vôtre si vous prenez sa demande.`} />
       <ProStatusCard />
       <MyData expert />
       <SignOut onPress={signOut} />

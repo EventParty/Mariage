@@ -4,7 +4,8 @@
 //
 // Actions (corps JSON { action, ... }) :
 //  - create  (app, connecté)  : crée l'empreinte de la demande (PaymentIntent en capture manuelle) ;
-//                               le montant est calculé ici, jamais par l'app.
+//                               montant = tarif le plus haut des intervenants du domaine, calculé ici,
+//                               jamais par l'app. Le débit sera le tarif de celui qui prend la demande.
 //  - confirm (app, connecté)  : après la feuille de paiement, vérifie chez Stripe que l'empreinte est
 //                               acceptée et passe la demande en attente.
 //  - sync    (base / cron)    : exécute chez Stripe ce que la base a décidé (claim_payment_actions) :
@@ -114,12 +115,13 @@ async function sync(db: SupabaseClient) {
   const report = { done: 0, failed: 0, errors: [] as string[] };
   const { data: actions, error } = await db.rpc('claim_payment_actions');
   if (error) throw error;
-  for (const a of (actions ?? []) as { payment_id: string; payment_intent: string; action: string; reason: string }[]) {
+  for (const a of (actions ?? []) as { payment_id: string; payment_intent: string; action: string; reason: string; amount_to_capture: number }[]) {
     try {
       let patch: Record<string, unknown>;
       if (a.action === 'capture') {
-        await stripe('POST', `payment_intents/${a.payment_intent}/capture`, {}, `capture-${a.payment_intent}`);
-        patch = { stripe_state: 'captured', status: 'debite' };
+        // Débit du tarif de l'intervenant qui a fait la visio (le reste de l'empreinte est libéré).
+        await stripe('POST', `payment_intents/${a.payment_intent}/capture`, { amount_to_capture: a.amount_to_capture }, `capture-${a.payment_intent}`);
+        patch = { stripe_state: 'captured', status: 'debite', captured_cents: a.amount_to_capture };
       } else if (a.action === 'cancel') {
         await stripe('POST', `payment_intents/${a.payment_intent}/cancel`, { cancellation_reason: 'requested_by_customer' }, `cancel-${a.payment_intent}`);
         patch = { stripe_state: 'canceled', status: a.reason === 'Demande annulée' ? 'annule' : 'rembourse', refund_reason: a.reason };
@@ -194,14 +196,14 @@ Deno.serve(async (req) => {
     if (!user) return json(401, { error: 'Session invalide, reconnectez-vous.' });
     if (!body.requestId) return json(400, { error: 'requestId manquant' });
 
-    const { data: request } = await db.from('requests').select('id, client_id, status').eq('id', body.requestId).maybeSingle();
+    const { data: request } = await db.from('requests').select('id, client_id, status, category').eq('id', body.requestId).maybeSingle();
     if (!request || request.client_id !== user.id) return json(404, { error: 'Demande introuvable' });
 
     if (body.action === 'create') {
       if (request.status !== 'brouillon') return json(409, { error: 'Cette demande est déjà payée.' });
       const publishableKey = Deno.env.get('STRIPE_PUBLISHABLE_KEY');
       if (!publishableKey) return json(500, { error: 'Paiement non configuré : secret STRIPE_PUBLISHABLE_KEY manquant.' });
-      const { data: amount, error } = await db.rpc('visio_price_cents');
+      const { data: amount, error } = await db.rpc('max_visio_price_cents', { cat: request.category });
       if (error) throw error;
       const pi = await stripe(
         'POST',

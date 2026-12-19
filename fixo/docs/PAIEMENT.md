@@ -1,9 +1,16 @@
 # Paiement Stripe : mise en place
 
-Les 25 € de la visio sont encaissés par Stripe sur le compte de Bornes&Co.
+Le prix des visios est encaissé par Stripe sur le compte de Bornes&Co.
 
-1. **Au paiement**, une empreinte bancaire de 25 € est faite (carte, Apple Pay ou Google Pay). Rien n'est encore débité.
-2. **Après la visio**, le serveur débite l'empreinte. Il le fait dès que l'une de ces conditions est remplie :
+**Chaque intervenant fixe son tarif**, entre **15 € et 60 €** TTC, dans son profil (champ « Tarif de la visio »). Le client paie avant de savoir quel intervenant prendra sa demande. Il voit donc la fourchette des tarifs du domaine, par exemple « 20 à 35 € ». L'empreinte est faite sur le tarif le plus haut, puis seul le tarif de l'intervenant qui prend la demande est débité. Ce tarif est figé au moment où l'intervenant accepte la demande.
+
+Pour changer les limites, il y a 3 endroits à modifier ensemble :
+- la contrainte `profiles_visio_price_cents_check` du script 13 ;
+- `PRICE_MIN` et `PRICE_MAX` dans `src/data.ts` ;
+- les mêmes constantes dans `src/legal.ts`.
+
+1. **Au paiement**, une empreinte bancaire est faite sur le tarif le plus haut du domaine (carte, Apple Pay ou Google Pay). Rien n'est encore débité.
+2. **Après la visio**, le serveur débite le tarif de l'intervenant, sans jamais dépasser l'empreinte. Le reste est libéré. Il le fait dès que l'une de ces conditions est remplie :
    - l'intervenant répond « L'appel a abouti » ;
    - le compte rendu est écrit ;
    - le client confirme que son problème est réglé ;
@@ -113,6 +120,6 @@ Ce que vous devez voir dans Stripe, menu **Paiements** :
 ## À savoir
 
 - Le paiement simulé ne marche plus que pour l'administrateur, dans Expo Go. Pour un client, il est refusé par la base.
-- Le prix est calculé par le serveur avec `visio_price_cents`, à partir du tarif du premier artisan. L'app ne peut pas le modifier.
+- Les montants sont calculés par le serveur et l'app ne peut pas les modifier : `max_visio_price_cents(domaine)` pour l'empreinte, et `requests.price_cents` (figé à l'acceptation) pour le débit.
 - Les erreurs Stripe sont enregistrées dans `payments.stripe_error`, et la synchronisation réessaie toutes les 30 min.
 - Frais Stripe en France : environ 1,5 % + 0,25 € par carte européenne, soit environ 0,63 € sur 25 €. Une empreinte libérée ne coûte rien.

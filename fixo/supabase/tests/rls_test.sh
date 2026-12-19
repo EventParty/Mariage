@@ -326,4 +326,20 @@ expect_ok  "l'administrateur peut encore simuler un paiement" as $X "select simu
 as $X "update requests set status='annulee' where id='$S3'" >/dev/null
 expect_eq  "paiement simulé ignoré par Stripe" 0 Q -c "select count(*) from claim_payment_actions() where payment_intent='simulated_$S3'"
 
+echo "--- Tarif par intervenant (15 € à 60 €)"
+expect_err "tarif sous 15 € refusé" as $X "update profiles set visio_price_cents=1000 where id='$X'"
+expect_err "tarif au-dessus de 60 € refusé" as $X "update profiles set visio_price_cents=7000 where id='$X'"
+expect_ok  "Alex fixe son tarif à 35 €" as $X "update profiles set visio_price_cents=3500 where id='$X'"
+expect_eq  "empreinte électricité = tarif le plus haut du domaine" 3500 Q -c "select max_visio_price_cents('elec')"
+expect_err "un client ne calcule pas le prix lui-même" as $A "select max_visio_price_cents('elec')"
+P1=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Tarif figé') returning id" | grep -E '^[0-9a-f-]{36}$')
+Q -c "select mark_payment_authorized('$P1','pi_test_$P1',3500)" >/dev/null
+as $X "update requests set status='en_visio', expert_id='$X' where id='$P1'" >/dev/null
+expect_eq  "tarif figé quand Alex prend la demande" 3500 Q -c "select price_cents from requests where id='$P1'"
+as $X "update profiles set visio_price_cents=2000 where id='$X'" >/dev/null
+as $X "update requests set price_cents=6000 where id='$P1'" >/dev/null
+expect_eq  "tarif figé : ni le changement de profil ni une modification directe ne le changent" 3500 Q -c "select price_cents from requests where id='$P1'"
+as $X "update requests set status='terminee' where id='$P1'; insert into reports(request_id,expert_id,diagnosis) values('$P1','$X','ok')" >/dev/null
+expect_eq  "débit = tarif figé (jamais plus que l'empreinte)" "capture|3500" Q -c "select action||'|'||amount_to_capture from claim_payment_actions() where payment_intent='pi_test_$P1'"
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

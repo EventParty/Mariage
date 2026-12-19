@@ -2,7 +2,8 @@ import React from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { isTabRoot, useExpert, useStore } from './store';
+import { isTabRoot, useExpert, usePriceRange, useStore } from './store';
+import { fmtRange } from './data';
 
 export const C = {
   bg: '#F5F7FA',
@@ -212,11 +213,12 @@ export function CategoryIcon({ id, size = 44 }: { id: string; size?: number }) {
 }
 
 export function PriceBanner() {
-  const expert = useExpert();
+  const { draft } = useStore();
+  const range = usePriceRange(draft.category);
   return (
     <View style={s.priceBanner}>
       <Ionicons name="shield-checkmark-outline" size={14} color={C.primary} />
-      <Text style={s.priceBannerText}>Visio {expert.price} € · remboursée si non réglé</Text>
+      <Text style={s.priceBannerText}>Visio {fmtRange(range)} · remboursée si non réglé</Text>
     </View>
   );
 }

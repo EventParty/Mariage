@@ -401,6 +401,7 @@ type DbRequest = {
   ratings: any;
   calls: { started_at: string | null; ended_at: string | null; duration_seconds: number | null }[];
   call_outcome?: Request['callOutcome'] | null;
+  price_cents?: number | null;
   /** « Prénom I. · Ville », calculé par la base (script SQL 8). */
   client_label?: string | null;
   client_resolved?: boolean | null;
@@ -436,6 +437,7 @@ function toRequest(r: DbRequest, me: string, photoUrls: Record<string, string>, 
     callSeconds: r.calls?.length ? callSeconds : undefined,
     lastCallEndedAt: lastEnd || undefined,
     callOutcome: r.call_outcome ?? undefined,
+    price: r.price_cents ? r.price_cents / 100 : undefined,
     clientResolved: 'client_resolved' in r ? r.client_resolved ?? null : undefined,
     issue,
     report: report

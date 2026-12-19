@@ -81,7 +81,21 @@ export const SYMPTOMS: Record<CategoryId, Symptom[]> = {
 
 export const HOUSING = ['Maison', 'Appartement', 'Local pro'];
 
+/** Tarif par défaut d'un nouvel intervenant ; chacun fixe le sien entre PRICE_MIN et PRICE_MAX (script SQL 13). */
 export const PRICE_EUR = 25;
+export const PRICE_MIN = 15;
+export const PRICE_MAX = 60;
+
+/** Fourchette des tarifs des intervenants qui peuvent prendre une demande du domaine (tous domaines si absent). */
+export function priceRange(providers: { price: number; categories: CategoryId[]; verified?: boolean }[], category?: CategoryId): { min: number; max: number } {
+  const ok = providers.filter((p) => !category || (p.categories.includes(category) && (!isProOnly(category) || p.verified)));
+  const prices = (ok.length ? ok : providers).map((p) => p.price).filter((x) => Number.isFinite(x) && x > 0);
+  if (!prices.length) return { min: PRICE_EUR, max: PRICE_EUR };
+  return { min: Math.min(...prices), max: Math.max(...prices) };
+}
+
+/** « 25 € » ou « 20 à 35 € ». */
+export const fmtRange = (r: { min: number; max: number }) => (r.min === r.max ? `${r.max} €` : `${r.min} à ${r.max} €`);
 
 export const REVIEW = {
   stars: 5,
@@ -146,6 +160,8 @@ export type Request = {
   photos: string[];
   details?: string[];
   slot: { kind: 'now' } | { kind: 'later'; label: string; at?: string };
+  /** Tarif de l'intervenant qui a pris la demande, figé à l'acceptation (€). */
+  price?: number;
   clientId?: string;
   expertId?: string;
   status: Status;

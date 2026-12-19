@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { LEGAL_DOCS, LEGAL_VERSION, COMPANY } = await import(join(root, 'src/legal.ts'));
-const { PRICE_EUR } = await import(join(root, 'src/data.ts'));
+const { PRICE_MIN, PRICE_MAX } = await import(join(root, 'src/data.ts'));
 const draft = process.argv.includes('--draft');
 const out = join(root, 'site');
 
@@ -395,7 +395,7 @@ const CATS = [
 ];
 
 const FAQ = [
-  ['Combien coûte une visio ?', `${PRICE_EUR} € TTC la visio de 15 minutes, affichés avant de payer. Elle est remboursée si le problème n’est pas réglé, s’il faut un déplacement, si vous signez le devis proposé, ou si aucun intervenant n’a pu la réaliser.`],
+  ['Combien coûte une visio ?', `Chaque intervenant fixe son prix, entre ${PRICE_MIN} et ${PRICE_MAX} € TTC la visio de 15 minutes. Le prix est affiché avant de payer et vous ne payez que celui de l’intervenant qui prend votre demande, après l’appel. La visio est remboursée si le problème n’est pas réglé, s’il faut un déplacement, si vous signez le devis proposé, ou si aucun intervenant n’a pu la réaliser.`],
   ['Qui sont les intervenants ?', 'Des artisans vérifiés (SIRET contrôlé et assurance responsabilité civile professionnelle à jour, badge « Pro vérifié ») et des particuliers bricoleurs, clairement signalés. L’électricité, la VMC et les bornes de recharge sont réservées aux artisans vérifiés.'],
   ['Quand puis-je être aidé ?', 'Tout de suite si un intervenant est disponible, ou au créneau de votre choix. Si personne ne répond rapidement, vous pouvez choisir un créneau sans repayer, ou annuler sans frais.'],
   ['Faut-il un compte ?', 'Vous décrivez votre panne sans compte. La connexion (Apple, Google ou e-mail) n’est demandée qu’au moment du paiement, pour suivre votre demande.'],
@@ -415,14 +415,14 @@ const home = `
 <div class="visual">
 ${phone}
 <div class="chip c1">${icon('shield')}<span>Pro vérifié<small>SIRET + RC Pro contrôlés</small></span></div>
-<div class="chip c2">${icon('euro')}<span>${PRICE_EUR} € la visio<small>remboursée si pas réglé</small></span></div>
+<div class="chip c2">${icon('euro')}<span>Prix affiché d’avance<small>remboursé si pas réglé</small></span></div>
 <div class="chip c3">${icon('pin')}<span>Sans déplacement<small>depuis chez vous</small></span></div>
 </div>
 </div></section>
 
 <section class="facts" aria-label="L’essentiel"><div class="wrap">
 <div class="fact">${icon('clock')}<span>15 min de visio<small>tout de suite ou sur créneau</small></span></div>
-<div class="fact">${icon('euro')}<span>${PRICE_EUR} € TTC<small>prix affiché avant de payer</small></span></div>
+<div class="fact">${icon('euro')}<span>${PRICE_MIN} à ${PRICE_MAX} € TTC<small>prix fixé par l’intervenant</small></span></div>
 <div class="fact">${icon('shield')}<span>Artisans vérifiés<small>SIRET et assurance contrôlés</small></span></div>
 <div class="fact">${icon('doc')}<span>Compte rendu écrit<small>et devis si besoin</small></span></div>
 </div></section>
@@ -462,8 +462,8 @@ ${CATS.map((c) => `<div class="cat">${icon(c.i)}<h3>${c.t}</h3><p>${c.d}</p>${c.
 </div>
 <div class="price">
 <span class="tag">Visio de 15 minutes</span>
-<div class="amount"><b>${PRICE_EUR} €</b><span>TTC</span></div>
-<p style="color:var(--muted)">Prix affiché avant de payer, sans abonnement.</p>
+<div class="amount"><b>${PRICE_MIN}–${PRICE_MAX} €</b><span>TTC</span></div>
+<p style="color:var(--muted)">Chaque intervenant fixe son prix, affiché avant de payer. Débité seulement après l’appel, sans abonnement.</p>
 <ul>
 <li>${icon('check')}<span>Remboursée si le problème n’est pas réglé</span></li>
 <li>${icon('check')}<span>Remboursée s’il faut un déplacement</span></li>
@@ -538,7 +538,7 @@ const deletion = `<section class="page-head"><div class="wrap"><span class="kick
 <p>Détails : <a href="confidentialite.html">politique de confidentialité</a>.</p>
 </div>`;
 
-const DESC = `${COMPANY.brand} : une panne à la maison ? Un intervenant vérifié vous guide en visio, en 15 minutes, pour ${PRICE_EUR} € remboursés si ce n’est pas réglé.`;
+const DESC = `${COMPANY.brand} : une panne à la maison ? Un intervenant vérifié vous guide en visio, en 15 minutes, remboursé si ce n’est pas réglé.`;
 const html = {
   'index.html': layout('index.html', `${COMPANY.brand} · Votre panne réglée en visio avec un pro`, DESC, home),
   'suppression-compte.html': layout('suppression-compte.html', `Supprimer mon compte · ${COMPANY.brand}`, `Comment supprimer votre compte ${COMPANY.brand} et vos données.`, deletion),

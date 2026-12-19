@@ -2,7 +2,7 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { Annotation, CLIENT, CallShared, Capture, CategoryId, ClientProfile, EMPTY_CALL, EXPERT, ExpertProfile, ProStatus, Request } from './data';
+import { Annotation, CLIENT, CallShared, Capture, CategoryId, ClientProfile, EMPTY_CALL, EXPERT, ExpertProfile, ProStatus, Request, priceRange } from './data';
 import { ensureNotificationPermission, getPushToken, scheduleRcProReminder, storedPushToken } from './notify';
 import { LEGAL_VERSION } from './legal';
 import * as api from './lib/api';
@@ -502,8 +502,16 @@ export const WAITING_PROVIDER: ExpertProfile = {
 export function useRequestExpert(r?: Request): ExpertProfile {
   const { providers, expert, role } = useStore();
   if (role === 'expert') return expert;
-  if (!r?.expertId) return { ...WAITING_PROVIDER, price: expert.price };
-  return providers.find((p) => p.id === r.expertId) ?? expert;
+  if (!r?.expertId) return { ...WAITING_PROVIDER, price: priceRange(providers.length ? providers : [expert], r?.category).max };
+  const p = providers.find((x) => x.id === r.expertId) ?? expert;
+  // Tarif figé quand l'intervenant a pris la demande (script SQL 13), sinon son tarif actuel.
+  return r.price ? { ...p, price: r.price } : p;
+}
+
+/** Fourchette des tarifs des intervenants du domaine (accueil, bandeau, paiement). */
+export function usePriceRange(category?: CategoryId) {
+  const { providers, expert } = useStore();
+  return priceRange(providers.length ? providers : [expert], category);
 }
 
 /** Exécute une action réseau avec gestion d'erreur uniforme (alerte). Renvoie false en cas d'échec. */

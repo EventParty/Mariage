@@ -16,9 +16,10 @@ import {
   isProOnly,
   slotTime,
   upcomingSlots,
+  fmtRange,
 } from '../data';
 import * as api from '../lib/api';
-import { attempt, useExpert, useRequest, useRequestExpert, useStore } from '../store';
+import { attempt, useExpert, usePriceRange, useRequest, useRequestExpert, useStore } from '../store';
 import { LegalLinks } from './legal';
 import { GuestLoginCard, HeaderLoginButton, LoginSheet } from './auth';
 import { shareReportPdf } from '../pdf';
@@ -47,7 +48,7 @@ const HOW_IT_WORKS: { icon: React.ComponentProps<typeof Ionicons>['name']; text:
 ];
 
 export function C1Home() {
-  const expert = useExpert();
+  const range = usePriceRange();
   const { push, reset, requests, clearDraft, setDraft, client, setActiveId } = useStore();
   const openRequest = (r: Request) => {
     if (isLive(r)) {
@@ -80,7 +81,7 @@ export function C1Home() {
             push({ name: 'C2' });
           }}
         />
-        <Text style={st.heroPrice}>{expert.price} € la visio · remboursée si le problème n’est pas réglé</Text>
+        <Text style={st.heroPrice}>{fmtRange(range)} la visio · remboursée si le problème n’est pas réglé</Text>
       </View>
       <Gap />
 
@@ -653,8 +654,9 @@ const safetyRule = (cat?: string) =>
 /* C7 — Paiement (simulé) : un seul bouton principal (Apple Pay / Google Pay), carte repliée.
    La connexion n'est demandée qu'ici (feuille « Pour suivre votre demande »), la saisie est conservée. */
 export function C7Payment() {
-  const expert = useExpert();
   const { push, draft, submitDraft, session } = useStore();
+  const range = usePriceRange(draft.category);
+  const fixed = range.min === range.max;
   const [safety, setSafety] = useState(false);
   const [waiver, setWaiver] = useState(false);
   const [loading, setLoading] = useState<null | 'wallet' | 'card'>(null);
@@ -732,7 +734,7 @@ export function C7Payment() {
           </Pressable>
         ) : (
           <Btn
-            label={loading ? 'Empreinte en cours…' : `Payer ${expert.price} € par carte`}
+            label={loading ? 'Empreinte en cours…' : fixed ? `Payer ${range.max} € par carte` : 'Payer par carte'}
             disabled={!ok || !!loading}
             onPress={() => pay('card')}
           />
@@ -757,14 +759,20 @@ export function C7Payment() {
         <View style={st.sep} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <P>Visio de 15 min</P>
-          <Text style={{ fontWeight: '800', fontSize: 16 }}>{expert.price},00 € TTC</Text>
+          <Text style={{ fontWeight: '800', fontSize: 16 }}>{fmtRange(range)} TTC</Text>
         </View>
       </Card>
       <View style={st.refundCard}>
         <RefundLine text="Remboursée si le problème n’est pas réglé ou s’il faut un déplacement" />
         <RefundLine text="Remboursée aussi si vous signez le devis" />
       </View>
-      <P muted>Empreinte bancaire seulement : vous n’êtes débité qu’après l’appel. Si personne ne vous répond, rien n’est débité.</P>
+      {fixed ? (
+        <P muted>Empreinte bancaire seulement : vous n’êtes débité qu’après l’appel. Si personne ne vous répond, rien n’est débité.</P>
+      ) : (
+        <P muted>
+          Chaque intervenant fixe son tarif. Empreinte de {range.max} € : vous ne payez que le tarif de l’intervenant qui prend votre demande, débité après l’appel. Si personne ne vous répond, rien n’est débité.
+        </P>
+      )}
       <Gap />
       <Check checked={safety} onPress={() => setSafety(!safety)}>
         {safetyRule(draft.category)}

@@ -15,6 +15,9 @@
 --       - rembourser un débit (remboursée par l'administrateur ou l'intervenant, devis signé).
 --     La fonction est réveillée par un déclencheur (pg_net) et toutes les 30 min (pg_cron).
 --  4. `simulate_payment` (paiement fictif) reste possible, mais seulement pour l'administrateur.
+--  5. Tarif fixé par chaque intervenant (15 € à 60 €) : empreinte du tarif le plus haut parmi les
+--     intervenants qui peuvent prendre la demande, puis débit du tarif de celui qui l'a prise
+--     (figé dans requests.price_cents au moment où il la prend).
 -- =====================================================================
 
 do $$ begin
@@ -28,7 +31,8 @@ alter table public.payments
   add column if not exists stripe_state text
     check (stripe_state in ('authorized', 'captured', 'canceled', 'refunded')),
   add column if not exists stripe_error text,
-  add column if not exists synced_at timestamptz;
+  add column if not exists synced_at timestamptz,
+  add column if not exists captured_cents integer;
 comment on column public.payments.stripe_state is
   'État réel chez Stripe : authorized (empreinte), captured (débité), canceled (empreinte libérée), refunded. Null = paiement simulé.';
 
@@ -47,8 +51,7 @@ begin
   if not public.is_admin() then
     raise exception 'Paiement simulé réservé à l’administrateur : utilisez le vrai paiement';
   end if;
-  select coalesce((select visio_price_cents from public.profiles where role = 'expert' order by created_at limit 1), 2500)
-    into price;
+  select public.max_visio_price_cents(category) into price from public.requests where id = rid;
   perform set_config('allofix.trusted', 'on', true);
   update public.requests set status = 'en_attente'
     where id = rid and client_id = auth.uid() and status = 'brouillon';
@@ -62,13 +65,47 @@ end $$;
 revoke all on function public.simulate_payment(uuid) from public;
 grant execute on function public.simulate_payment(uuid) to authenticated;
 
--- ---------- Prix de la visio (calculé par le serveur, jamais par l'app) ----
-create or replace function public.visio_price_cents()
+-- ---------- Tarif de chaque intervenant : 15 € à 60 € ------------------
+-- Pour changer les limites : modifier les deux nombres ci-dessous (en centimes) et relancer ce bloc.
+update public.profiles set visio_price_cents = least(greatest(visio_price_cents, 1500), 6000)
+  where visio_price_cents not between 1500 and 6000;
+alter table public.profiles drop constraint if exists profiles_visio_price_cents_check;
+alter table public.profiles add constraint profiles_visio_price_cents_check
+  check (visio_price_cents between 1500 and 6000);
+
+-- Tarif de l'intervenant qui a pris la demande, figé au moment où il la prend (débité après la visio).
+alter table public.requests add column if not exists price_cents integer;
+comment on column public.requests.price_cents is
+  'Tarif de la visio de l''intervenant qui a pris la demande, figé à l''acceptation. Débit = min(ce tarif, empreinte).';
+
+create or replace function public.lock_request_price()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.expert_id is not null and new.expert_id is distinct from old.expert_id then
+    new.price_cents := (select visio_price_cents from public.profiles where id = new.expert_id);
+  else
+    new.price_cents := old.price_cents; -- personne ne le modifie à la main
+  end if;
+  return new;
+end $$;
+drop trigger if exists requests_lock_price on public.requests;
+create trigger requests_lock_price before update on public.requests
+  for each row execute function public.lock_request_price();
+
+-- Empreinte = tarif le plus haut des intervenants qui peuvent prendre une demande de ce domaine
+-- (domaine à risque : badge « Pro vérifié » requis). Calculé par le serveur, jamais par l'app.
+drop function if exists public.visio_price_cents();
+create or replace function public.max_visio_price_cents(cat public.category)
 returns integer language sql stable security definer set search_path = public as $$
-  select coalesce((select visio_price_cents from public.profiles where role = 'expert' order by created_at limit 1), 2500);
+  select coalesce(
+    (select max(visio_price_cents) from public.profiles p
+      where p.role = 'expert' and cat = any (p.categories)
+        and (not public.is_pro_only(cat) or public.is_verified_pro(p.id))),
+    (select max(visio_price_cents) from public.profiles where role = 'expert'),
+    2500);
 $$;
-revoke all on function public.visio_price_cents() from public, anon, authenticated;
-grant execute on function public.visio_price_cents() to service_role;
+revoke all on function public.max_visio_price_cents(public.category) from public, anon, authenticated;
+grant execute on function public.max_visio_price_cents(public.category) to service_role;
 
 -- ---------- Empreinte acceptée (fonction Edge `stripe`, service_role) ----
 -- Idempotent : appelé par l'app (confirmation) et par le webhook Stripe.
@@ -87,11 +124,13 @@ revoke all on function public.mark_payment_authorized(uuid, text, integer) from 
 grant execute on function public.mark_payment_authorized(uuid, text, integer) to service_role;
 
 -- ---------- Ce que Stripe doit faire (service_role) ---------------------
+drop function if exists public.claim_payment_actions();
 create or replace function public.claim_payment_actions()
-returns table (payment_id uuid, payment_intent text, action text, reason text)
+returns table (payment_id uuid, payment_intent text, action text, reason text, amount_to_capture integer)
 language sql stable security definer set search_path = public as $$
   with p as (
     select p.id, p.stripe_payment_intent_id as pi, p.stripe_state, p.created_at, r.status,
+           least(coalesce(r.price_cents, p.amount_cents), p.amount_cents) as capture_cents,
            to_jsonb(r) ->> 'call_outcome' as outcome,
            (to_jsonb(r) ->> 'client_resolved')::boolean as resolved,
            exists (select 1 from public.reports x where x.request_id = r.id) as has_report,
@@ -111,7 +150,8 @@ language sql stable security definer set search_path = public as $$
       when 'remboursee' then 'Visio remboursée'
       when 'devis_signe' then 'Devis signé : visio offerte'
       else 'Visio réalisée'
-    end
+    end,
+    capture_cents
   from p
   where (status in ('annulee', 'remboursee', 'devis_signe'))
      or (stripe_state = 'authorized' and (
