@@ -79,7 +79,8 @@ type Store = {
   setDraft: (p: Draft) => void;
   clearDraft: () => void;
   /** Crée la demande en base (photos + paiement simulé) et la rend active. */
-  submitDraft: () => Promise<string>;
+  /** Crée la demande puis l'empreinte (Apple / Google Pay ou carte). Lève PaymentCancelled si le client ferme la feuille. */
+  submitDraft: (method?: 'wallet' | 'card') => Promise<string>;
   activeId?: string;
   setActiveId: (id?: string) => void;
   expertAvailable: boolean;
@@ -315,9 +316,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setDraft = useCallback((p: Draft) => setDraftState((d) => ({ ...d, ...p })), []);
   const clearDraft = useCallback(() => setDraftState({}), []);
 
-  const submitDraft = useCallback(async () => {
+  // Demande créée mais pas encore payée (feuille de paiement fermée, carte refusée) : réutilisée au nouvel essai.
+  const unpaid = useRef<{ draft: Draft; id: string } | null>(null);
+  const submitDraft = useCallback(async (method: 'wallet' | 'card' = 'wallet') => {
     if (!me) throw new Error('Non connecté');
-    const id = await api.createRequest(
+    const id = unpaid.current?.draft === draft ? unpaid.current.id : await api.createRequest(
       me,
       {
         category: draft.category ?? 'elec',
@@ -331,6 +334,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       client,
     );
+    unpaid.current = { draft, id };
+    await api.payRequest(id, method);
+    unpaid.current = null;
     setActiveId(id);
     await refresh();
     return id;

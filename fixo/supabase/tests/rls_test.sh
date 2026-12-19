@@ -5,6 +5,7 @@ A=$(Q -c "insert into auth.users(email,raw_user_meta_data) values('a@test.fr','{
 B=$(Q -c "insert into auth.users(email) values('b@test.fr') returning id" | head -1)
 X=$(Q -c "insert into auth.users(email) values('alex@bornesandco.fr') returning id" | head -1)
 pass=0; fail=0
+pay() { for r in "$@"; do Q -c "select mark_payment_authorized('$r','pi_test_$r',2500)" >/dev/null; done; }
 as() { local uid=$1; shift; Q -c "begin; set local role authenticated; set local request.jwt.claim.sub='$uid'; set local request.jwt.claim.role='authenticated'; $*; commit;" 2>&1; }
 expect_ok()  { local name=$1; shift; out=$("$@"); if [ $? -eq 0 ]; then pass=$((pass+1)); echo "OK    $name ${out:+→ $(echo $out|tr '\n' ' ')}"; else fail=$((fail+1)); echo "FAIL  $name (attendu OK) : $out"; fi; }
 expect_err() { local name=$1; shift; out=$("$@"); if [ $? -ne 0 ]; then pass=$((pass+1)); echo "OK    $name (refusé : $(echo "$out" | grep -o 'ERROR:.*' | head -1 | cut -c1-80))"; else fail=$((fail+1)); echo "FAIL  $name (attendu REFUS) : $out"; fi; }
@@ -77,11 +78,14 @@ expect_eq  "l'expert voit la photo" 1 as $X "select count(*) from storage.object
 echo "--- Prototype : paiement simulé et devis en un clic"
 R3=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','vmc','bruit','Ma VMC fait du bruit') returning id" | grep -E '^[0-9a-f-]{36}$')
 expect_err "B ne peut pas payer la demande de A" as $B "select simulate_payment('$R3')"
-expect_ok  "A paie (simulé)" as $A "select simulate_payment('$R3')"
+expect_err "paiement simulé refusé à un client (script 13)" as $A "select simulate_payment('$R3')"
+expect_err "un client ne peut pas valider lui-même une empreinte" as $A "select mark_payment_authorized('$R3','pi_fake',1)"
+expect_ok  "serveur (Stripe) : empreinte acceptée" Q -c "select mark_payment_authorized('$R3','pi_test_$R3',2500)"
 expect_eq  "demande en attente" en_attente Q -c "select status from requests where id='$R3'"
 expect_eq  "empreinte enregistrée au tarif de l'expert" 2500 as $A "select amount_cents from payments where request_id='$R3'"
 expect_err "après paiement, A ne peut toujours pas faire avancer le statut" as $A "update requests set status='terminee' where id='$R3'"
-expect_err "pas de double paiement" as $A "select simulate_payment('$R3')"
+expect_ok  "confirmation en double (app + webhook) sans effet" Q -c "select mark_payment_authorized('$R3','pi_test_$R3',2500)"
+expect_eq  "une seule empreinte" 1 Q -c "select count(*) from payments where request_id='$R3'"
 expect_err "devis impossible avant la fin de la visio" as $A "select request_quote('$R3')"
 expect_ok  "l'expert fait la visio et conclut à une intervention" as $X "update requests set status='en_visio', expert_id='$X' where id='$R3'; insert into reports(request_id,expert_id,diagnosis,needs_intervention) values('$R3','$X','Moteur usé',true); update requests set status='terminee' where id='$R3'"
 expect_err "B ne peut pas demander le devis de A" as $B "select request_quote('$R3')"
@@ -116,7 +120,7 @@ expect_eq  "note moyenne incluse" "5.0|1" anon "select rating||'|'||reviews from
 
 echo "--- Mode dégradé : issue de l'appel"
 RD=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Coupure test') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RD')" >/dev/null
+pay $RD
 expect_ok  "l'expert lance, raccroche puis rappelle (statut repasse en visio)" as $X "update requests set status='en_visio', expert_id='$X' where id='$RD'; update requests set status='terminee' where id='$RD'; update requests set status='en_visio', call_outcome='coupe_rappel' where id='$RD'"
 expect_ok  "l'expert propose un nouveau créneau" as $X "update requests set status='en_attente', slot_kind='later', slot_at=now()+interval '1 day', call_outcome='coupe_creneau' where id='$RD'"
 expect_ok  "l'expert déclare un remboursement" as $X "update requests set status='remboursee', call_outcome='coupe_rembourse' where id='$RD'"
@@ -148,7 +152,7 @@ expect_err "candidature déjà traitée" as $X "select review_pro_application('$
 expect_eq  "badge visible sans connexion" "t" anon "select verified from public_experts where id='$P'"
 expect_eq  "badge d'Alex visible" "t" anon "select verified from public_experts where id='$X'"
 RV=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Test badge') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RV')" >/dev/null
+pay $RV
 Q -c "update profiles set rc_pro_expires_on=current_date-1 where id='$P'" >/dev/null
 expect_eq  "attestation expirée : badge retiré" "f" anon "select verified from public_experts where id='$P'"
 expect_eq  "attestation expirée : Paul ne voit plus la demande en électricité" 0 as $P "with u as (update requests set status='en_visio', expert_id='$P' where id='$RV' returning 1) select count(*) from u"
@@ -163,7 +167,7 @@ expect_eq  "B reste client et voit le motif" "client|Attestation illisible" as $
 
 echo "--- Après la visio : problème réglé ? et signalement"
 RI=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Signalement test') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RI')" >/dev/null
+pay $RI
 expect_err "pas de confirmation avant la visio" as $A "select confirm_resolution('$RI', true)"
 expect_err "pas de signalement avant la visio" as $A "insert into request_issues(request_id,client_id,reason,message) values('$RI','$A','non_resolu','Toujours en panne après')"
 as $X "update requests set status='en_visio', expert_id='$X' where id='$RI'; insert into calls(request_id,started_at,ended_at) values('$RI', now()-interval '10 min', now()); update requests set status='terminee' where id='$RI'" >/dev/null
@@ -187,7 +191,7 @@ expect_ok  "l'administrateur rembourse" as $X "select handle_issue('$I1', true, 
 expect_eq  "demande et paiement remboursés" "remboursee|rembourse" Q -c "select r.status||'|'||p.status from requests r join payments p on p.request_id=r.id where r.id='$RI'"
 expect_eq  "A voit la réponse" "rembourse|Remboursé, désolé pour la gêne." as $A "select status||'|'||resolution_note from request_issues where id='$I1'"
 RO=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','vmc','bruit','Vieille demande') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RO')" >/dev/null
+pay $RO
 as $X "update requests set status='en_visio', expert_id='$X' where id='$RO'; insert into calls(request_id,started_at,ended_at) values('$RO', now()-interval '9 days', now()-interval '8 days'); update requests set status='terminee' where id='$RO'" >/dev/null
 expect_err "plus de signalement 7 jours après la visio" as $A "insert into request_issues(request_id,client_id,reason,message) values('$RO','$A','non_resolu','Problème revenu après une semaine')"
 
@@ -206,7 +210,7 @@ expect_ok  "Lucie ajoute la plomberie" as $L "update profiles set categories='{b
 expect_err "Lucie ne peut pas se déclarer pro" as $L "update profiles set provider_kind='pro' where id='$L'"
 Q -c "update profiles set categories='{elec,bricolage}', rc_pro_expires_on=current_date+300 where id='$P'" >/dev/null
 RB=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label,contact_phone,contact_email,contact_address) values('$A','bricolage','meuble','Monter une armoire','0611223344','a@test.fr','3 rue des Lilas, 44400 Rezé') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RB')" >/dev/null
+pay $RB
 expect_eq  "coordonnées retirées de la demande, étiquette calculée" "||Client A. · Rezé" Q -c "select coalesce(contact_phone,'')||'|'||coalesce(contact_address,'')||'|'||client_label from requests where id='$RB'"
 expect_eq  "le client relit ses coordonnées" "0611223344" as $A "select phone from request_contacts where request_id='$RB'"
 expect_eq  "Lucie voit la demande libre de sa compétence" 1 as $L "select count(*) from requests where id='$RB'"
@@ -244,20 +248,20 @@ expect_err "un visiteur non plus" Q -c "begin; set local role anon; select * fro
 Q -c "update profiles set available=true where id in ('$L','$P')" >/dev/null
 RN=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','bricolage','meuble','Monter un lit') returning id" | grep -E '^[0-9a-f-]{36}$')
 expect_eq  "brouillon : aucune notification" 0 SR "select count(*) from push_outbox where request_id='$RN'"
-as $A "select simulate_payment('$RN')" >/dev/null
+pay $RN
 expect_eq  "paiement → Lucie et Paul notifiés (pas A, pas Alex)" "$TL,$TP" SR "select string_agg(token, ',' order by token) from claim_push_batch()"
 expect_eq  "déjà envoyé : rien de plus" 0 SR "select count(*) from claim_push_batch()"
 expect_ok  "Lucie prend la demande" as $L "update requests set status='en_visio', expert_id='$L' where id='$RN'"
 expect_eq  "le client est prévenu" "$TA|Lucie vous attend, rejoignez la visio|expert-ready" SR "select token||'|'||body||'|'||(data->>'type') from claim_push_batch()"
 Q -c "update profiles set available=false where id='$P'" >/dev/null
 RN2=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label,slot_kind,slot_at) values('$A','bricolage','meuble','Poser une étagère','later','2026-12-09 13:00+00') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RN2')" >/dev/null
+pay $RN2
 expect_eq  "créneau : envoyé même aux indisponibles, heure de Paris" "$TL|« Poser une étagère » · créneau le 09/12 à 14h00. Touchez pour la prendre.,$TP|« Poser une étagère » · créneau le 09/12 à 14h00. Touchez pour la prendre." SR "select string_agg(token||'|'||body, ',' order by token) from claim_push_batch()"
 RN4=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','bricolage','meuble','Monter un bureau') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RN4')" >/dev/null
+pay $RN4
 expect_eq  "visio maintenant : l'intervenant indisponible n'est pas notifié" "$TL" SR "select string_agg(token, ',') from claim_push_batch()"
 RN3=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','bricolage','meuble','Monter une table') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RN3')" >/dev/null
+pay $RN3
 as $L "update requests set status='en_visio', expert_id='$L' where id='$RN3'" >/dev/null
 expect_eq  "demande déjà prise avant l'envoi : seul le client est notifié" "$TA" SR "select string_agg(token, ',') from claim_push_batch()"
 expect_ok  "rappel après la visio" as $L "update requests set status='terminee' where id='$RN3'; update requests set status='en_visio' where id='$RN3'"
@@ -272,7 +276,7 @@ expect_eq  "déconnexion : jeton supprimé" 0 bash -c "$(declare -f Q as); D=$D;
 
 echo "--- Salle d'attente : repli en créneau"
 RW=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','bricolage','meuble','Monter une commode') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RW')" >/dev/null
+pay $RW
 SR "select count(*) from claim_push_batch()" >/dev/null
 expect_err "B ne peut pas déplacer la demande de A" as $B "select reschedule_waiting_request('$RW', now()+interval '1 day')"
 expect_err "créneau trop proche refusé" as $A "select reschedule_waiting_request('$RW', now()+interval '5 minutes')"
@@ -293,10 +297,33 @@ expect_ok  "l'administrateur valide Nina" as $X "select review_pro_application('
 expect_eq  "artisan, SIRET enregistré, sans badge" "expert|pro|93441562100010|false" Q -c "select role||'|'||provider_kind||'|'||siret||'|'||(verified_at is not null) from profiles where id='$N'"
 RNP=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','plomberie','fuite','Fuite sous évier') returning id" | grep -E '^[0-9a-f-]{36}$')
 REL=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Disjoncteur Nina') returning id" | grep -E '^[0-9a-f-]{36}$')
-as $A "select simulate_payment('$RNP'); select simulate_payment('$REL')" >/dev/null
+pay $RNP $REL
 expect_eq  "Nina voit la plomberie, pas l'électricité" "1|0" as $N "select (select count(*) from requests where id='$RNP')||'|'||(select count(*) from requests where id='$REL')"
 AN2=$(as $N "insert into pro_applications(user_id,kind,siret,insurer,rc_pro_path,rc_pro_expires_on) values('$N','renouvellement','93441562100010','AXA','$N/rc.jpg',current_date+300) returning id" | grep -E '^[0-9a-f-]{36}$')
 expect_ok  "attestation envoyée plus tard, validée" as $X "select review_pro_application('$AN2', true)"
 expect_eq  "Nina a le badge et voit l'électricité" "true|1" as $N "select (select is_verified_pro('$N'))||'|'||(select count(*) from requests where id='$REL')"
+
+echo "--- Stripe (script 13) : la base décide, la fonction stripe exécute"
+expect_err "un client ne lit pas les actions de paiement" as $A "select * from claim_payment_actions()"
+S1=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Stripe débit') returning id" | grep -E '^[0-9a-f-]{36}$')
+S2=$(as $A "insert into requests(client_id,category,symptom_id,symptom_label) values('$A','elec','disj','Stripe annulation') returning id" | grep -E '^[0-9a-f-]{36}$')
+pay $S1 $S2
+expect_eq  "empreinte seule : rien à faire" 0 Q -c "select count(*) from claim_payment_actions() where payment_intent in ('pi_test_$S1','pi_test_$S2')"
+as $A "update requests set status='annulee' where id='$S2'" >/dev/null
+expect_eq  "demande annulée → empreinte libérée" cancel Q -c "select action from claim_payment_actions() where payment_intent='pi_test_$S2'"
+as $X "update requests set status='en_visio', expert_id='$X' where id='$S1'" >/dev/null
+expect_eq  "visio en cours : pas de débit" 0 Q -c "select count(*) from claim_payment_actions() where payment_intent='pi_test_$S1'"
+as $X "update requests set status='terminee' where id='$S1'" >/dev/null
+expect_eq  "terminée sans compte rendu ni issue : débit attendu 24 h" 0 Q -c "select count(*) from claim_payment_actions() where payment_intent='pi_test_$S1'"
+as $X "insert into reports(request_id,expert_id,diagnosis) values('$S1','$X','Réarmé')" >/dev/null
+expect_eq  "compte rendu écrit → débit" capture Q -c "select action from claim_payment_actions() where payment_intent='pi_test_$S1'"
+Q -c "update payments set stripe_state='captured', status='debite' where stripe_payment_intent_id='pi_test_$S1'" >/dev/null
+expect_eq  "débité : plus rien à faire" 0 Q -c "select count(*) from claim_payment_actions() where payment_intent='pi_test_$S1'"
+as $X "update requests set status='remboursee' where id='$S1'" >/dev/null
+expect_eq  "remboursée après débit → remboursement Stripe" refund Q -c "select action from claim_payment_actions() where payment_intent='pi_test_$S1'"
+S3=$(as $X "insert into requests(client_id,category,symptom_id,symptom_label) values('$X','elec','disj','Admin simulé') returning id" | grep -E '^[0-9a-f-]{36}$')
+expect_ok  "l'administrateur peut encore simuler un paiement" as $X "select simulate_payment('$S3')"
+as $X "update requests set status='annulee' where id='$S3'" >/dev/null
+expect_eq  "paiement simulé ignoré par Stripe" 0 Q -c "select count(*) from claim_payment_actions() where payment_intent='simulated_$S3'"
 
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

@@ -2,6 +2,7 @@
 // Les règles d'accès sont garanties côté base (RLS, voir supabase/migrations).
 import { AdminIssue, CategoryId, ClientProfile, ExpertProfile, ISSUE_WINDOW_DAYS, IssueReason, ProApplication, ProStatus, Report, Request, RequestIssue, Status, Urgency, slotLabel } from '../data';
 import { supabase } from './supabase';
+import { authorizeVisio, canUseStripe } from './payment';
 import { revokeAppleSignIn, usesAppleSignIn } from './socialAuth';
 
 /* ---------- Statuts ---------- */
@@ -471,7 +472,7 @@ export async function fetchRequests(me: string): Promise<Request[]> {
     for (const c of cs ?? []) contacts[c.request_id] = c;
   }
   return rows
-    .filter((r) => r.status !== 'brouillon' || r.client_id === me)
+    .filter((r) => r.status !== 'brouillon') // brouillon = paiement pas encore validé
     .map((r) => {
       const c = contacts[r.id];
       const row = c ? { ...r, contact_phone: c.phone, contact_email: c.email, contact_address: c.address } : r;
@@ -490,7 +491,7 @@ export type NewRequest = {
   slot: { kind: 'now' } | { kind: 'later'; at: string };
 };
 
-/** Crée la demande, envoie les photos puis simule le paiement (prototype). Renvoie l'id. */
+/** Crée la demande (brouillon, non payée) et envoie les photos. Renvoie l'id. Paiement : payRequest. */
 export async function createRequest(me: string, n: NewRequest, contact: ClientProfile): Promise<string> {
   const { data, error } = await supabase
     .from('requests')
@@ -524,10 +525,21 @@ export async function createRequest(me: string, n: NewRequest, contact: ClientPr
     if (e2) throw e2;
   }
 
-  const { error: e3 } = await supabase.rpc('simulate_payment', { rid: id });
-  if (e3) throw e3;
-  kickNotify(); // prévenir les intervenants de la catégorie
   return id;
+}
+
+/**
+ * Empreinte de la visio : Stripe dans l'app (src/lib/payment.ts), paiement simulé dans Expo Go
+ * (réservé à l'administrateur depuis le script SQL 13). Puis les intervenants sont prévenus.
+ */
+export async function payRequest(id: string, method: 'wallet' | 'card') {
+  if (canUseStripe) {
+    await authorizeVisio(id, method);
+  } else {
+    const { error } = await supabase.rpc('simulate_payment', { rid: id });
+    if (error) throw error;
+  }
+  kickNotify(); // prévenir les intervenants de la catégorie
 }
 
 async function setStatus(id: string, status: Status, extra: Record<string, unknown> = {}) {
@@ -803,6 +815,7 @@ export function errorMessage(e: unknown): string {
   if (/Email not confirmed/i.test(m)) return 'Confirmez d’abord votre e-mail (lien reçu par mail).';
   if (/User already registered/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
   if (/Password should be at least/i.test(m)) return 'Le mot de passe doit contenir au moins 6 caractères.';
+  if (/Paiement simulé réservé/i.test(m)) return 'Dans Expo Go, le paiement n’est pas disponible : utilisez l’app Dépanlive installée (version 1.2.0 ou plus).';
   if (/Vérification Pro requise/i.test(m)) return 'Votre attestation RC Pro est expirée ou pas encore validée : renvoyez-la depuis Mon profil pour accepter les demandes en électricité, VMC, borne ou chauffage.';
   if (/déjà prise par un intervenant/i.test(m)) return 'Un intervenant vient de prendre votre demande : la visio va s’ouvrir.';
   if (/reschedule_waiting_request/i.test(m)) return 'Le passage en créneau n’est pas encore installé sur le serveur (script SQL 10).';

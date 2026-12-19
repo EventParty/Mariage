@@ -26,6 +26,7 @@ import { COMPANY } from '../legal';
 import { GOOGLE_REVIEW_ONLY_5_STARS, GOOGLE_REVIEW_URL } from '../config';
 import { cancelNotification, ensureNotificationPermission, getPushToken, scheduleExpertReady } from '../notify';
 import { canUseLiveKit } from '../video/env';
+import { PaymentCancelled, canUseStripe, walletAvailable } from '../lib/payment';
 import { Avatar, Badge, Btn, C, Card, CategoryIcon, Chip, Gap, H1, H2, Logo, P, Screen, Stars, ParticulierBadge, VerifiedBadge, ago, fmtTime } from '../ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VideoCall } from '../VideoCall';
@@ -654,35 +655,54 @@ const safetyRule = (cat?: string) =>
 export function C7Payment() {
   const expert = useExpert();
   const { push, draft, submitDraft, session } = useStore();
-  const [card, setCard] = useState('4242 4242 4242 4242');
-  const [cardOpen, setCardOpen] = useState(false);
   const [safety, setSafety] = useState(false);
   const [waiver, setWaiver] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<null | 'wallet' | 'card'>(null);
   const [sheet, setSheet] = useState(false);
-  const [payAfterLogin, setPayAfterLogin] = useState(false);
+  const [payAfterLogin, setPayAfterLogin] = useState<null | 'wallet' | 'card'>(null);
+  // Apple Pay / Google Pay : bouton principal si le portefeuille du téléphone est prêt ; sinon carte.
+  // Dans Expo Go (pas de Stripe), on garde le bouton du portefeuille : paiement simulé (administrateur).
+  const [hasWallet, setHasWallet] = useState(!canUseStripe);
+  useEffect(() => {
+    if (canUseStripe) walletAvailable().then(setHasWallet);
+  }, []);
   const ok = safety && waiver;
 
-  // Prototype : la demande est créée en base, les photos envoyées, puis l'empreinte est simulée côté serveur.
-  const pay = async () => {
+  // La demande est créée en base (photos comprises), puis l'empreinte Stripe ; le débit a lieu après la visio.
+  const pay = async (method: 'wallet' | 'card') => {
     if (!session) {
+      setPayAfterLogin(method);
       setSheet(true);
       return;
     }
-    setLoading(true);
-    const done = await attempt(submitDraft, (m) => Alert.alert('Paiement impossible', m));
-    setLoading(false);
-    if (done) push({ name: 'PREP' });
+    setLoading(method);
+    let cancelled = false;
+    const done = await attempt(
+      async () => {
+        try {
+          await submitDraft(method);
+        } catch (e) {
+          if (e instanceof PaymentCancelled) cancelled = true;
+          else throw e;
+        }
+      },
+      (m) => Alert.alert('Paiement impossible', m),
+    );
+    setLoading(null);
+    if (done && !cancelled) push({ name: 'PREP' });
   };
 
   // Une fois connecté depuis la feuille, le paiement reprend tout seul.
+  const [resume, setResume] = useState(false);
   useEffect(() => {
-    if (payAfterLogin && session) {
-      setPayAfterLogin(false);
-      pay();
+    if (resume && session && payAfterLogin) {
+      setResume(false);
+      const m = payAfterLogin;
+      setPayAfterLogin(null);
+      pay(m);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payAfterLogin, session]);
+  }, [resume, session]);
 
   const wallet = Platform.OS === 'ios' ? 'Apple Pay' : 'Google Pay';
   const walletIcon = Platform.OS === 'ios' ? 'logo-apple' : 'logo-google';
@@ -692,17 +712,15 @@ export function C7Payment() {
       title="Paiement"
       priceBanner
       footer={
-        cardOpen ? (
-          <Btn label={loading ? 'Empreinte en cours…' : `Valider l’empreinte de ${expert.price} €`} disabled={!ok || loading} onPress={pay} />
-        ) : (
+        hasWallet ? (
           <Pressable
-            onPress={pay}
-            disabled={!ok || loading}
-            style={({ pressed }) => [st.payBtn, (!ok || loading) && { opacity: 0.35 }, pressed && { opacity: 0.8 }]}
+            onPress={() => pay('wallet')}
+            disabled={!ok || !!loading}
+            style={({ pressed }) => [st.payBtn, (!ok || !!loading) && { opacity: 0.35 }, pressed && { opacity: 0.8 }]}
             accessibilityRole="button"
             accessibilityLabel={`Payer avec ${wallet}`}
           >
-            {loading ? (
+            {loading === 'wallet' ? (
               <ActivityIndicator color="#fff" />
             ) : (
               <>
@@ -712,6 +730,12 @@ export function C7Payment() {
               </>
             )}
           </Pressable>
+        ) : (
+          <Btn
+            label={loading ? 'Empreinte en cours…' : `Payer ${expert.price} € par carte`}
+            disabled={!ok || !!loading}
+            onPress={() => pay('card')}
+          />
         )
       }
     >
@@ -740,7 +764,7 @@ export function C7Payment() {
         <RefundLine text="Remboursée si le problème n’est pas réglé ou s’il faut un déplacement" />
         <RefundLine text="Remboursée aussi si vous signez le devis" />
       </View>
-      <P muted>Vous n’êtes débité qu’après l’appel.</P>
+      <P muted>Empreinte bancaire seulement : vous n’êtes débité qu’après l’appel. Si personne ne vous répond, rien n’est débité.</P>
       <Gap />
       <Check checked={safety} onPress={() => setSafety(!safety)}>
         {safetyRule(draft.category)}
@@ -754,33 +778,26 @@ export function C7Payment() {
         </Text>
       </Pressable>
       <Gap />
-      {cardOpen ? (
-        <Card>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <H2>Carte bancaire</H2>
-            <Pressable onPress={() => setCardOpen(false)} hitSlop={8}>
-              <Text style={{ color: C.primary, fontWeight: '600' }}>{wallet}</Text>
-            </Pressable>
-          </View>
-          <TextInput style={st.inputLine} value={card} onChangeText={setCard} keyboardType="number-pad" />
-          <View style={{ flexDirection: 'row' }}>
-            <TextInput style={[st.inputLine, { flex: 1, minWidth: 0, marginRight: 8 }]} defaultValue="12/28" />
-            <TextInput style={[st.inputLine, { flex: 1, minWidth: 0 }]} defaultValue="123" secureTextEntry />
-          </View>
-          <Badge label="Paiement simulé — aucun débit" tone="warn" />
-        </Card>
-      ) : (
-        <Pressable onPress={() => setCardOpen(true)} style={st.cardLink} accessibilityRole="button">
-          <Ionicons name="card-outline" size={18} color={C.primary} />
+      {hasWallet ? (
+        <Pressable onPress={() => pay('card')} disabled={!ok || !!loading} style={[st.cardLink, (!ok || !!loading) && { opacity: 0.4 }]} accessibilityRole="button">
+          {loading === 'card' ? <ActivityIndicator color={C.primary} /> : <Ionicons name="card-outline" size={18} color={C.primary} />}
           <Text style={{ color: C.primary, fontWeight: '600', marginLeft: 6 }}>Payer par carte bancaire</Text>
         </Pressable>
-      )}
+      ) : null}
+      {!canUseStripe ? <Badge label="Expo Go : paiement simulé (administrateur)" tone="warn" /> : null}
+      <View style={st.secureLine}>
+        <Ionicons name="lock-closed" size={13} color={C.muted} />
+        <Text style={st.secureText}>Paiement sécurisé par Stripe · vos données bancaires ne passent pas par Dépanlive</Text>
+      </View>
       <LoginSheet
         visible={sheet}
-        onClose={() => setSheet(false)}
+        onClose={() => {
+          setSheet(false);
+          setPayAfterLogin(null);
+        }}
         onSignedIn={() => {
           setSheet(false);
-          setPayAfterLogin(true);
+          setResume(true);
         }}
       />
     </Screen>
@@ -1412,6 +1429,8 @@ export function C11Rating({ requestId }: { requestId?: string }) {
 }
 
 const st = StyleSheet.create({
+  secureLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingHorizontal: 8 },
+  secureText: { color: C.muted, fontSize: 12, marginLeft: 5, textAlign: 'center', flexShrink: 1 },
   stackAvatar: { borderRadius: 999, borderWidth: 2, borderColor: C.card, backgroundColor: C.card },
   stackMore: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg },
   fallbackCard: { borderColor: '#FDBA74', borderWidth: 1, backgroundColor: '#FFF7ED' },

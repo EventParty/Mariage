@@ -3,7 +3,7 @@
 // Toute modification de fond des CGU ou de la politique : changer LEGAL_VERSION (les utilisateurs
 // acceptent une version datée, enregistrée dans profiles.terms_version).
 
-export const LEGAL_VERSION = '2026-12-17';
+export const LEGAL_VERSION = '2026-12-19';
 
 // Éditeur : EVENT PARTY (mêmes informations que mariageparty.com, Mariage Party étant aussi une marque d'Event Party).
 // Source : mentions légales de mariageparty.com + annuaire officiel des entreprises (6 déc. 2026) :
@@ -132,7 +132,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         title: 'Destinataires',
         body: [
           'L’expert qui traite votre demande (vos coordonnées lui servent à préparer la visio et un éventuel déplacement).',
-          'Nos sous-traitants techniques : Supabase (hébergement des données), LiveKit (transport de la visio), Expo (mises à jour de l’application, notifications), prestataire de paiement. Ils agissent sur nos instructions et sont liés par un accord de traitement des données.',
+          'Nos sous-traitants techniques : Supabase (hébergement des données), LiveKit (transport de la visio), Expo (mises à jour de l’application, notifications), Stripe (paiement, Stripe Payments Europe Ltd., Irlande). Ils agissent sur nos instructions et sont liés par un accord de traitement des données.',
           'Certains sous-traitants sont établis aux États-Unis : les transferts sont encadrés par le Data Privacy Framework UE–États-Unis ou par les clauses contractuelles types de la Commission européenne.',
           'Vos données ne sont jamais vendues ni utilisées à des fins publicitaires.',
         ],
@@ -214,7 +214,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
       {
         title: 'Prix et paiement',
         body: [
-          'Le prix de la visio est affiché TTC avant le paiement. Une empreinte bancaire est réalisée avant l’appel, le débit intervient après l’appel.',
+          'Le prix de la visio est affiché TTC avant le paiement. Le paiement est traité par Stripe (carte bancaire, Apple Pay, Google Pay) : une empreinte bancaire est réalisée avant l’appel et le débit intervient après l’appel. Si la visio n’a pas lieu (demande annulée, aucun intervenant disponible), l’empreinte est libérée sans débit.',
           'La visio est remboursée si le problème n’est pas réglé, s’il faut un déplacement, si le client signe le devis proposé, ou si aucun intervenant n’a pu la réaliser.',
         ],
       },

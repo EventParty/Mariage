@@ -31,7 +31,8 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
 11. **Lancer le 10ᵉ script** : `migrations/20261209000000_waiting_fallback.sql` (salle d'attente : personne n'a répondu au bout de 5 min → le client transforme sa demande en créneau sans repayer, RPC `reschedule_waiting_request`).
 12. **Lancer le 11ᵉ script** : `migrations/20261210000000_rc_pro_later.sql` (un artisan peut s'inscrire sans attestation RC Pro : validé sans badge, domaines sans risque ; badge après envoi de l'attestation).
 13. **Lancer le 12ᵉ script** (facultatif) : `migrations/20261216000000_rename.sql` (nouveau nom Dépanlive : titre de la notification « X vous attend » = « Votre visio est prête »).
-14. **Créer le compte expert** (pour un nouvel artisan, préférer la candidature dans l'app : Profil, « Vous êtes artisan ? », puis validation par l'administrateur)
+14. **Lancer le 13ᵉ script** : `migrations/20261219000000_stripe.sql` (vrai paiement Stripe : empreinte, débit après la visio, remboursements ; le paiement simulé devient réservé à l'administrateur). Activer d'abord **pg_cron** et **pg_net** (Database > Extensions). Ensuite, créer la fonction `stripe` (`docs/supabase-a-coller/fonction-stripe.ts`, « Verify JWT » désactivé). Guide complet : `docs/PAIEMENT.md`.
+15. **Créer le compte expert** (pour un nouvel artisan, préférer la candidature dans l'app : Profil, « Vous êtes artisan ? », puis validation par l'administrateur)
    - Dans **Authentication**, puis **Users**, clique sur **Add user**.
    - Saisis l'e-mail d'Alex et un mot de passe, et coche « Auto Confirm User ».
    - De retour dans le **SQL Editor**, exécute la requête suivante :
@@ -43,7 +44,7 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
          is_admin = true, verified_at = now(), rc_pro_expires_on = current_date + 30  -- script 6 : badge provisoire 30 jours
      where email = 'EMAIL_D_ALEX';
      ```
-15. **Récupérer les clés pour l'app**
+16. **Récupérer les clés pour l'app**
    - Ouvre **Project Settings**, puis **API**.
    - Copie le **Project URL** et la clé **anon / publishable**. Elles ne sont pas secrètes : la RLS protège les données.
    - Ne mets **jamais** la clé `service_role` dans l'app.
