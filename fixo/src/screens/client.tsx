@@ -20,7 +20,7 @@ import {
 import * as api from '../lib/api';
 import { attempt, useExpert, useRequest, useRequestExpert, useStore } from '../store';
 import { LegalLinks } from './legal';
-import { LoginSheet } from './auth';
+import { GuestLoginCard, HeaderLoginButton, LoginSheet } from './auth';
 import { shareReportPdf } from '../pdf';
 import { COMPANY } from '../legal';
 import { GOOGLE_REVIEW_ONLY_5_STARS, GOOGLE_REVIEW_URL } from '../config';
@@ -61,6 +61,7 @@ export function C1Home() {
     <Screen
       title="Dépanlive"
       titleNode={<Logo />}
+      right={<HeaderLoginButton />}
     >
       <View style={st.hero}>
         <Text style={st.heroKicker}>Dépannage en visio</Text>
@@ -1293,7 +1294,7 @@ export function C11Rating({ requestId }: { requestId?: string }) {
   }
 
   return (
-    <Screen title={canRate ? 'Votre avis' : 'Mes demandes'}>
+    <Screen title={canRate ? 'Votre avis' : 'Mes demandes'} right={<HeaderLoginButton />}>
       {canRate ? (
         <Card>
           <H2>Comment s’est passée la visio avec {expert.name} ?</H2>
@@ -1331,7 +1332,7 @@ export function C11Rating({ requestId }: { requestId?: string }) {
       ) : null}
       {canRate ? <H2>Mes demandes</H2> : null}
       {!session ? (
-        <GuestCard text="Connectez-vous pour retrouver vos demandes, vos comptes rendus et vos devis." onPress={() => push({ name: 'AUTH' })} />
+        <GuestLoginCard text="Retrouvez vos demandes, vos comptes rendus et vos devis." />
       ) : mine.length === 0 ? (
         <P muted>Aucune demande pour l’instant.</P>
       ) : null}

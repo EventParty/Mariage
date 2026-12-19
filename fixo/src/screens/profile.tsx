@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES, CategoryId, ClientProfile, ExpertProfile, HOUSING, isProOnly } from '../data';
 import { exportMyData } from '../lib/api';
 import { AddressParts, citiesForPostalCode, isPostalCode, joinAddress, splitAddress } from '../lib/address';
-import { GuestCard } from './client';
+import { GuestLoginCard, HeaderLoginButton } from './auth';
 import { ArtisanEntry, ProStatusCard } from './verification';
 import { attempt, useStore } from '../store';
 import { Avatar, Btn, C, Card, Chip, Gap, H2, P, Screen } from '../ui';
@@ -107,8 +107,8 @@ export function ClientProfileScreen() {
 function GuestProfile() {
   const { push } = useStore();
   return (
-    <Screen title="Mon profil">
-      <GuestCard text="Connectez-vous pour enregistrer vos coordonnées et suivre vos demandes. Vous pouvez aussi continuer sans compte jusqu’au paiement." onPress={() => push({ name: 'AUTH' })} />
+    <Screen title="Mon profil" right={<HeaderLoginButton />}>
+      <GuestLoginCard text="Pour enregistrer vos coordonnées et suivre vos demandes. Pas encore de compte ? Il est créé automatiquement." />
       <ProEntry />
       <ArtisanEntry />
       <H2>Informations</H2>

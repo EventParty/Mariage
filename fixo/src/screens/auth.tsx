@@ -222,6 +222,11 @@ const st = StyleSheet.create({
   sheetText: { fontSize: 14, lineHeight: 20, color: C.muted, textAlign: 'center', marginTop: 6, marginBottom: 18 },
   sheetBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 52, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, marginBottom: 10 },
   sheetBtnText: { fontSize: 16, fontWeight: '700', color: C.text, marginLeft: 10 },
+  headerLogin: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.primary, borderRadius: 999, paddingHorizontal: 12, height: 34 },
+  headerLoginText: { color: '#fff', fontWeight: '700', fontSize: 14, marginLeft: 5 },
+  guestCard: { backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border, padding: 16, paddingBottom: 6, marginBottom: 12 },
+  guestTitle: { fontSize: 18, fontWeight: '800', color: C.text },
+  guestText: { fontSize: 14, lineHeight: 20, color: C.muted, marginTop: 4, marginBottom: 14 },
   sheetLegal: { fontSize: 12, lineHeight: 17, color: C.muted, textAlign: 'center', marginTop: 6 },
   consent: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 },
   consentText: { flex: 1, marginLeft: 10, fontSize: 14, lineHeight: 20, color: C.text },
@@ -264,7 +269,22 @@ export function SocialButtons({ onDone }: { onDone: () => void }) {
  * Connexion demandée seulement au moment du paiement : Apple, Google, ou e-mail (écran AUTH, puis retour ici).
  * La saisie du parcours (brouillon dans le store) n'est pas touchée.
  */
-export function LoginSheet({ visible, onClose, onSignedIn }: { visible: boolean; onClose: () => void; onSignedIn: () => void }) {
+export function LoginSheet({
+  visible,
+  onClose,
+  onSignedIn,
+  title = 'Pour suivre votre demande',
+  text = 'Créez votre accès en un geste : vous serez prévenu quand l’intervenant vous attend et retrouverez votre compte rendu.',
+  emailSignup = true,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSignedIn: () => void;
+  title?: string;
+  text?: string;
+  /** true : l'écran e-mail s'ouvre sur « Créer un compte » (parcours de paiement). */
+  emailSignup?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const { push } = useStore();
   const [doc, setDoc] = useState<LegalDocId | null>(null);
@@ -274,17 +294,15 @@ export function LoginSheet({ visible, onClose, onSignedIn }: { visible: boolean;
       <Pressable style={st.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
       <View style={[st.sheet, { paddingBottom: insets.bottom + 16 }]}>
         <View style={st.grabber} />
-        <Text style={st.sheetTitle}>Pour suivre votre demande</Text>
-        <Text style={st.sheetText}>
-          Créez votre accès en un geste : vous serez prévenu quand l’intervenant vous attend et retrouverez votre compte rendu.
-        </Text>
+        <Text style={st.sheetTitle}>{title}</Text>
+        <Text style={st.sheetText}>{text}</Text>
         <SocialButtons onDone={onSignedIn} />
         <SheetBtn
           label="Continuer avec mon e-mail"
           icon="mail-outline"
           onPress={() => {
             onClose();
-            push({ name: 'AUTH', signup: true, thenBack: true });
+            push({ name: 'AUTH', signup: emailSignup, thenBack: true });
           }}
         />
         <Text style={st.sheetLegal}>
@@ -301,6 +319,57 @@ export function LoginSheet({ visible, onClose, onSignedIn }: { visible: boolean;
       </View>
       <LegalModal doc={doc} onClose={() => setDoc(null)} />
     </Modal>
+  );
+}
+
+/** Bouton « Se connecter » du header (écrans à onglets du client, visiteur sans compte). */
+export function HeaderLoginButton() {
+  const { session, mode } = useStore();
+  const [open, setOpen] = useState(false);
+  if (session || mode === 'expert') return null;
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} hitSlop={8} style={({ pressed }) => [st.headerLogin, pressed && { opacity: 0.7 }]} accessibilityRole="button">
+        <Ionicons name="person-circle-outline" size={18} color="#fff" />
+        <Text style={st.headerLoginText} maxFontSizeMultiplier={1.2}>
+          Se connecter
+        </Text>
+      </Pressable>
+      <LoginSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        onSignedIn={() => setOpen(false)}
+        title="Connexion"
+        text="Retrouvez vos demandes, vos comptes rendus et vos devis. Pas encore de compte ? Il est créé automatiquement."
+        emailSignup={false}
+      />
+    </>
+  );
+}
+
+/** Carte de connexion intégrée (Mes demandes, Profil) : Apple / Google directement, e-mail ensuite. */
+export function GuestLoginCard({ text }: { text: string }) {
+  const { push } = useStore();
+  const [doc, setDoc] = useState<LegalDocId | null>(null);
+  return (
+    <View style={st.guestCard}>
+      <Text style={st.guestTitle}>Connectez-vous</Text>
+      <Text style={st.guestText}>{text}</Text>
+      <SocialButtons onDone={() => {}} />
+      <SheetBtn label="Continuer avec mon e-mail" icon="mail-outline" onPress={() => push({ name: 'AUTH', thenBack: true })} />
+      <Text style={[st.sheetLegal, { marginTop: 0, marginBottom: 10 }]}>
+        En continuant, vous acceptez les{' '}
+        <Text style={st.inlineLink} onPress={() => setDoc('terms')}>
+          conditions générales
+        </Text>{' '}
+        et la{' '}
+        <Text style={st.inlineLink} onPress={() => setDoc('privacy')}>
+          politique de confidentialité
+        </Text>
+        .
+      </Text>
+      <LegalModal doc={doc} onClose={() => setDoc(null)} />
+    </View>
   );
 }
 
