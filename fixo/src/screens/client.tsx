@@ -47,8 +47,7 @@ const HOW_IT_WORKS: { icon: React.ComponentProps<typeof Ionicons>['name']; text:
 
 export function C1Home() {
   const expert = useExpert();
-  const { push, reset, requests, clearDraft, setDraft, expertAvailable, client, signOut, setActiveId, session } = useStore();
-  const nextSlot = upcomingSlots(1)[0];
+  const { push, reset, requests, clearDraft, setDraft, client, setActiveId } = useStore();
   const openRequest = (r: Request) => {
     if (isLive(r)) {
       setActiveId(r.id);
@@ -84,34 +83,7 @@ export function C1Home() {
       </View>
       <Gap />
 
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Avatar initial={expert.name[0]} size={50} uri={expert.photoUri} />
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={{ fontWeight: '700', fontSize: 16, color: C.text }}>
-              {expert.name} · {expert.company}
-            </Text>
-            <P muted>{expert.title}</P>
-            {expert.verified ? (
-              <View style={{ marginVertical: 4 }}>
-                <VerifiedBadge compact />
-              </View>
-            ) : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-              <Ionicons name="star" size={14} color={C.accent} />
-              <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{expert.rating != null ? expert.rating.toFixed(1) : 'Nouveau'}</Text>
-              <Text style={{ color: C.muted, marginLeft: 6 }}>· Répond en ~5 min</Text>
-            </View>
-            <View style={{ marginTop: 8 }}>
-              {expertAvailable ? (
-                <Badge label="Disponible maintenant" tone="ok" />
-              ) : (
-                <Badge label={`De retour à ${slotTime(nextSlot.label)}`} tone="muted" />
-              )}
-            </View>
-          </View>
-        </View>
-      </Card>
+      <TeamCard />
 
       <H2>Comment ça marche</H2>
       <Card>
@@ -174,6 +146,93 @@ export function C1Home() {
       </Pressable>
       <LegalLinks onOpen={(doc) => push({ name: 'LEGAL', doc })} />
     </Screen>
+  );
+}
+
+/**
+ * Accueil : un seul intervenant → sa fiche ; plusieurs → une carte compacte (avatars empilés,
+ * nombre de disponibles, note moyenne) pour que l'accueil reste court quel que soit l'effectif.
+ */
+function TeamCard() {
+  const expert = useExpert();
+  const { providers, expertAvailable } = useStore();
+  const nextSlot = upcomingSlots(1)[0];
+  if (providers.length <= 1) {
+    return (
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Avatar initial={expert.name[0]} size={50} uri={expert.photoUri} />
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ fontWeight: '700', fontSize: 16, color: C.text }}>
+                {expert.name} · {expert.company}
+              </Text>
+              <P muted>{expert.title}</P>
+              {expert.verified ? (
+                <View style={{ marginVertical: 4 }}>
+                  <VerifiedBadge compact />
+                </View>
+              ) : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
+                <Ionicons name="star" size={14} color={C.accent} />
+                <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{expert.rating != null ? expert.rating.toFixed(1) : 'Nouveau'}</Text>
+                <Text style={{ color: C.muted, marginLeft: 6 }}>· Répond en ~5 min</Text>
+              </View>
+              <View style={{ marginTop: 8 }}>
+                {expertAvailable ? (
+                  <Badge label="Disponible maintenant" tone="ok" />
+                ) : (
+                  <Badge label={`De retour à ${slotTime(nextSlot.label)}`} tone="muted" />
+                )}
+              </View>
+            </View>
+          </View>
+        </Card>
+    );
+  }
+  const available = providers.filter((p) => p.available);
+  const shown = (available.length ? available : providers).slice(0, 4);
+  const extra = (available.length || providers.length) - shown.length;
+  const rated = providers.filter((p) => p.rating != null && (p.reviews ?? 0) > 0);
+  const avg = rated.length ? rated.reduce((n, p) => n + (p.rating ?? 0) * (p.reviews ?? 1), 0) / rated.reduce((n, p) => n + (p.reviews ?? 1), 0) : null;
+  const verified = providers.filter((p) => p.verified).length;
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row' }}>
+          {shown.map((p, i) => (
+            <View key={p.id ?? i} style={[st.stackAvatar, i > 0 && { marginLeft: -14 }]}>
+              <Avatar initial={p.name[0]} size={40} uri={p.photoUri} />
+            </View>
+          ))}
+          {extra > 0 ? (
+            <View style={[st.stackAvatar, st.stackMore, { marginLeft: -14 }]}>
+              <Text style={{ fontWeight: '800', color: C.text, fontSize: 13 }}>+{extra}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+      <Gap h={10} />
+      <Text style={{ fontWeight: '800', fontSize: 16, color: C.text }}>
+        {available.length > 0
+          ? `${available.length} intervenant${available.length > 1 ? 's' : ''} disponible${available.length > 1 ? 's' : ''} maintenant`
+          : `${providers.length} intervenants · de retour à ${slotTime(nextSlot.label)}`}
+      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+        {avg != null ? (
+          <>
+            <Ionicons name="star" size={14} color={C.accent} />
+            <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{avg.toFixed(1)}</Text>
+            <Text style={{ color: C.muted, marginLeft: 6 }}>· </Text>
+          </>
+        ) : null}
+        <Text style={{ color: C.muted }}>
+          {verified > 0 ? `${verified} pro${verified > 1 ? 's' : ''} vérifié${verified > 1 ? 's' : ''} · ` : ''}Répond en ~5 min
+        </Text>
+      </View>
+      <View style={{ marginTop: 8, flexDirection: 'row' }}>
+        <Badge label={available.length > 0 ? 'Disponible maintenant' : 'Visio sur rendez-vous'} tone={available.length > 0 ? 'ok' : 'muted'} />
+      </View>
+    </Card>
   );
 }
 
@@ -1353,6 +1412,8 @@ export function C11Rating({ requestId }: { requestId?: string }) {
 }
 
 const st = StyleSheet.create({
+  stackAvatar: { borderRadius: 999, borderWidth: 2, borderColor: C.card, backgroundColor: C.card },
+  stackMore: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg },
   fallbackCard: { borderColor: '#FDBA74', borderWidth: 1, backgroundColor: '#FFF7ED' },
   hero: { backgroundColor: C.primary, borderRadius: 20, padding: 20 },
   heroKicker: { color: '#BFD3FF', fontWeight: '700', textTransform: 'uppercase', fontSize: 12, letterSpacing: 1 },
