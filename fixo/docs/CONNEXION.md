@@ -43,6 +43,28 @@ EAS demande de vous connecter à votre compte Apple Developer (saisie dans votre
 acceptez qu'il mette à jour l'identifiant de l'app et le profil d'installation. Installez ensuite la nouvelle app
 depuis le lien EAS. Les mises à jour « preview » de la version 1.1.0 ne vont qu'à cette nouvelle app.
 
+## 5. Révocation Apple à la suppression de compte (exigence App Store)
+
+Quand un client connecté avec Apple supprime son compte, Apple lui demande une dernière confirmation,
+puis la fonction `apple-revoke` retire Dépanlive de « Réglages › Identifiant Apple › Se connecter avec Apple ».
+Si la fonction n'est pas encore installée, les données sont quand même effacées (seule la révocation manque).
+
+1. **Clé Apple** : https://developer.apple.com/account › Certificates, Identifiers & Profiles › **Keys** › **+**.
+   Nom `Dépanlive Sign in`, cochez **Sign in with Apple** › **Configure** › Primary App ID
+   `com.bornesandco.depaneo` › Save › Continue › Register › **Download**. Le fichier `AuthKey_XXXXXXXXXX.p8`
+   ne se télécharge **qu'une seule fois** : rangez-le en lieu sûr. Notez le **Key ID** (10 caractères).
+2. **Fonction** : Supabase › Edge Functions › Deploy a new function › Via Editor, nom exact `apple-revoke`,
+   collez le contenu de `supabase/functions/apple-revoke/index.ts`, Deploy (laisser « Verify JWT » activé).
+3. **Secrets** (Edge Functions › Secrets) :
+   - `APPLE_TEAM_ID` = `SVNLAA29LX`
+   - `APPLE_KEY_ID` = le Key ID de l'étape 1
+   - `APPLE_CLIENT_ID` = `com.bornesandco.depaneo`
+   - `APPLE_PRIVATE_KEY` = tout le contenu du fichier .p8 (ouvrez-le avec le Bloc-notes, copiez tout,
+     lignes `-----BEGIN PRIVATE KEY-----` et `-----END PRIVATE KEY-----` comprises).
+   Ne jamais envoyer ce fichier ni son contenu par e-mail ou dans une conversation.
+4. **Test** : créez un compte avec Apple sur l'iPhone, puis Profil › Supprimer mon compte. Après la
+   confirmation Apple, l'app disparaît de Réglages › [votre nom] › Connexion et sécurité › Se connecter avec Apple.
+
 ## Site public (liens pour Google, Apple et Google Play)
 
 - Accueil : https://depanlive.fr
@@ -57,7 +79,5 @@ Google Auth Platform › Branding : page d'accueil, règles de confidentialité 
 
 - Le nom n'est transmis par Apple qu'à la toute première connexion ; l'app l'enregistre dans le profil.
 - Apple peut donner une adresse relais (`…@privaterelay.appleid.com`) : les e-mails y sont bien transmis.
-- Avant la publication sur l'App Store : la suppression de compte devra aussi révoquer le jeton Apple
-  (exigence Apple pour les comptes « Sign in with Apple »). À faire avec la mise en production.
 - Les anciens comptes de démonstration `demo-…@depaneo-demo.fr` peuvent être supprimés
   (Authentication, puis Users, rechercher « depaneo-demo »).

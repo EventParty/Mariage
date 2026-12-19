@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { CATEGORIES, CategoryId, ClientProfile, ExpertProfile, HOUSING, isProOnly } from '../data';
 import { exportMyData } from '../lib/api';
+import { AuthCancelled } from '../lib/socialAuth';
 import { AddressParts, citiesForPostalCode, isPostalCode, joinAddress, splitAddress } from '../lib/address';
 import { GuestLoginCard, HeaderLoginButton } from './auth';
 import { ArtisanEntry, ProStatusCard } from './verification';
@@ -237,7 +238,7 @@ function MyData({ expert }: { expert?: boolean }) {
   const confirmDelete = () =>
     Alert.alert(
       'Supprimer mon compte ?',
-      'Votre profil, vos demandes, photos, comptes rendus, devis et avis seront définitivement effacés. Cette action est irréversible.',
+      'Votre profil, vos demandes, photos, comptes rendus, devis et avis seront définitivement effacés. Cette action est irréversible. Si vous utilisez « Se connecter avec Apple », Apple vous demandera une dernière confirmation.',
       [
         { text: 'Annuler', style: 'cancel' },
         {
@@ -245,9 +246,21 @@ function MyData({ expert }: { expert?: boolean }) {
           style: 'destructive',
           onPress: async () => {
             setBusy('delete');
-            const ok = await attempt(deleteAccount, (m) => Alert.alert('Suppression impossible', m));
+            let cancelled = false;
+            const ok = await attempt(
+              async () => {
+                try {
+                  await deleteAccount();
+                } catch (e) {
+                  // Confirmation Apple annulée : rien n'est supprimé, pas de message d'erreur.
+                  if (e instanceof AuthCancelled) cancelled = true;
+                  else throw e;
+                }
+              },
+              (m) => Alert.alert('Suppression impossible', m),
+            );
             setBusy(null);
-            if (ok) Alert.alert('Compte supprimé', 'Vos données ont été effacées.');
+            if (ok && !cancelled) Alert.alert('Compte supprimé', 'Vos données ont été effacées.');
           },
         },
       ],

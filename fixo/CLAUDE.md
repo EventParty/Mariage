@@ -62,7 +62,7 @@ puis ouvrir `exp://u.expo.dev/<projectId>/group/<updateGroupId>` dans Expo Go (o
 ## Prochaines étapes (dans l'ordre)
 
 1. Expo Router (`src/app/`) à la place du routeur maison.
-2. Supabase : fait (schéma, RLS, Auth e-mail, photos, temps réel). Connexion Apple / Google réelle (déc. 2026). Reste : révocation du jeton Apple à la suppression de compte (exigence App Store).
+2. Supabase : fait (schéma, RLS, Auth e-mail, photos, temps réel). Connexion Apple / Google réelle (déc. 2026). Révocation Apple à la suppression de compte : fonction Edge `apple-revoke` (secrets `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_CLIENT_ID`), appelée par `api.deleteMyAccount` après une nouvelle confirmation Apple (`revokeAppleSignIn`, annulation = suppression abandonnée, échec serveur = suppression quand même). Mise en place : `docs/CONNEXION.md` §5.
 3. Visio réelle : LiveKit intégré et **validée sur deux iPhone** (5 déc. 2026, build EAS `preview`), annotations et photos partagées en direct (6 déc.).
 4. Stripe PaymentSheet (empreinte avant l'appel, débit après, remboursement si devis signé).
 5. Notifications push serveur (alerte expert à chaque nouvelle demande, « expert prêt » app fermée) ; signature Yousign ; export PDF fait.

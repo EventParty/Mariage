@@ -2,6 +2,7 @@
 // Les règles d'accès sont garanties côté base (RLS, voir supabase/migrations).
 import { AdminIssue, CategoryId, ClientProfile, ExpertProfile, ISSUE_WINDOW_DAYS, IssueReason, ProApplication, ProStatus, Report, Request, RequestIssue, Status, Urgency, slotLabel } from '../data';
 import { supabase } from './supabase';
+import { revokeAppleSignIn, usesAppleSignIn } from './socialAuth';
 
 /* ---------- Statuts ---------- */
 
@@ -749,6 +750,9 @@ export async function exportMyData(me: string) {
 
 /** Supprime les photos du client (Storage), puis le compte (RPC, cascade sur toutes ses données). */
 export async function deleteMyAccount(me: string) {
+  // Compte Apple : confirmation Apple puis révocation (App Store 5.1.1(v)). Annulation → suppression abandonnée.
+  // Si le serveur ne peut pas révoquer (fonction absente…), la suppression des données continue quand même.
+  if (await usesAppleSignIn()) await revokeAppleSignIn();
   const bucket = supabase.storage.from('request-photos');
   const { data: folders } = await bucket.list(me, { limit: 1000 });
   const paths: string[] = [];

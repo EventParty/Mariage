@@ -48,6 +48,40 @@ export async function signInWithApple(): Promise<string> {
   return name;
 }
 
+/** Le compte connecté a-t-il été créé / lié avec « Se connecter avec Apple » ? */
+export async function usesAppleSignIn(): Promise<boolean> {
+  const { data } = await supabase.auth.getUser();
+  const u = data.user;
+  if (!u) return false;
+  const providers = (u.app_metadata?.providers as string[] | undefined) ?? [u.app_metadata?.provider];
+  return providers.includes('apple') || !!u.identities?.some((i) => i.provider === 'apple');
+}
+
+/**
+ * Suppression de compte (exigence App Store) : nouvelle confirmation Apple pour obtenir un code
+ * d'autorisation, que l'Edge Function « apple-revoke » échange puis révoque chez Apple.
+ * Lève AuthCancelled si l'utilisateur annule. Renvoie false si la révocation n'a pas pu se faire côté serveur.
+ */
+export async function revokeAppleSignIn(): Promise<boolean> {
+  if (Platform.OS !== 'ios') return false;
+  const Apple = await import('expo-apple-authentication');
+  let code: string | null = null;
+  try {
+    const cred = await Apple.signInAsync({ requestedScopes: [] });
+    code = cred.authorizationCode;
+  } catch (e: any) {
+    if (e?.code === 'ERR_REQUEST_CANCELED') throw new AuthCancelled();
+    throw e;
+  }
+  if (!code) return false;
+  const { error } = await supabase.functions.invoke('apple-revoke', { body: { authorizationCode: code } });
+  if (error) {
+    console.warn('Révocation Apple impossible', error.message);
+    return false;
+  }
+  return true;
+}
+
 /** Connexion Google (fenêtre sécurisée du système, puis retour dans l'app). */
 export async function signInWithGoogle(): Promise<void> {
   ensureCryptoGlobals();
