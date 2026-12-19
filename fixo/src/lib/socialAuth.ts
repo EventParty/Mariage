@@ -6,7 +6,7 @@
 // Modules natifs (expo-apple-authentication, expo-crypto, expo-web-browser) : présents à partir de la
 // version 1.1.0 de l'app de test. Chargés à la demande pour ne pas planter ailleurs (web, Expo Go).
 import { Platform } from 'react-native';
-import { supabase } from './supabase';
+import { ensureCryptoGlobals, supabase } from './supabase';
 
 /** Annulé par l'utilisateur : pas de message d'erreur à afficher. */
 export class AuthCancelled extends Error {
@@ -50,6 +50,7 @@ export async function signInWithApple(): Promise<string> {
 
 /** Connexion Google (fenêtre sécurisée du système, puis retour dans l'app). */
 export async function signInWithGoogle(): Promise<void> {
+  ensureCryptoGlobals();
   const WebBrowser = await import('expo-web-browser');
   const Linking = await import('expo-linking');
   const redirectTo = Linking.createURL('auth-callback');
