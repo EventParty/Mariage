@@ -70,17 +70,8 @@ Si la fonction n'est pas encore installée, les données sont quand même effac�
 Sur l'écran de connexion par e-mail, le client saisit son adresse et touche « Mot de passe oublié ? ». Il reçoit alors un e-mail avec un lien. Ouvert depuis le même téléphone, ce lien rouvre l'app sur l'écran « Nouveau mot de passe ».
 
 1. **Adresse de retour** : `depaneo://**` doit être dans Supabase › Authentication › URL Configuration › Redirect URLs. C'est déjà fait pour Google.
-2. **Texte de l'e-mail en français** : Supabase › Authentication › Email Templates › **Reset Password**.
-   - Sujet : `Dépanlive : choisissez un nouveau mot de passe`
-   - Corps :
-     ```html
-     <h2>Nouveau mot de passe</h2>
-     <p>Vous avez demandé à changer le mot de passe de votre compte Dépanlive.</p>
-     <p><a href="{{ .ConfirmationURL }}">Choisir un nouveau mot de passe</a></p>
-     <p>Ouvrez ce lien depuis le téléphone où l'app Dépanlive est installée. Il est valable 1 heure.</p>
-     <p>Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>
-     ```
-3. **Limite d'envoi** : le service d'e-mail intégré à Supabase n'envoie que quelques e-mails par heure. Avant la sortie publique, branchez un vrai serveur d'envoi : Supabase › Authentication › **SMTP Settings**, par exemple la messagerie Hostinger de depanlive.fr ou Resend. Ce même serveur enverra aussi les e-mails de confirmation d'inscription.
+2. **Texte de l'e-mail en français** : Supabase › Authentication › Emails › **Reset Password**. Sujet et modèle prêts à coller dans `docs/emails/` (`reset-password.html`, plus `confirm-signup.html` et `change-email.html` pour les autres onglets ; voir `docs/emails/README.md`, générés par `node scripts/make-emails.mjs`).
+3. **Limite d'envoi** : le service d'e-mail intégré à Supabase n'envoie que quelques e-mails par heure. Avant la sortie publique, branchez un vrai serveur d'envoi : Supabase › Authentication › **SMTP Settings**, messagerie Hostinger `support@depanlive.fr` (hôte `smtp.hostinger.com`, port 465, identifiant = l'adresse, nom d'expéditeur « Dépanlive ») ; SPF, DKIM et DMARC sont déjà en place sur depanlive.fr. Offre e-mail Hostinger : essai gratuit jusqu'au 20 déc. 2027, à renouveler. Ce même serveur enverra aussi les e-mails de confirmation d'inscription.
 
 Disponible à partir de l'app 1.2.0.
 
