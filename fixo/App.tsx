@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { Alert, BackHandler, Linking } from 'react-native';
+import { supabase } from './src/lib/supabase';
+import { linkParams } from './src/lib/socialAuth';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -25,7 +27,7 @@ import {
   SignQuote,
 } from './src/screens/client';
 import { ActivityIndicator, View } from 'react-native';
-import { AuthScreen, TermsGate } from './src/screens/auth';
+import { AuthScreen, NewPasswordScreen, TermsGate } from './src/screens/auth';
 import { LegalScreen } from './src/screens/legal';
 import { ProContactScreen, ProScreen } from './src/screens/pro';
 import { AdminVerifScreen, ProApplyScreen } from './src/screens/verification';
@@ -87,6 +89,35 @@ function Router() {
     }
   }, [pendingTap, booting, session, role, setActiveId, reset, push, refresh]);
 
+  // Lien « Mot de passe oublié » reçu par e-mail : depaneo://reset-password?code=… → session de récupération
+  // puis écran « Nouveau mot de passe » (une fois le compte chargé, comme pour les notifications).
+  const [pendingReset, setPendingReset] = useState(false);
+  useEffect(() => {
+    const handle = async (url?: string | null) => {
+      if (!url || !url.includes('reset-password')) return;
+      const q = linkParams(url);
+      if (q.error_description || q.error) {
+        Alert.alert('Lien expiré', 'Ce lien n’est plus valable. Redemandez « Mot de passe oublié ? » depuis l’écran de connexion.');
+        return;
+      }
+      if (!q.code) return;
+      const { error } = await supabase.auth.exchangeCodeForSession(q.code);
+      if (error) {
+        Alert.alert('Lien non valable', 'Ouvrez le lien sur le téléphone où vous avez demandé le nouveau mot de passe, dans les 60 minutes. Sinon, redemandez-le depuis l’écran de connexion.');
+        return;
+      }
+      setPendingReset(true);
+    };
+    Linking.getInitialURL().then(handle).catch(() => undefined);
+    const sub = Linking.addEventListener('url', (e) => handle(e.url));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!pendingReset || booting || (session && !role)) return;
+    setPendingReset(false);
+    push({ name: 'NEW_PASSWORD' });
+  }, [pendingReset, booting, session, role, push]);
+
   // Prend le relais de l'écran de démarrage natif (même fond blanc, même logo) pendant le chargement de la session.
   // Seulement au démarrage : une connexion en plein parcours (paiement) ne doit pas démonter l'écran en cours.
   if (booting || (session && !role && !canGoBack)) {
@@ -140,6 +171,7 @@ function Router() {
           case 'ADMIN_VERIF': return <AdminVerifScreen />;
           case 'REPORT_ISSUE': return <ReportIssueScreen requestId={route.requestId} />;
           case 'ADMIN_ISSUES': return <AdminIssuesScreen />;
+          case 'NEW_PASSWORD': return <NewPasswordScreen onDone={() => reset({ name: role === 'expert' ? 'E0' : 'C1' })} />;
           case 'E1': return <E1Queue />;
           case 'E2': return <E2Detail requestId={route.requestId} />;
           case 'E3': return <E3Video requestId={route.requestId} />;

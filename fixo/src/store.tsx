@@ -37,6 +37,7 @@ export type Route =
   | { name: 'REPORT_ISSUE'; requestId: string }
   /** Administrateur : signalements des clients. */
   | { name: 'ADMIN_ISSUES' }
+  | { name: 'NEW_PASSWORD' }
   | { name: 'SIGN'; requestId: string }
   | { name: 'E1' }
   | { name: 'E2'; requestId: string }

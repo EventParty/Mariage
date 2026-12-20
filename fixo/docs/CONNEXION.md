@@ -65,6 +65,25 @@ Si la fonction n'est pas encore installée, les données sont quand même effac�
 4. **Test** : créez un compte avec Apple sur l'iPhone, puis Profil › Supprimer mon compte. Après la
    confirmation Apple, l'app disparaît de Réglages › [votre nom] › Connexion et sécurité › Se connecter avec Apple.
 
+## 6. Mot de passe oublié (connexion par e-mail)
+
+Sur l'écran de connexion par e-mail, le client saisit son adresse et touche « Mot de passe oublié ? ». Il reçoit alors un e-mail avec un lien. Ouvert depuis le même téléphone, ce lien rouvre l'app sur l'écran « Nouveau mot de passe ».
+
+1. **Adresse de retour** : `depaneo://**` doit être dans Supabase › Authentication › URL Configuration › Redirect URLs. C'est déjà fait pour Google.
+2. **Texte de l'e-mail en français** : Supabase › Authentication › Email Templates › **Reset Password**.
+   - Sujet : `Dépanlive : choisissez un nouveau mot de passe`
+   - Corps :
+     ```html
+     <h2>Nouveau mot de passe</h2>
+     <p>Vous avez demandé à changer le mot de passe de votre compte Dépanlive.</p>
+     <p><a href="{{ .ConfirmationURL }}">Choisir un nouveau mot de passe</a></p>
+     <p>Ouvrez ce lien depuis le téléphone où l'app Dépanlive est installée. Il est valable 1 heure.</p>
+     <p>Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>
+     ```
+3. **Limite d'envoi** : le service d'e-mail intégré à Supabase n'envoie que quelques e-mails par heure. Avant la sortie publique, branchez un vrai serveur d'envoi : Supabase › Authentication › **SMTP Settings**, par exemple la messagerie Hostinger de depanlive.fr ou Resend. Ce même serveur enverra aussi les e-mails de confirmation d'inscription.
+
+Disponible à partir de l'app 1.2.0.
+
 ## Site public (liens pour Google, Apple et Google Play)
 
 - Accueil : https://depanlive.fr

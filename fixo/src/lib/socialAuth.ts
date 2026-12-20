@@ -48,6 +48,29 @@ export async function signInWithApple(): Promise<string> {
   return name;
 }
 
+/**
+ * Mot de passe oublié : e-mail Supabase avec un lien qui rouvre l'app (depaneo://reset-password?code=…).
+ * Flux PKCE : le lien doit être ouvert sur le téléphone qui a fait la demande (le vérificateur y est stocké).
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  ensureCryptoGlobals();
+  const Linking = await import('expo-linking');
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: Linking.createURL('reset-password') });
+  if (error) throw error;
+}
+
+/** Paramètres d'un lien de retour (après « ? » et « # »). */
+export function linkParams(url: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of url.split(/[?#]/).slice(1)) {
+    for (const kv of part.split('&')) {
+      const [k, v = ''] = kv.split('=');
+      if (k) out[decodeURIComponent(k)] = decodeURIComponent(v.replace(/\+/g, ' '));
+    }
+  }
+  return out;
+}
+
 /** Le compte connecté a-t-il été créé / lié avec « Se connecter avec Apple » ? */
 export async function usesAppleSignIn(): Promise<boolean> {
   const { data } = await supabase.auth.getUser();

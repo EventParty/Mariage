@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LEGAL_VERSION, LegalDocId } from '../legal';
 import { errorMessage } from '../lib/api';
-import { AuthCancelled, appleAvailable } from '../lib/socialAuth';
+import { AuthCancelled, appleAvailable, requestPasswordReset } from '../lib/socialAuth';
 import { supabase } from '../lib/supabase';
 import { useStore } from '../store';
 import { Btn, C, Gap, Logo, P } from '../ui';
@@ -48,6 +48,25 @@ export function AuthScreen({ onClose, onDone, signup }: { onClose?: () => void; 
       }
     } catch (e) {
       Alert.alert(tab === 'in' ? 'Connexion impossible' : 'Inscription impossible', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const forgot = async () => {
+    const mail = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) {
+      return Alert.alert('Mot de passe oublié', 'Indiquez d’abord votre adresse e-mail dans le champ « E-mail », puis touchez à nouveau « Mot de passe oublié ? ».');
+    }
+    setBusy(true);
+    try {
+      await requestPasswordReset(mail);
+      Alert.alert(
+        'E-mail envoyé',
+        `Si un compte existe pour ${mail}, vous allez recevoir un lien pour choisir un nouveau mot de passe. Ouvrez-le depuis ce téléphone. Pensez à regarder dans les indésirables.`,
+      );
+    } catch (e) {
+      Alert.alert('Envoi impossible', errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -100,6 +119,11 @@ export function AuthScreen({ onClose, onDone, signup }: { onClose?: () => void; 
             {tab === 'up' ? <Field label="Prénom et nom" value={name} onChangeText={setName} autoCapitalize="words" /> : null}
             <Field label="E-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
             <Field label="Mot de passe" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" hint={tab === 'up' ? '6 caractères minimum.' : undefined} />
+            {tab === 'in' ? (
+              <Pressable onPress={forgot} disabled={busy} hitSlop={8} style={{ alignSelf: 'flex-end', marginTop: -6, marginBottom: 12 }} accessibilityRole="button">
+                <Text style={st.inlineLink}>Mot de passe oublié ?</Text>
+              </Pressable>
+            ) : null}
             {tab === 'up' ? <Consent checked={accepted} onToggle={() => setAccepted(!accepted)} onOpen={setDoc} /> : null}
             <Gap h={4} />
             <Btn
@@ -125,6 +149,46 @@ export function AuthScreen({ onClose, onDone, signup }: { onClose?: () => void; 
         <LegalLinks onOpen={setDoc} />
       </ScrollView>
       <LegalModal doc={doc} onClose={() => setDoc(null)} />
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Nouveau mot de passe, après le lien « Mot de passe oublié » (session de récupération ouverte par App.tsx). */
+export function NewPasswordScreen({ onDone }: { onDone: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (pw.length < 6) return Alert.alert('Mot de passe trop court', 'Le mot de passe doit contenir au moins 6 caractères.');
+    if (pw !== pw2) return Alert.alert('Mots de passe différents', 'Saisissez deux fois le même mot de passe.');
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) {
+      const m = /different from the old/i.test(error.message) ? 'Choisissez un mot de passe différent de l’ancien.' : errorMessage(error);
+      return Alert.alert('Changement impossible', m);
+    }
+    Alert.alert('Mot de passe changé', 'Vous êtes connecté. Utilisez ce nouveau mot de passe à la prochaine connexion.');
+    onDone();
+  };
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={[st.root, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
+        <View style={{ alignItems: 'center' }}>
+          <View style={{ transform: [{ scale: 1.6 }] }}>
+            <Logo />
+          </View>
+        </View>
+        <Gap h={28} />
+        <View style={st.card}>
+          <Text style={st.title}>Nouveau mot de passe</Text>
+          <Gap h={10} />
+          <Field label="Nouveau mot de passe" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" autoComplete="new-password" hint="6 caractères minimum." />
+          <Field label="Confirmer le mot de passe" value={pw2} onChangeText={setPw2} secureTextEntry autoCapitalize="none" autoComplete="new-password" />
+          <Btn label={busy ? 'Patientez…' : 'Enregistrer'} onPress={save} disabled={busy} />
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
