@@ -175,8 +175,15 @@ Deno.serve(async (req) => {
           .eq('stripe_payment_intent_id', obj.id).eq('stripe_state', 'authorized');
         await db.from('payments').update({ status: 'annule' }).eq('stripe_payment_intent_id', obj.id).eq('status', 'empreinte');
       } else if (event.type === 'charge.refunded' && obj.payment_intent) {
-        await db.from('payments').update({ stripe_state: 'refunded', status: 'rembourse', synced_at: new Date().toISOString() })
-          .eq('stripe_payment_intent_id', obj.payment_intent);
+        if (obj.captured === false) {
+          // Empreinte libérée (jamais débitée) : Stripe l'annonce aussi comme « refunded ». Ne pas écraser
+          // l'état « annulée » déjà écrit par sync ; ne compléter que si l'empreinte était encore active.
+          await db.from('payments').update({ stripe_state: 'canceled', synced_at: new Date().toISOString() })
+            .eq('stripe_payment_intent_id', obj.payment_intent).eq('stripe_state', 'authorized');
+        } else {
+          await db.from('payments').update({ stripe_state: 'refunded', status: 'rembourse', synced_at: new Date().toISOString() })
+            .eq('stripe_payment_intent_id', obj.payment_intent);
+        }
       }
       await sync(db);
       return json(200, { received: true });
