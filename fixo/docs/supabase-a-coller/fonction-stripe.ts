@@ -14,7 +14,11 @@
 //
 // Secrets (Edge Functions > Secrets) : STRIPE_SECRET_KEY (sk_test_… puis sk_live_…),
 // STRIPE_PUBLISHABLE_KEY (pk_test_… / pk_live_…), STRIPE_WEBHOOK_SECRET (whsec_…).
+// Factures (script SQL 14) : SMTP_PASSWORD (mot de passe de la boîte support@depanlive.fr) ; facultatifs :
+// SMTP_HOST (smtp.hostinger.com), SMTP_PORT (465), SMTP_USER (support@depanlive.fr), INVOICE_BCC (copie, = SMTP_USER).
 import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2';
+import { Buffer } from 'node:buffer';
+import { buildInvoicePdf, invoiceEmail, type Invoice } from './invoice.ts';
 
 const MERCHANT_NAME = 'Dépanlive';
 
@@ -153,6 +157,85 @@ async function sync(db: SupabaseClient) {
   return report;
 }
 
+/* ---------- Factures (script SQL 14) ---------- */
+
+/** Crée les factures / avoirs dus, fabrique les PDF (bucket `invoices`) et les envoie par e-mail. */
+async function processInvoices(db: SupabaseClient): Promise<{ issued: number; sent: number; failed: number }> {
+  const out = { issued: 0, sent: 0, failed: 0 };
+  const { data, error } = await db.rpc('issue_pending_invoices');
+  if (error) {
+    // Script 14 pas encore exécuté : rien à faire.
+    if (/issue_pending_invoices/.test(error.message)) return out;
+    throw error;
+  }
+  const rows = (data ?? []) as (Invoice & { credit_for: string | null; pdf_path: string | null; emailed_at: string | null })[];
+  if (!rows.length) return out;
+  // Chargées à la demande : une panne ici ne doit jamais bloquer les paiements.
+  const PDFLib = await import('npm:pdf-lib@1.17.1');
+  const user = Deno.env.get('SMTP_USER') ?? 'support@depanlive.fr';
+  const pass = Deno.env.get('SMTP_PASSWORD');
+  // deno-lint-ignore no-explicit-any
+  let transport: any = null;
+  for (const inv of rows) {
+    try {
+      if (inv.kind === 'avoir' && inv.credit_for) {
+        const { data: f } = await db.from('invoices').select('number').eq('id', inv.credit_for).maybeSingle();
+        inv.credit_for_number = f?.number ?? null;
+      }
+      const pdf = await buildInvoicePdf(inv, PDFLib);
+      const path = inv.pdf_path ?? `${inv.issued_at.slice(0, 4)}/${inv.number}.pdf`;
+      if (!inv.pdf_path) {
+        const { error: upErr } = await db.storage.from('invoices').upload(path, pdf, { contentType: 'application/pdf', upsert: true });
+        if (upErr) throw upErr;
+        out.issued++;
+      }
+      if (!inv.emailed_at && inv.client_email && pass) {
+        if (!transport) {
+          const nodemailer = (await import('npm:nodemailer@6.9.16')).default;
+          transport = nodemailer.createTransport({
+            host: Deno.env.get('SMTP_HOST') ?? 'smtp.hostinger.com',
+            port: Number(Deno.env.get('SMTP_PORT') ?? 465),
+            secure: true,
+            auth: { user, pass },
+          });
+        }
+        const mail = invoiceEmail(inv);
+        await transport.sendMail({
+          from: `"Dépanlive" <${user}>`,
+          to: inv.client_email,
+          bcc: Deno.env.get('INVOICE_BCC') ?? user,
+          replyTo: user,
+          subject: mail.subject,
+          html: mail.html,
+          text: mail.text,
+          attachments: [{ filename: `${inv.number}.pdf`, content: Buffer.from(pdf), contentType: 'application/pdf' }],
+        });
+        await db.rpc('mark_invoice_sent', { iid: inv.id, path, sent: true, err: null });
+        out.sent++;
+      } else {
+        // Pas d'adresse ou SMTP non configuré : PDF enregistré, envoi à la prochaine synchronisation.
+        await db.rpc('mark_invoice_sent', { iid: inv.id, path, sent: false, err: null });
+      }
+    } catch (e) {
+      out.failed++;
+      await db.rpc('mark_invoice_sent', { iid: inv.id, path: null, sent: false, err: String((e as Error).message ?? e).slice(0, 500) });
+    }
+  }
+  return out;
+}
+
+/** Synchronisation Stripe puis factures (une erreur de facture n'empêche jamais la synchronisation). */
+async function syncAll(db: SupabaseClient) {
+  const report = await sync(db);
+  let invoices: unknown;
+  try {
+    invoices = await processInvoices(db);
+  } catch (e) {
+    invoices = { error: (e as Error).message };
+  }
+  return { ...report, invoices };
+}
+
 /* ---------- Point d'entrée ---------- */
 
 Deno.serve(async (req) => {
@@ -185,7 +268,7 @@ Deno.serve(async (req) => {
             .eq('stripe_payment_intent_id', obj.payment_intent);
         }
       }
-      await sync(db);
+      await syncAll(db);
       return json(200, { received: true });
     }
 
@@ -196,7 +279,7 @@ Deno.serve(async (req) => {
       return json(400, { error: 'Corps invalide' });
     }
 
-    if (!body.action || body.action === 'sync') return json(200, await sync(db));
+    if (!body.action || body.action === 'sync') return json(200, await syncAll(db));
 
     // Actions de l'app : session obligatoire.
     const user = await currentUser(req, db);

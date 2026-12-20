@@ -342,4 +342,28 @@ expect_eq  "tarif figé : ni le changement de profil ni une modification directe
 as $X "update requests set status='terminee' where id='$P1'; insert into reports(request_id,expert_id,diagnosis) values('$P1','$X','ok')" >/dev/null
 expect_eq  "débit = tarif figé (jamais plus que l'empreinte)" "capture|3500" Q -c "select action||'|'||amount_to_capture from claim_payment_actions() where payment_intent='pi_test_$P1'"
 
+echo "--- Factures (script 14)"
+Q -c "update payments set stripe_state='captured', status='debite', captured_cents=3500 where stripe_payment_intent_id='pi_test_$P1'" >/dev/null
+expect_eq  "débit → une facture à fabriquer" 1 Q -c "select count(*) from issue_pending_invoices() where kind='facture' and payment_id=(select id from payments where stripe_payment_intent_id='pi_test_$P1')"
+expect_eq  "numéros continus de la série F (sans trou)" "t" Q -c "select count(*) = max(right(number,5)::int) from invoices where kind='facture'"
+expect_eq  "montants TTC / HT / TVA 20 %" "3500|2917|583" Q -c "select amount_ttc_cents||'|'||amount_ht_cents||'|'||vat_cents from invoices where kind='facture' and stripe_payment_intent_id='pi_test_$P1'"
+expect_eq  "relancer ne crée pas de seconde facture" 1 Q -c "select count(*) from (select issue_pending_invoices()) x; select count(*) from invoices where kind='facture' and stripe_payment_intent_id='pi_test_$P1'"
+expect_eq  "le client lit sa facture" 1 as $A "select count(*) from invoices where stripe_payment_intent_id='pi_test_$P1'"
+expect_eq  "un autre client ne la voit pas" 0 as $B "select count(*) from invoices"
+expect_err "un client ne peut pas créer de facture" as $A "insert into invoices(number,kind,service_date,client_name,description,amount_ttc_cents,vat_rate,amount_ht_cents,vat_cents) values('X','facture',current_date,'x','x',1,20,1,0)"
+expect_eq  "un client ne peut pas modifier sa facture (0 ligne)" 0 as $A "with u as (update invoices set amount_ttc_cents=1 returning 1) select count(*) from u"
+expect_err "un client ne fabrique pas de factures" as $A "select issue_pending_invoices()"
+I1=$(Q -c "select id from invoices where kind='facture' and stripe_payment_intent_id='pi_test_$P1'")
+expect_ok  "envoi enregistré" Q -c "select mark_invoice_sent('$I1','2026/F-1.pdf',true,null)"
+expect_eq  "facture envoyée : plus rien à faire" 0 Q -c "select count(*) from issue_pending_invoices() where id='$I1'"
+expect_err "un client ne relance pas l'envoi" as $A "select resend_invoice('$I1')"
+expect_ok  "l'admin relance l'envoi" as $X "select resend_invoice('$I1')"
+expect_eq  "…la facture repart" 1 Q -c "select count(*) from issue_pending_invoices() where id='$I1'"
+Q -c "update payments set stripe_state='refunded', status='rembourse' where stripe_payment_intent_id='pi_test_$P1'" >/dev/null
+expect_eq  "remboursement après débit → avoir" "AV-$(date +%Y)-00001|3500" Q -c "select number||'|'||amount_ttc_cents from issue_pending_invoices() where kind='avoir' and stripe_payment_intent_id='pi_test_$P1'"
+expect_eq  "l'avoir pointe vers la facture" 1 Q -c "select count(*) from invoices a where a.kind='avoir' and a.credit_for='$I1'"
+expect_eq  "empreinte libérée sans débit : aucune facture" 0 Q -c "select count(*) from invoices i join payments p on p.id=i.payment_id where p.stripe_state='canceled'"
+expect_ok  "le client supprime son compte" as $A "select delete_my_account()"
+expect_eq  "…ses factures sont conservées (10 ans), sans lien vers le compte" "2|0" Q -c "select count(*)||'|'||count(client_id) from invoices where stripe_payment_intent_id='pi_test_$P1'"
+
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"
