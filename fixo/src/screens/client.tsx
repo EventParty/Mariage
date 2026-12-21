@@ -33,6 +33,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { VideoCall } from '../VideoCall';
 import { AfterCallCard, ReportIssueLink } from './issues';
 import { useCaptures } from '../video/captures';
+import { InvoicesCard } from './invoices';
 
 /** Une demande « vivante » (avant ou pendant la visio) rouvre la salle d'attente ; sinon le compte rendu. */
 export const isLive = (r: Request) => ['payée', 'en attente', 'acceptée', 'en visio'].includes(r.status);
@@ -1254,6 +1255,7 @@ export function C10Report({ requestId }: { requestId: string }) {
         </Card>
       ) : null}
       {captures.length ? <CapturesCard captures={captures} /> : null}
+      <InvoicesCard r={r} />
       {rep ? (
         <Btn label={pdfBusy ? 'Préparation du PDF…' : 'Télécharger en PDF'} variant="secondary" disabled={pdfBusy} onPress={downloadPdf} />
       ) : null}

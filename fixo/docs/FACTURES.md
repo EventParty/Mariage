@@ -37,6 +37,11 @@ Réglages facultatifs, avec leur valeur par défaut :
 - `SMTP_USER` : `support@depanlive.fr`
 - `INVOICE_BCC` : copie cachée, par défaut `SMTP_USER`. Par exemple, l'adresse de votre comptable.
 
+## Dans l'app
+
+Écran du compte rendu (C10) : carte « Ma facture » (et l'avoir éventuel). Un appui ouvre le PDF ;
+le client peut l'enregistrer, le partager ou l'imprimer depuis le navigateur intégré.
+
 ## Suivi
 
 Dans le SQL Editor :

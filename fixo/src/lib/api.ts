@@ -201,6 +201,33 @@ export async function signedPhotoUrl(path: string): Promise<string | undefined> 
   return data?.signedUrl;
 }
 
+/** Facture ou avoir d'une demande (script SQL 14), lisible par le client de la demande et l'admin. */
+export type InvoiceLink = { id: string; number: string; kind: 'facture' | 'avoir'; amountTtcCents: number; issuedAt: string; pdfPath: string | null };
+
+export async function fetchInvoices(requestId: string): Promise<InvoiceLink[]> {
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('id, number, kind, amount_ttc_cents, issued_at, pdf_path')
+    .eq('request_id', requestId)
+    .order('issued_at', { ascending: true });
+  if (error || !data) return []; // script 14 absent ou réseau : pas de carte
+  return data.map((i) => ({
+    id: i.id,
+    number: i.number,
+    kind: i.kind,
+    amountTtcCents: i.amount_ttc_cents,
+    issuedAt: i.issued_at,
+    pdfPath: i.pdf_path,
+  }));
+}
+
+/** Lien temporaire (10 min) vers le PDF d'une facture (bucket privé invoices). */
+export async function invoicePdfUrl(path: string): Promise<string> {
+  const { data, error } = await supabase.storage.from('invoices').createSignedUrl(path, 600);
+  if (error || !data?.signedUrl) throw new Error('Facture indisponible pour le moment, réessayez dans un instant.');
+  return data.signedUrl;
+}
+
 /** Captures enregistrées d'une demande (fichiers « capture-<horodatage>.jpg »), avec liens temporaires. */
 export async function fetchCaptures(clientId: string, requestId: string) {
   const folder = `${clientId}/${requestId}`;
