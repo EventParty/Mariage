@@ -49,6 +49,7 @@ Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer 
 | 12 | `20261216000000_rename.sql` | Nouveau nom Dépanlive : titre de la notification « X vous attend ». | facultatif |
 | 13 | `20261219000000_stripe.sql` | Vrai paiement Stripe (empreinte, débit après la visio, remboursements). Guide : `docs/PAIEMENT.md`. | oui |
 | 14 | `20261220000000_invoices.sql` | Factures et avoirs automatiques envoyés par e-mail. Guide : `docs/FACTURES.md`. | oui |
+| 15 | `20261221000000_invoices_claim.sql` | Une facture n'est envoyée qu'une fois (deux synchronisations simultanées). | oui |
 
 ### 3b. Réglages d'authentification
 

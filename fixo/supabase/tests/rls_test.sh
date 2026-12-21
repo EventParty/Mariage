@@ -345,6 +345,8 @@ expect_eq  "débit = tarif figé (jamais plus que l'empreinte)" "capture|3500" Q
 echo "--- Factures (script 14)"
 Q -c "update payments set stripe_state='captured', status='debite', captured_cents=3500 where stripe_payment_intent_id='pi_test_$P1'" >/dev/null
 expect_eq  "débit → une facture à fabriquer" 1 Q -c "select count(*) from issue_pending_invoices() where kind='facture' and payment_id=(select id from payments where stripe_payment_intent_id='pi_test_$P1')"
+expect_eq  "appel simultané : la facture réservée n'est pas renvoyée (script 15)" 0 Q -c "select count(*) from issue_pending_invoices() where stripe_payment_intent_id='pi_test_$P1'"
+expect_eq  "réservation expirée : elle revient (nouvel essai)" 1 Q -c "update invoices set claimed_until=now()-interval '1 second' where stripe_payment_intent_id='pi_test_$P1'; select count(*) from issue_pending_invoices() where stripe_payment_intent_id='pi_test_$P1'"
 expect_eq  "numéros continus de la série F (sans trou)" "t" Q -c "select count(*) = max(right(number,5)::int) from invoices where kind='facture'"
 expect_eq  "montants TTC / HT / TVA 20 %" "3500|2917|583" Q -c "select amount_ttc_cents||'|'||amount_ht_cents||'|'||vat_cents from invoices where kind='facture' and stripe_payment_intent_id='pi_test_$P1'"
 expect_eq  "relancer ne crée pas de seconde facture" 1 Q -c "select count(*) from (select issue_pending_invoices()) x; select count(*) from invoices where kind='facture' and stripe_payment_intent_id='pi_test_$P1'"

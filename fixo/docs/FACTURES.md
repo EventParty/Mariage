@@ -20,9 +20,9 @@ même si le client supprime son compte.
 
 ## Mise en place
 
-1. Script SQL 14 : `supabase/migrations/20261220000000_invoices.sql`. **Déjà appliqué le 20 déc. 2026.**
+1. Scripts SQL 14 (`20261220000000_invoices.sql`) et 15 (`20261221000000_invoices_claim.sql`, une facture n'est envoyée qu'une fois). **Appliqués le 20 et le 21 déc. 2026.**
 2. Fonction `stripe` avec `index.ts` et `invoice.ts`. **Déjà déployée le 20 déc. 2026.**
-3. **Mot de passe de la boîte d'envoi.** C'est la seule étape qui reste, à faire par Alex :
+3. **Mot de passe de la boîte d'envoi** (fait le 20 déc. 2026, première facture reçue le 21 déc.) :
    - Ouvrez Supabase, puis **Edge Functions**, puis **Secrets**, puis **Add new secret**.
    - Name : `SMTP_PASSWORD`.
    - Value : le mot de passe de la boîte `support@depanlive.fr`. Pour le changer : hPanel, puis E-mails, puis Changer le mot de passe.

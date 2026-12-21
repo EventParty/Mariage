@@ -33,6 +33,7 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
 13. **Lancer le 12ᵉ script** (facultatif) : `migrations/20261216000000_rename.sql` (nouveau nom Dépanlive : titre de la notification « X vous attend » = « Votre visio est prête »).
 14. **Lancer le 13ᵉ script** : `migrations/20261219000000_stripe.sql` (vrai paiement Stripe : empreinte, débit après la visio, remboursements ; le paiement simulé devient réservé à l'administrateur). Activer d'abord **pg_cron** et **pg_net** (Database > Extensions). Ensuite, créer la fonction `stripe` (`docs/supabase-a-coller/fonction-stripe.ts`, « Verify JWT » désactivé). Guide complet : `docs/PAIEMENT.md`.
 15. **Lancer le 14ᵉ script** : `migrations/20261220000000_invoices.sql` (factures et avoirs automatiques après le débit ou le remboursement, PDF dans le bucket privé `invoices`, envoi par e-mail depuis la fonction `stripe`, secret `SMTP_PASSWORD`). Guide : `docs/FACTURES.md`.
+   Puis le **15ᵉ script** : `migrations/20261221000000_invoices_claim.sql` (une facture n'est envoyée qu'une fois, même si deux synchronisations tournent en même temps).
 16. **Créer le compte expert** (pour un nouvel artisan, préférer la candidature dans l'app : Profil, « Vous êtes artisan ? », puis validation par l'administrateur)
    - Dans **Authentication**, puis **Users**, clique sur **Add user**.
    - Saisis l'e-mail d'Alex et un mot de passe, et coche « Auto Confirm User ».
