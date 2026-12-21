@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vidéo TikTok · disjoncteur</title>
+<!-- Vidéo verticale 1080 × 1920, 30 s. Rendue image par image par render.cjs (window.render(t)).
+     Ouvrir ce fichier dans un navigateur avec ?play pour la regarder en direct. -->
+<style>
+@font-face{font-family:J;src:url(../../../site/fonts/jakarta-400.ttf);font-weight:400}
+@font-face{font-family:J;src:url(../../../site/fonts/jakarta-700.ttf);font-weight:700}
+@font-face{font-family:J;src:url(../../../site/fonts/jakarta-800.ttf);font-weight:800}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#0B1220}
+body{font-family:J,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.scene{position:absolute;inset:0;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:200px 110px 420px}
+.big{font-weight:800;font-size:112px;line-height:1.02;letter-spacing:-.03em;text-align:center}
+.mid{font-weight:800;font-size:76px;line-height:1.08;letter-spacing:-.02em;text-align:center}
+.small{font-weight:700;font-size:46px;line-height:1.25;text-align:center;color:#CBD5E1}
+.num{width:150px;height:150px;border-radius:44px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:96px;margin-bottom:46px}
+.word b{color:#3B82F6}.word i{color:#F97316;font-style:normal}
+.bar{position:absolute;left:110px;right:110px;top:150px;height:10px;border-radius:5px;background:rgba(255,255,255,.12)}
+.bar>div{height:100%;border-radius:5px;background:linear-gradient(90deg,#0A5BFF,#F97316)}
+.brand{position:absolute;top:186px;left:0;right:0;text-align:center;font-weight:800;font-size:44px;opacity:.9}
+/* tableau électrique */
+.panel{width:760px;border-radius:40px;background:#E5E9F0;padding:48px 44px;box-shadow:0 40px 100px rgba(0,0,0,.5)}
+.rail{display:flex;gap:22px;justify-content:center}
+.brk{width:120px;height:250px;border-radius:18px;background:#fff;border:4px solid #CBD5E1;position:relative}
+.brk .slot{position:absolute;left:34px;right:34px;top:50px;bottom:50px;border-radius:14px;background:#334155}
+.brk .lev{position:absolute;left:28px;right:28px;height:70px;border-radius:12px;background:#0A5BFF;transition:none}
+.brk .lbl{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#64748B;font-weight:800;font-size:22px}
+.brk.diff{width:200px}.brk.diff .lev{background:#F97316}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.clac{position:absolute;font-weight:800;font-size:150px;color:#FDE047;letter-spacing:-.04em;transform:rotate(-8deg);opacity:0}
+/* appareils */
+.apps{display:flex;gap:30px;margin-top:60px}
+.app{width:200px;height:200px;border-radius:44px;background:#1E293B;border:4px solid #334155;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:28px;color:#94A3B8}
+.app svg{width:86px;height:86px}
+.app.on{background:#052E1B;border-color:#22C55E;color:#BBF7D0}
+.app.bad{background:#450A0A;border-color:#EF4444;color:#FECACA}
+.danger{width:860px;border-radius:48px;background:#FFF7ED;color:#7C2D12;padding:60px 56px;text-align:center}
+.danger .ic{width:150px;height:150px;border-radius:44px;background:#EF4444;margin:0 auto 34px;display:flex;align-items:center;justify-content:center}
+.pill{display:inline-block;margin-top:40px;padding:22px 44px;border-radius:999px;background:#EF4444;color:#fff;font-weight:800;font-size:58px}
+/* téléphone */
+.phone{width:560px;height:1060px;border-radius:80px;background:#0F172A;border:14px solid #1E293B;position:relative;overflow:hidden;box-shadow:0 50px 120px rgba(10,91,255,.35)}
+.phone .cam{position:absolute;inset:0;background:radial-gradient(500px 380px at 50% 40%,#475569,#1E293B)}
+.phone .mini{position:absolute;right:28px;top:60px;width:150px;height:210px;border-radius:28px;background:linear-gradient(160deg,#FDBA74,#EA580C);border:4px solid #fff;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.phone .mini div{width:90px;height:90px;border-radius:50%;background:#FFEDD5;margin-bottom:-20px}
+.phone .ui{position:absolute;bottom:40px;left:0;right:0;display:flex;justify-content:center;gap:26px}
+.phone .ui span{width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.18)}
+.phone .ui span.end{background:#EF4444}
+.tag{position:absolute;left:28px;top:60px;padding:12px 20px;border-radius:999px;background:rgba(0,0,0,.45);font-weight:700;font-size:26px}
+.cta{margin-top:56px;padding:30px 60px;border-radius:999px;background:#0A5BFF;font-weight:800;font-size:56px;box-shadow:0 20px 50px rgba(10,91,255,.5)}
+</style>
+</head>
+<body>
+<div class="bar"><div id="prog"></div></div>
+
+<!-- 1. Accroche : clac + noir -->
+<section class="scene" id="s1" style="background:#0B1220">
+  <div class="panel" id="p1"><div class="rail">
+    <div class="brk"><div class="slot"></div><div class="lev" style="top:60px"></div><div class="lbl">16A</div></div>
+    <div class="brk"><div class="slot"></div><div class="lev" id="lev1" style="top:60px"></div><div class="lbl">20A</div></div>
+    <div class="brk"><div class="slot"></div><div class="lev" style="top:60px"></div><div class="lbl">10A</div></div>
+    <div class="brk"><div class="slot"></div><div class="lev" style="top:60px"></div><div class="lbl">32A</div></div>
+  </div></div>
+  <div class="clac" id="clac1" style="top:520px;right:90px">CLAC</div>
+  <div class="big" id="t1" style="position:absolute;top:1180px;left:80px;right:80px;opacity:0">Ça saute<br>encore&nbsp;?!</div>
+  <div id="dark1" style="position:absolute;inset:0;background:#000;opacity:0"></div>
+  <div class="big" id="t1b" style="position:absolute;top:820px;left:80px;right:80px;opacity:0">Ça saute<br>encore&nbsp;?!</div>
+</section>
+
+<!-- 2. Titre -->
+<section class="scene" id="s2" style="background:linear-gradient(170deg,#0A5BFF,#1D4ED8 55%,#0B1220)">
+  <div class="small" style="color:#BFDBFE;margin-bottom:34px">Conseil d’électricien</div>
+  <div class="big">Ton disjoncteur saute&nbsp;?</div>
+  <div class="mid" style="margin-top:56px;color:#FDBA74">3 gestes avant d’appeler un électricien</div>
+</section>
+
+<!-- 3. Danger -->
+<section class="scene" id="s3" style="background:#0B1220">
+  <div class="danger">
+    <div class="ic"><svg width="90" height="90" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19z"/><path d="M12 9.5v4.5M12 17h.01"/></svg></div>
+    <div class="mid" style="color:#7C2D12">Odeur de brûlé, fumée, prise noircie&nbsp;?</div>
+    <div class="small" style="color:#9A3412;margin-top:30px">Tu ne touches à rien,<br>tu ne réarmes pas.</div>
+    <div class="pill">18 ou 112</div>
+  </div>
+</section>
+
+<!-- 4. Débrancher -->
+<section class="scene" id="s4" style="background:#0B1220">
+  <div class="num" style="background:#0A5BFF">1</div>
+  <div class="big">Débranche tout</div>
+  <div class="small" style="margin-top:30px">sur ce circuit : prises, multiprises, gros appareils</div>
+  <svg id="plug" width="520" height="360" viewBox="0 0 260 180" style="margin-top:70px">
+    <rect x="150" y="40" width="96" height="100" rx="20" fill="#E2E8F0"/>
+    <circle cx="183" cy="90" r="7" fill="#334155"/><circle cx="213" cy="90" r="7" fill="#334155"/>
+    <g id="plugg">
+      <rect x="40" y="62" width="70" height="56" rx="14" fill="#F97316"/>
+      <rect x="110" y="78" width="26" height="8" rx="3" fill="#94A3B8"/><rect x="110" y="94" width="26" height="8" rx="3" fill="#94A3B8"/>
+      <path d="M40 90 C10 90 10 150 -40 150" stroke="#F97316" stroke-width="10" fill="none"/>
+    </g>
+  </svg>
+</section>
+
+<!-- 5. Réarmer -->
+<section class="scene" id="s5" style="background:#0B1220">
+  <div class="num" style="background:#0A5BFF">2</div>
+  <div class="big">Réarme <span style="color:#F97316">UNE</span> seule fois</div>
+  <div class="panel" style="width:420px;margin-top:70px;padding:40px"><div class="rail">
+    <div class="brk" style="width:170px;height:330px"><div class="slot" style="left:48px;right:48px;top:60px;bottom:60px"></div><div class="lev" id="lev5" style="left:40px;right:40px;height:90px"></div><div class="lbl">20A</div></div>
+  </div></div>
+  <div class="small" style="margin-top:40px">On remonte franchement la manette.</div>
+</section>
+
+<!-- 6. Rebrancher un par un -->
+<section class="scene" id="s6" style="background:#0B1220">
+  <div class="num" style="background:#0A5BFF">3</div>
+  <div class="big">Rebranche un par un</div>
+  <div class="apps">
+    <div class="app" id="a1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z"/></svg>Lampe</div>
+    <div class="app" id="a2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Télé</div>
+    <div class="app" id="a3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><circle cx="12" cy="13.5" r="4.5"/><path d="M8 6h.01M11 6h.01"/></svg>Lave-linge</div>
+  </div>
+  <div class="clac" id="clac6" style="top:1130px;right:110px;font-size:120px">CLAC</div>
+  <div class="mid" id="t6" style="margin-top:70px;color:#FCA5A5;opacity:0">Coupable trouvé&nbsp;!</div>
+  <div class="small" id="t6b" style="margin-top:18px;opacity:0">Tu le laisses débranché et tu le fais vérifier.</div>
+</section>
+
+<!-- 7. Stop -->
+<section class="scene" id="s7" style="background:#450A0A">
+  <div class="big" style="font-size:96px">Ça saute même tout débranché&nbsp;?</div>
+  <div style="margin-top:70px;width:300px;height:300px;border-radius:50%;background:#EF4444;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:92px;border:16px solid #fff" id="stop">STOP</div>
+  <div class="mid" style="margin-top:70px;font-size:64px">Tu n’insistes pas&nbsp;:<br>c’est l’installation.</div>
+</section>
+
+<!-- 8. Dépanlive -->
+<section class="scene" id="s8" style="background:radial-gradient(900px 700px at 50% 30%,#1D4ED8,#0B1220 70%);padding-top:250px">
+  <div class="mid" style="font-size:66px">Pas sûr de toi&nbsp;?</div>
+  <div class="small" style="margin-top:18px;color:#DBEAFE">Un électricien vérifié te guide en visio</div>
+  <div class="phone" style="margin-top:50px;transform:scale(.78);margin-bottom:-120px;margin-top:-30px">
+    <div class="cam"></div>
+    <div class="panel" style="position:absolute;left:60px;right:60px;top:280px;width:auto;padding:30px 24px;border-radius:26px"><div class="rail" style="gap:12px">
+      <div class="brk" style="width:80px;height:170px"><div class="slot" style="left:22px;right:22px;top:34px;bottom:34px"></div><div class="lev" style="left:18px;right:18px;height:46px;top:42px"></div></div>
+      <div class="brk" style="width:80px;height:170px"><div class="slot" style="left:22px;right:22px;top:34px;bottom:34px"></div><div class="lev" style="left:18px;right:18px;height:46px;top:82px"></div></div>
+      <div class="brk" style="width:80px;height:170px"><div class="slot" style="left:22px;right:22px;top:34px;bottom:34px"></div><div class="lev" style="left:18px;right:18px;height:46px;top:42px"></div></div>
+    </div></div>
+    <svg id="ann" viewBox="0 0 560 1060" style="position:absolute;inset:0"><circle cx="280" cy="380" r="78" fill="none" stroke="#F97316" stroke-width="10" stroke-dasharray="500" id="annc"/></svg>
+    <div class="tag">● Alex · électricien</div>
+    <div class="mini"><div></div></div>
+    <div class="ui"><span></span><span></span><span class="end"></span></div>
+  </div>
+  <div class="word" style="font-weight:800;font-size:110px;letter-spacing:-.03em"><b>dépan</b><i>live</i></div>
+  <div class="small" style="margin-top:10px;color:#fff">Bientôt sur iPhone et Android<br><span style="color:#FDBA74">depanlive.fr</span></div>
+</section>
+
+<div class="flash" id="flash"></div>
+
+<script>
+const D = 30;
+const S = [['s1',0,2.6],['s2',2.6,5.6],['s3',5.6,9.2],['s4',9.2,13],['s5',13,16.8],['s6',16.8,22.2],['s7',22.2,25.8],['s8',25.8,30]];
+const $ = (id) => document.getElementById(id);
+const cl = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => 1 - Math.pow(1 - cl(x), 3);
+const back = (x) => { x = cl(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+function pop(el, t, at, dur = .35) { const k = back((t - at) / dur); el.style.opacity = cl((t - at) / .15); el.style.transform = `scale(${.6 + .4 * k})`; }
+function clac(el, t, at) { const k = (t - at) / .5; el.style.opacity = k < 0 || k > 1 ? 0 : 1 - k * k; el.style.transform = `rotate(-8deg) scale(${.7 + .5 * ease(k * 2)})`; }
+
+window.render = (t) => {
+  $('prog').style.width = (100 * t / D) + '%';
+  for (const [id, a, b] of S) {
+    const el = $(id), fin = cl((t - a) / .18), fout = id === 's1' || id === 's8' ? 1 : cl((b - t) / .18);
+    el.style.opacity = t >= a - .001 && t < b + .18 ? Math.min(fin, fout) * (id === 's1' ? 1 : 1) : 0;
+    if (id === 's1') el.style.opacity = t < b + .18 ? cl((b + .18 - t) / .18) : 0;
+    const local = t - a;
+    // entrée douce du contenu
+    if (id !== 's1') el.style.transform = `translateY(${(1 - ease(local / .45)) * 60}px)`;
+  }
+  // 1 : manette qui tombe à 0,6 s, flash, noir à 1,1 s
+  $('lev1').style.top = (60 + 130 * ease((t - .6) / .08)) + 'px';
+  $('lev1').style.background = t > .6 ? '#EF4444' : '#0A5BFF';
+  clac($('clac1'), t, .6);
+  $('flash').style.opacity = t > .6 && t < .75 ? .55 * (1 - (t - .6) / .15) : (t > 19.1 && t < 19.25 ? .4 * (1 - (t - 19.1) / .15) : 0);
+  $('dark1').style.opacity = cl((t - 1.05) / .12);
+  $('t1b').style.opacity = cl((t - 1.25) / .2);
+  $('t1b').style.transform = `scale(${.85 + .15 * back((t - 1.25) / .35)})`;
+  // 4 : la fiche sort de la prise
+  $('plugg').setAttribute('transform', `translate(${-70 * ease((t - 10.4) / .6)} 0)`);
+  // 5 : la manette remonte
+  $('lev5').style.top = (60 + 170 * (1 - ease((t - 14.4) / .25))) + 'px';
+  $('lev5').style.background = t > 14.5 ? '#22C55E' : '#EF4444';
+  // 6 : appareils un par un, le lave-linge fait sauter
+  [['a1', 17.6], ['a2', 18.3], ['a3', 19.1]].forEach(([id, at]) => {
+    const el = $(id); el.className = 'app' + (t >= at ? (id === 'a3' ? ' bad' : ' on') : '');
+    if (t >= at) el.style.transform = `scale(${1 + .12 * Math.sin(Math.PI * cl((t - at) / .25))})`; else el.style.transform = '';
+  });
+  if (t >= 19.1) { $('a1').className = 'app'; $('a2').className = 'app'; }
+  clac($('clac6'), t, 19.1);
+  $('t6').style.opacity = cl((t - 19.6) / .25); $('t6b').style.opacity = cl((t - 20.1) / .25);
+  // 7 : panneau stop
+  pop($('stop'), t, 23.0, .4);
+  // 8 : cercle d'annotation dessiné sur le disjoncteur descendu
+  $('annc').style.strokeDashoffset = 500 * (1 - ease((t - 27.0) / .7));
+};
+
+if (location.search.includes('play')) { const t0 = performance.now(); const loop = () => { render(((performance.now() - t0) / 1000) % D); requestAnimationFrame(loop); }; loop(); }
+else render(0);
+</script>
+</body>
+</html>
