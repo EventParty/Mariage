@@ -365,7 +365,32 @@ Q -c "update payments set stripe_state='refunded', status='rembourse' where stri
 expect_eq  "remboursement après débit → avoir" "AV-$(date +%Y)-00001|3500" Q -c "select number||'|'||amount_ttc_cents from issue_pending_invoices() where kind='avoir' and stripe_payment_intent_id='pi_test_$P1'"
 expect_eq  "l'avoir pointe vers la facture" 1 Q -c "select count(*) from invoices a where a.kind='avoir' and a.credit_for='$I1'"
 expect_eq  "empreinte libérée sans débit : aucune facture" 0 Q -c "select count(*) from invoices i join payments p on p.id=i.payment_id where p.stripe_state='canceled'"
+
+echo "--- Facturation des intervenants et relevé (script 16)"
+M=$(date +%Y-%m-01)
+expect_eq  "la facture porte l'intervenant" "$X" Q -c "select expert_id from invoices where id='$I1'"
+expect_eq  "l'avoir aussi" "$X" Q -c "select expert_id from invoices where kind='avoir' and credit_for='$I1'"
+expect_err "un client n'enregistre pas d'infos de facturation" as $A "select save_billing_info('x','1 rue A','franchise',null,null)"
+expect_err "numéro de TVA à la clé fausse refusé" as $X "select save_billing_info('EVENT PARTY','1 rue A, 44000 Nantes','assujetti','FR00934415621','2026-12')"
+expect_err "assujetti sans numéro refusé" as $X "select save_billing_info('EVENT PARTY','1 rue A, 44000 Nantes','assujetti',null,'2026-12')"
+expect_err "adresse obligatoire" as $X "select save_billing_info('EVENT PARTY','  ','franchise',null,'2026-12')"
+expect_ok  "l'intervenant enregistre ses infos et accepte le mandat" as $X "select save_billing_info('EVENT PARTY','1 rue A, 44000 Nantes','assujetti','fr 31 934415621','2026-12')"
+expect_eq  "numéro normalisé, mandat horodaté par le serveur" "FR31934415621|2026-12|true" Q -c "select vat_number||'|'||mandate_version||'|'||(mandate_accepted_at is not null) from provider_billing where expert_id='$X'"
+T0=$(Q -c "select mandate_accepted_at from provider_billing where expert_id='$X'")
+as $X "select save_billing_info('EVENT PARTY','2 rue B, 44000 Nantes','assujetti','FR31934415621',null)" >/dev/null
+expect_eq  "modifier l'adresse garde l'acceptation du mandat" "$T0|2 rue B, 44000 Nantes" Q -c "select mandate_accepted_at||'|'||address from provider_billing where expert_id='$X'"
+expect_eq  "un client ne lit pas les infos de facturation" 0 as $A "select count(*) from provider_billing"
+expect_eq  "l'intervenant lit les siennes" 1 as $X "select count(*) from provider_billing"
+expect_eq  "écriture directe sans effet (0 ligne)" 0 as $X "with u as (update provider_billing set vat_status='franchise' returning 1) select count(*) from u"
+expect_eq  "relevé : facture + avoir du mois" "2" as $X "select count(*) from my_statement('$M') where number like '%-$(date +%Y)-%' and invoice_id in ('$I1',(select id from invoices where credit_for='$I1'))"
+expect_eq  "ligne facture assujetti : TTC|HT|TVA|commission HT|TVA commission|net" "3500|2917|583|420|84|2996" as $X "select amount_ttc_cents||'|'||amount_ht_cents||'|'||vat_cents||'|'||commission_ht_cents||'|'||commission_vat_cents||'|'||net_cents from my_statement('$M') where invoice_id='$I1'"
+expect_eq  "l'avoir est négatif" "-3500|-2996" as $X "select amount_ttc_cents||'|'||net_cents from my_statement('$M') where kind='avoir' and invoice_id=(select id from invoices where credit_for='$I1')"
+expect_eq  "mois sans activité : relevé vide" 0 as $X "select count(*) from my_statement('2020-01-01')"
+expect_err "un client n'a pas de relevé" as $A "select * from my_statement('$M')"
+as $X "select save_billing_info(null,'2 rue B, 44000 Nantes','franchise','FR31934415621',null)" >/dev/null
+expect_eq  "franchise en base : pas de TVA, numéro effacé" "3500|0|" as $X "select amount_ht_cents||'|'||vat_cents||'|'||coalesce((select vat_number from provider_billing),'') from my_statement('$M') where invoice_id='$I1'"
 expect_ok  "le client supprime son compte" as $A "select delete_my_account()"
 expect_eq  "…ses factures sont conservées (10 ans), sans lien vers le compte" "2|0" Q -c "select count(*)||'|'||count(client_id) from invoices where stripe_payment_intent_id='pi_test_$P1'"
+expect_eq  "…et restent dans le relevé de l'intervenant" 1 as $X "select count(*) from my_statement('$M') where invoice_id='$I1'"
 
 echo; echo "RÉSULTAT : $pass réussis, $fail échoués"

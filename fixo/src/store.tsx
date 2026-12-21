@@ -37,6 +37,10 @@ export type Route =
   | { name: 'REPORT_ISSUE'; requestId: string }
   /** Administrateur : signalements des clients. */
   | { name: 'ADMIN_ISSUES' }
+  /** Intervenant : informations de facturation + mandat (script SQL 16). */
+  | { name: 'BILLING' }
+  /** Intervenant : relevé mensuel. */
+  | { name: 'STATEMENT' }
   | { name: 'NEW_PASSWORD' }
   | { name: 'SIGN'; requestId: string }
   | { name: 'E1' }

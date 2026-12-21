@@ -42,6 +42,19 @@ Réglages facultatifs, avec leur valeur par défaut :
 Écran du compte rendu (C10) : carte « Ma facture » (et l'avoir éventuel). Un appui ouvre le PDF ;
 le client peut l'enregistrer, le partager ou l'imprimer depuis le navigateur intégré.
 
+## Côté intervenants (script 16, appliqué le 21 déc. 2026)
+
+- **Mon profil › Facturation › Mes informations de facturation** (artisans) : raison sociale, adresse, statut TVA
+  (franchise en base / assujetti + numéro de TVA vérifié par sa clé), acceptation du **mandat de facturation**
+  (texte et version dans `src/legal.ts`, `BILLING_MANDATE` / `BILLING_MANDATE_VERSION` ; date d'acceptation posée par le serveur ;
+  changer la version = nouvelle acceptation demandée). Table `provider_billing`, jamais lisible par les clients.
+- **Mes relevés mensuels** (tous les intervenants) : factures et avoirs du mois (heure de Paris), TTC, HT / TVA selon le
+  statut TVA, commission Dépanlive **provisoire 12 %** (`platform_commission_bps()`, 1200) + TVA 20 %, net. Export CSV
+  (Excel : `;`, virgule décimale). Calculé à la volée par `my_statement(mois)` : rien n'est stocké.
+- `invoices.expert_id` : l'intervenant de chaque facture, gardé même si le client supprime son compte.
+- **Pas encore fait** (en attente de la réponse du comptable) : factures émises au nom de l'artisan sous mandat,
+  facture de commission à l'artisan, reversement Stripe Connect. Les factures restent émises par EVENT PARTY.
+
 ## Suivi
 
 Dans le SQL Editor :

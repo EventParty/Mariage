@@ -32,6 +32,7 @@ import { LegalScreen } from './src/screens/legal';
 import { ProContactScreen, ProScreen } from './src/screens/pro';
 import { AdminVerifScreen, ProApplyScreen } from './src/screens/verification';
 import { AdminIssuesScreen, ReportIssueScreen } from './src/screens/issues';
+import { BillingInfoScreen, StatementScreen } from './src/screens/billing';
 import { Logo } from './src/ui';
 import { listenNotificationTaps, scheduleExpertReady } from './src/notify';
 import { TabBar, isTabRoot } from './src/TabBar';
@@ -171,6 +172,8 @@ function Router() {
           case 'ADMIN_VERIF': return <AdminVerifScreen />;
           case 'REPORT_ISSUE': return <ReportIssueScreen requestId={route.requestId} />;
           case 'ADMIN_ISSUES': return <AdminIssuesScreen />;
+          case 'BILLING': return <BillingInfoScreen />;
+          case 'STATEMENT': return <StatementScreen />;
           case 'NEW_PASSWORD': return <NewPasswordScreen onDone={() => reset({ name: role === 'expert' ? 'E0' : 'C1' })} />;
           case 'E1': return <E1Queue />;
           case 'E2': return <E2Detail requestId={route.requestId} />;

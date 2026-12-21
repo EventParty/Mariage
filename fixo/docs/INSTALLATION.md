@@ -50,6 +50,7 @@ Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer 
 | 13 | `20261219000000_stripe.sql` | Vrai paiement Stripe (empreinte, débit après la visio, remboursements). Guide : `docs/PAIEMENT.md`. | oui |
 | 14 | `20261220000000_invoices.sql` | Factures et avoirs automatiques envoyés par e-mail. Guide : `docs/FACTURES.md`. | oui |
 | 15 | `20261221000000_invoices_claim.sql` | Une facture n'est envoyée qu'une fois (deux synchronisations simultanées). | oui |
+| 16 | `20261222000000_provider_billing.sql` | Facturation des intervenants (statut TVA, adresse, mandat) et relevé mensuel. | oui |
 
 ### 3b. Réglages d'authentification
 

@@ -228,6 +228,90 @@ export async function invoicePdfUrl(path: string): Promise<string> {
   return data.signedUrl;
 }
 
+/** Informations de facturation de l'intervenant connecté (script SQL 16). null : rien d'enregistré. */
+export type BillingInfo = {
+  legalName: string;
+  address: string;
+  vatStatus: 'franchise' | 'assujetti' | null;
+  vatNumber: string;
+  mandateVersion: string | null;
+  mandateAcceptedAt: string | null;
+};
+
+export async function fetchBillingInfo(): Promise<BillingInfo | null> {
+  const uid = (await supabase.auth.getUser()).data.user?.id;
+  if (!uid) return null;
+  const { data, error } = await supabase.from('provider_billing').select('*').eq('expert_id', uid).maybeSingle();
+  if (error) throw new Error('Informations de facturation indisponibles pour le moment.');
+  if (!data) return null;
+  return {
+    legalName: data.legal_name ?? '',
+    address: data.address ?? '',
+    vatStatus: data.vat_status,
+    vatNumber: data.vat_number ?? '',
+    mandateVersion: data.mandate_version,
+    mandateAcceptedAt: data.mandate_accepted_at,
+  };
+}
+
+/** Enregistre les informations ; mandateVersion non nul = acceptation (horodatée par le serveur). */
+export async function saveBillingInfo(b: { legalName: string; address: string; vatStatus: 'franchise' | 'assujetti'; vatNumber: string; mandateVersion: string | null }) {
+  const { error } = await supabase.rpc('save_billing_info', {
+    p_legal_name: b.legalName,
+    p_address: b.address,
+    p_vat_status: b.vatStatus,
+    p_vat_number: b.vatNumber,
+    p_mandate_version: b.mandateVersion,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Numéro de TVA intracommunautaire français : FR + clé (2 chiffres) + SIREN, clé = (12 + 3 × (SIREN mod 97)) mod 97. */
+export function isValidFrVat(v: string) {
+  const n = v.replace(/\s/g, '').toUpperCase();
+  const m = /^FR(\d{2})(\d{9})$/.exec(n);
+  if (!m) return false;
+  return Number(m[1]) === (12 + 3 * (Number(m[2]) % 97)) % 97;
+}
+
+/** Ligne du relevé mensuel (montants en centimes, avoirs négatifs). */
+export type StatementLine = {
+  id: string;
+  issuedAt: string;
+  number: string;
+  kind: 'facture' | 'avoir';
+  description: string;
+  clientName: string;
+  ttc: number;
+  ht: number;
+  vat: number;
+  commissionHt: number;
+  commissionVat: number;
+  net: number;
+  vatStatus: 'franchise' | 'assujetti' | 'inconnu';
+};
+
+/** Relevé du mois (month = « AAAA-MM »), recalculé par la base à chaque appel. */
+export async function fetchStatement(month: string): Promise<StatementLine[]> {
+  const { data, error } = await supabase.rpc('my_statement', { p_month: `${month}-01` });
+  if (error) throw new Error('Relevé indisponible pour le moment, réessayez dans un instant.');
+  return ((data ?? []) as Record<string, any>[]).map((l) => ({
+    id: l.invoice_id,
+    issuedAt: l.issued_at,
+    number: l.number,
+    kind: l.kind,
+    description: l.description,
+    clientName: l.client_name,
+    ttc: l.amount_ttc_cents,
+    ht: l.amount_ht_cents,
+    vat: l.vat_cents,
+    commissionHt: l.commission_ht_cents,
+    commissionVat: l.commission_vat_cents,
+    net: l.net_cents,
+    vatStatus: l.vat_status,
+  }));
+}
+
 /** Captures enregistrées d'une demande (fichiers « capture-<horodatage>.jpg »), avec liens temporaires. */
 export async function fetchCaptures(clientId: string, requestId: string) {
   const folder = `${clientId}/${requestId}`;

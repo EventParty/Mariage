@@ -40,6 +40,21 @@ export const RETENTION = {
   accountingYears: 10,
 };
 
+/**
+ * Mandat de facturation (art. 289 I-2 du CGI, BOI-TVA-DECLA-30-20-10-10) : l'intervenant autorise
+ * EVENT PARTY à émettre en son nom et pour son compte les factures de ses visios. BROUILLON à faire
+ * valider par le comptable (Indy) avant usage réel ; changer BILLING_MANDATE_VERSION à chaque
+ * modification (nouvelle acceptation demandée). Tant qu'il n'est pas validé, les factures restent émises par EVENT PARTY.
+ */
+export const BILLING_MANDATE_VERSION = '2026-12-21';
+export const BILLING_MANDATE: string[] = [
+  `Je donne mandat à ${COMPANY.legalName} (${COMPANY.brand}), ${COMPANY.address}, d’établir et d’envoyer en mon nom et pour mon compte les factures des visios que je réalise pour les clients de ${COMPANY.brand}.`,
+  'Les factures portent la mention « Facture établie par EVENT PARTY au nom et pour le compte de » suivie de mon nom, mon adresse et, si je suis assujetti, mon numéro de TVA. Elles sont numérotées dans une série continue propre à mon activité.',
+  'Je m’engage à signaler sous 8 jours toute erreur sur une facture émise en mon nom. Sans contestation dans ce délai, la facture est réputée acceptée.',
+  'Je reste seul responsable de la déclaration et du paiement de la TVA et des impôts sur mon chiffre d’affaires, et je m’engage à tenir à jour mon statut TVA et mon adresse dans l’application.',
+  'Le mandat prend effet à son acceptation, pour une durée indéterminée. Il peut être résilié à tout moment par e-mail ; il prend fin automatiquement à la fermeture de mon compte intervenant.',
+];
+
 export type LegalDocId = 'mentions' | 'privacy' | 'terms';
 export type LegalSection = { title: string; body: string[] };
 export type LegalDoc = { id: LegalDocId; title: string; sections: LegalSection[] };

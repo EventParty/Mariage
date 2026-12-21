@@ -17,7 +17,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /* EP — Profil expert */
 export function ExpertProfileScreen() {
-  const { expert, setExpert, back, signOut, canGoBack } = useStore();
+  const { expert, setExpert, back, signOut, canGoBack, push } = useStore();
   const [form, setForm] = useState<ExpertProfile>(expert);
   const [busy, setBusy] = useState(false);
   const [price, setPrice] = useState(String(expert.price));
@@ -91,6 +91,9 @@ export function ExpertProfileScreen() {
       <Field label="Zone d’intervention" value={form.zone} onChangeText={(v) => set({ zone: v })} placeholder="Ex : Lyon et alentours (30 km)" />
       <Field label="Tarif de la visio (€ TTC)" value={price} onChangeText={setPrice} keyboardType="number-pad" hint={`Entre ${PRICE_MIN} et ${PRICE_MAX} €. Le client voit la fourchette des tarifs du domaine et ne paie que le vôtre si vous prenez sa demande.`} />
       <ProStatusCard />
+      <H2>Facturation</H2>
+      {pro.kind === 'particulier' ? null : <Row icon="business-outline" label="Mes informations de facturation" onPress={() => push({ name: 'BILLING' })} />}
+      <Row icon="bar-chart-outline" label="Mes relevés mensuels" onPress={() => push({ name: 'STATEMENT' })} />
       <MyData expert />
       <SignOut onPress={signOut} />
     </Screen>
@@ -299,7 +302,7 @@ function ProEntry() {
   );
 }
 
-function Row({ icon, label, onPress, danger, busy }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void; danger?: boolean; busy?: boolean }) {
+export function Row({ icon, label, onPress, danger, busy }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void; danger?: boolean; busy?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={busy} style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]}>
       <Ionicons name={icon} size={20} color={danger ? C.danger : C.primary} />
@@ -327,7 +330,7 @@ function SignOut({ onPress }: { onPress: () => void }) {
   );
 }
 
-function Field({
+export function Field({
   label,
   hint,
   multiline,
