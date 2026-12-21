@@ -33,17 +33,32 @@ function useInvoices(r: Request | undefined) {
   return list;
 }
 
-async function openPdf(path: string) {
-  const url = await api.invoicePdfUrl(path);
+// Le PDF est téléchargé dans le cache sous le nom « F-2026-00001.pdf » puis présenté par la feuille de
+// partage du système (aperçu, Enregistrer dans Fichiers, Mail, Imprimer) : l'adresse technique du
+// stockage n'est jamais affichée. Repli : navigateur intégré.
+async function openPdf(inv: api.InvoiceLink) {
+  const url = await api.invoicePdfUrl(inv.pdfPath!);
   try {
-    const WebBrowser = await import('expo-web-browser');
-    await WebBrowser.openBrowserAsync(url);
+    const { File, Paths } = await import('expo-file-system');
+    const Sharing = await import('expo-sharing');
+    if (!(await Sharing.isAvailableAsync())) throw new Error('partage indisponible');
+    const file = await File.downloadFileAsync(url, new File(Paths.cache, `${inv.number}.pdf`), { idempotent: true });
+    await Sharing.shareAsync(file.uri, {
+      mimeType: 'application/pdf',
+      UTI: 'com.adobe.pdf',
+      dialogTitle: `${inv.kind === 'avoir' ? 'Avoir' : 'Facture'} ${inv.number}`,
+    });
   } catch {
-    await Linking.openURL(url);
+    try {
+      const WebBrowser = await import('expo-web-browser');
+      await WebBrowser.openBrowserAsync(url);
+    } catch {
+      await Linking.openURL(url);
+    }
   }
 }
 
-/** C10 : « Ma facture » (et l'avoir éventuel), PDF ouvert dans le navigateur intégré (enregistrer, partager, imprimer). */
+/** C10 : « Ma facture » (et l'avoir éventuel), PDF présenté par la feuille de partage (enregistrer, envoyer, imprimer). */
 export function InvoicesCard({ r }: { r: Request | undefined }) {
   const list = useInvoices(r);
   const [opening, setOpening] = useState<string | null>(null);
@@ -52,7 +67,7 @@ export function InvoicesCard({ r }: { r: Request | undefined }) {
     if (!inv.pdfPath) return Alert.alert('Facture en préparation', 'Elle sera disponible dans quelques instants.');
     setOpening(inv.id);
     try {
-      await openPdf(inv.pdfPath);
+      await openPdf(inv);
     } catch (e) {
       Alert.alert('Facture indisponible', (e as Error).message);
     }
