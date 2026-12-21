@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vidéo TikTok · l'appli Dépanlive</title>
+<!-- Vidéo verticale 1080 × 1920, 30 s : l'app d'abord, puis le prix comparé à un dépannage à domicile.
+     Rendue image par image par render.cjs (window.render(t), window.VIDEO). ?play pour la regarder en direct.
+     Prix d'un dépannage à domicile : fourchettes publiées par des guides de prix français 2026
+     (déplacement 20 à 70 €, main-d'œuvre 35 à 95 € TTC de l'heure) ; formulé « souvent », jamais garanti. -->
+<style>
+@font-face{font-family:J;src:url(../../../site/fonts/jakarta-400.ttf);font-weight:400}
+@font-face{font-family:J;src:url(../../../site/fonts/jakarta-700.ttf);font-weight:700}
+@font-face{font-family:J;src:url(../../../site/fonts/jakarta-800.ttf);font-weight:800}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#0B1220}
+body{font-family:J,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.scene{position:absolute;inset:0;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:200px 90px 360px}
+.big{font-weight:800;font-size:96px;line-height:1.03;letter-spacing:-.03em;text-align:center}
+.mid{font-weight:800;font-size:66px;line-height:1.1;letter-spacing:-.02em;text-align:center}
+.small{font-weight:700;font-size:42px;line-height:1.25;text-align:center;color:#CBD5E1}
+.word{font-weight:800;letter-spacing:-.035em}.word b{color:#3B82F6}.word i{color:#F97316;font-style:normal}
+.bar{position:absolute;left:90px;right:90px;top:150px;height:10px;border-radius:5px;background:rgba(255,255,255,.12);z-index:5}
+.bar>div{height:100%;border-radius:5px;background:linear-gradient(90deg,#0A5BFF,#F97316)}
+.hl{color:#F97316}
+/* téléphone + écrans de l'app */
+.phone{width:560px;height:1040px;border-radius:78px;background:#fff;border:16px solid #111827;position:relative;overflow:hidden;box-shadow:0 50px 120px rgba(10,91,255,.35);flex:none}
+.notch{position:absolute;top:14px;left:50%;width:150px;height:40px;margin-left:-75px;border-radius:20px;background:#111827;z-index:3}
+.scr{position:absolute;inset:0;padding:84px 34px 0;color:#0F172A}
+.scr h3{font-weight:800;font-size:40px;letter-spacing:-.02em;margin-bottom:8px}
+.scr p{font-size:24px;color:#64748B;font-weight:700}
+.logo{font-size:36px;margin-bottom:26px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px}
+.tile{height:150px;border-radius:26px;background:#F1F5FF;border:3px solid #E2E8F0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;font-weight:800;font-size:24px;color:#0F172A}
+.tile svg{width:54px;height:54px;color:#0A5BFF}
+.tile.sel{background:#0A5BFF;border-color:#0A5BFF;color:#fff}.tile.sel svg{color:#fff}
+.price{margin-top:22px;padding:18px 22px;border-radius:22px;background:#FFF7ED;color:#9A3412;font-weight:800;font-size:26px}
+.btnapp{margin-top:22px;height:96px;border-radius:26px;background:#0A5BFF;color:#fff;font-weight:800;font-size:32px;display:flex;align-items:center;justify-content:center}
+.tap{position:absolute;width:110px;height:110px;border-radius:50%;background:rgba(10,91,255,.25);border:6px solid rgba(255,255,255,.9);opacity:0;z-index:4}
+.cam{position:absolute;inset:0;background:radial-gradient(460px 380px at 50% 42%,#64748B,#1E293B)}
+.mini{position:absolute;right:26px;top:84px;width:150px;height:210px;border-radius:28px;background:linear-gradient(160deg,#FDBA74,#EA580C);border:4px solid #fff;overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
+.mini div{width:92px;height:92px;border-radius:50%;background:#FFEDD5;margin-bottom:-22px}
+.tag{position:absolute;left:26px;top:84px;padding:12px 18px;border-radius:999px;background:rgba(0,0,0,.5);font-weight:800;font-size:24px;color:#fff}
+.tag small{display:block;font-weight:700;font-size:19px;color:#BFDBFE}
+.ui{position:absolute;bottom:44px;left:0;right:0;display:flex;justify-content:center;gap:24px}
+.ui span{width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.2)}.ui span.end{background:#EF4444}
+.bubble{position:absolute;left:40px;right:40px;bottom:180px;padding:20px 24px;border-radius:26px;background:#fff;color:#0F172A;font-weight:800;font-size:30px;opacity:0}
+.bubble small{display:block;color:#EA580C;font-size:22px;margin-bottom:4px}
+.panel{position:absolute;left:70px;right:70px;top:330px;border-radius:26px;background:#E5E9F0;padding:28px 22px;display:flex;gap:14px;justify-content:center}
+.brk{width:84px;height:180px;border-radius:14px;background:#fff;border:3px solid #CBD5E1;position:relative}
+.brk .slot{position:absolute;left:24px;right:24px;top:36px;bottom:36px;border-radius:10px;background:#334155}
+.brk .lev{position:absolute;left:20px;right:20px;height:48px;border-radius:9px;background:#0A5BFF;top:44px}
+.okc{width:120px;height:120px;border-radius:50%;background:#22C55E;display:flex;align-items:center;justify-content:center;margin:30px auto 20px}
+.card{border-radius:26px;border:3px solid #E2E8F0;padding:22px 24px;margin-top:18px;text-align:left}
+.card b{display:block;font-size:26px;margin-bottom:6px}.card span{font-size:23px;color:#475569;font-weight:700}
+/* comparaison */
+.cmp{width:900px;display:flex;flex-direction:column;gap:34px;margin-top:60px}
+.col{border-radius:44px;padding:40px 44px}
+.col.old{background:#1E293B;border:4px solid #334155}
+.col.new{background:#0A5BFF;box-shadow:0 30px 80px rgba(10,91,255,.45)}
+.col h4{font-weight:800;font-size:40px;display:flex;align-items:center;gap:16px}
+.col h4 svg{width:52px;height:52px;flex:none}
+.row{display:flex;justify-content:space-between;font-weight:700;font-size:36px;color:#CBD5E1;margin-top:18px}
+.tot{display:flex;justify-content:space-between;align-items:baseline;margin-top:26px;padding-top:22px;border-top:3px solid rgba(255,255,255,.18);font-weight:800}
+.tot span{font-size:38px}.tot b{font-size:72px;letter-spacing:-.03em}
+.strike{position:absolute;left:-12px;right:-12px;top:50%;height:12px;margin-top:-6px;border-radius:6px;background:#EF4444;transform-origin:left center}
+.foot{position:absolute;left:90px;right:90px;bottom:300px;font-size:24px;color:#64748B;font-weight:700;text-align:center;line-height:1.35}
+.perk{display:flex;align-items:center;gap:30px;width:860px;padding:34px 40px;border-radius:38px;background:#111C33;border:3px solid #1E3A8A;margin-top:26px;opacity:0}
+.perk svg{width:78px;height:78px;flex:none;padding:16px;border-radius:24px;background:#0A5BFF;box-sizing:content-box}
+.perk b{font-weight:800;font-size:46px;display:block}.perk span{font-size:32px;color:#94A3B8;font-weight:700}
+</style>
+</head>
+<body>
+<div class="bar"><div id="prog"></div></div>
+
+<!-- 1. L'app tout de suite -->
+<section class="scene" id="s1" style="background:radial-gradient(900px 800px at 50% 42%,#1D4ED8,#0B1220 72%)">
+  <div class="word" id="logo1" style="font-size:150px"><b style="color:#3B82F6">dépan</b><i>live</i></div>
+  <div class="big" id="t1" style="margin-top:50px;font-size:88px">Un artisan te dépanne <span class="hl">en visio</span></div>
+  <div class="small" id="t1b" style="margin-top:40px;color:#DBEAFE">Sans qu’il se déplace.<br>Depuis ton téléphone.</div>
+</section>
+
+<!-- 2. Choisir la panne -->
+<section class="scene" id="s2">
+  <div class="mid"><span class="hl">1.</span> Tu choisis ta panne</div>
+  <div class="phone" style="margin-top:50px;transform:scale(.9);transform-origin:top center;margin-bottom:-104px">
+    <div class="notch"></div>
+    <div class="scr">
+      <div class="word logo"><b style="color:#0A5BFF">dépan</b><i>live</i></div>
+      <h3>Quel est le problème&nbsp;?</h3>
+      <p>Un pro vous guide en visio.</p>
+      <div class="tiles">
+        <div class="tile" id="tileE"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>Électricité</div>
+        <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3.5s6 6.4 6 10.6a6 6 0 0 1-12 0C6 9.9 12 3.5 12 3.5z"/></svg>Plomberie</div>
+        <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2.5" width="16" height="19" rx="3"/><circle cx="12" cy="13.5" r="4.5"/></svg>Électroménager</div>
+        <div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v5M16 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Borne</div>
+      </div>
+      <div class="price">Visio de 15 min · prix affiché avant de payer</div>
+      <div class="btnapp" id="btn2">Lancer la visio</div>
+    </div>
+    <div class="tap" id="tap2a" style="left:70px;top:330px"></div>
+    <div class="tap" id="tap2b" style="left:220px;top:830px"></div>
+  </div>
+</section>
+
+<!-- 3. La visio -->
+<section class="scene" id="s3">
+  <div class="mid"><span class="hl">2.</span> Un artisan vérifié te guide en visio</div>
+  <div class="phone" style="margin-top:50px;transform:scale(.9);transform-origin:top center;margin-bottom:-104px;background:#1E293B">
+    <div class="notch"></div>
+    <div class="cam"></div>
+    <div class="panel">
+      <div class="brk"><div class="slot"></div><div class="lev"></div></div>
+      <div class="brk"><div class="slot"></div><div class="lev" id="lev3" style="top:98px"></div></div>
+      <div class="brk"><div class="slot"></div><div class="lev"></div></div>
+    </div>
+    <svg viewBox="0 0 528 1008" style="position:absolute;inset:0"><circle cx="264" cy="430" r="80" fill="none" stroke="#F97316" stroke-width="10" stroke-dasharray="510" id="ann3"/></svg>
+    <div class="tag">● Alex<small>Électricien · Pro vérifié</small></div>
+    <div class="mini"><div></div></div>
+    <div class="bubble" id="bub3"><small>Alex</small>Remonte celui que j’entoure 👆</div>
+    <div class="ui"><span></span><span></span><span class="end"></span></div>
+  </div>
+</section>
+
+<!-- 4. Réglé -->
+<section class="scene" id="s4">
+  <div class="mid"><span class="hl">3.</span> C’est réglé, sans déplacement</div>
+  <div class="phone" style="margin-top:50px;transform:scale(.9);transform-origin:top center;margin-bottom:-104px">
+    <div class="notch"></div>
+    <div class="scr" style="text-align:center">
+      <div class="okc" id="ok4"><svg width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+      <h3>Compte rendu</h3>
+      <p>Envoyé dans l’app</p>
+      <div class="card"><b>Diagnostic</b><span>Le lave-linge faisait sauter le disjoncteur. Courant rétabli.</span></div>
+      <div class="card"><b>À retenir</b><span>Faire vérifier le lave-linge avant de le rebrancher.</span></div>
+      <div class="card" style="border-color:#BBF7D0;background:#F0FDF4"><b style="color:#15803D">Facture envoyée par e-mail</b><span>Payée après la visio</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Prix comparé -->
+<section class="scene" id="s5">
+  <div class="big" style="font-size:84px">Et le prix&nbsp;?</div>
+  <div class="cmp">
+    <div class="col old" id="old5">
+      <h4><svg viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16V8h11v8M14 11h4l3 3v2h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg>Un artisan qui se déplace</h4>
+      <div class="row"><span>Déplacement</span><span>20 à 70 €</span></div>
+      <div class="row"><span>Main-d’œuvre</span><span>35 à 95 € / h</span></div>
+      <div class="tot"><span>Pour 1 h sur place</span><b style="color:#E2E8F0">55 à 165 €</b></div>
+      <div class="row" style="font-size:30px;color:#94A3B8;margin-top:10px"><span>Le soir ou le week-end : plus cher</span></div>
+    </div>
+    <div class="col new" id="new5">
+      <h4><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/></svg>Dépanlive en visio</h4>
+      <div class="row" style="color:#DBEAFE"><span>Déplacement</span><span>0 €</span></div>
+      <div class="tot" style="border-color:rgba(255,255,255,.35)"><span>Visio de 15 min</span><b>15 à 60 €</b></div>
+    </div>
+  </div>
+  <div class="foot" id="foot5">Fourchettes indicatives observées en France en 2026 (déplacement + 1 h de main-d’œuvre).<br>Prix Dépanlive fixé par chaque artisan, affiché avant de payer.</div>
+</section>
+
+<!-- 6. Garanties -->
+<section class="scene" id="s6">
+  <div class="big" style="font-size:84px">Et en plus…</div>
+  <div class="perk" id="p1"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.4 7.5 10 4.3-1.6 7.5-5.4 7.5-10v-6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/></svg><div><b>Artisans vérifiés</b><span>SIRET et assurance contrôlés</span></div></div>
+  <div class="perk" id="p2"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M17.5 6.5A7 7 0 1 0 17.5 17.5"/><path d="M4 10h9M4 14h9"/></svg><div><b>Payé après la visio</b><span>prix affiché avant</span></div></div>
+  <div class="perk" id="p3"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><div><b>Remboursé</b><span>si ce n’est pas réglé</span></div></div>
+</section>
+
+<!-- 7. Fin -->
+<section class="scene" id="s7" style="background:radial-gradient(900px 800px at 50% 40%,#1D4ED8,#0B1220 72%);">
+  <div class="word" style="font-size:170px"><b style="color:#3B82F6">dépan</b><i>live</i></div>
+  <div class="mid" style="margin-top:40px">Une panne&nbsp;? Un artisan en visio.</div>
+  <div style="margin-top:60px;padding:30px 60px;border-radius:999px;background:#fff;color:#0B1220;font-weight:800;font-size:52px">Bientôt sur iPhone et Android</div>
+  <div class="small" style="margin-top:34px;color:#FDBA74;font-size:50px">depanlive.fr</div>
+</section>
+
+<script>
+const D = 30;
+window.VIDEO = { duration: D, sounds: [] };
+const S = [['s1',0,3.4],['s2',3.4,8.4],['s3',8.4,13.4],['s4',13.4,16.8],['s5',16.8,23.6],['s6',23.6,26.8],['s7',26.8,30]];
+const $ = (id) => document.getElementById(id);
+const cl = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => 1 - Math.pow(1 - cl(x), 3);
+const back = (x) => { x = cl(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const show = (el, t, at, d = .35, dy = 40) => { el.style.opacity = cl((t - at) / d); el.style.transform = `translateY(${(1 - ease((t - at) / d)) * dy}px)`; };
+function tap(el, t, at) { const k = (t - at) / .5; el.style.opacity = k < 0 || k > 1 ? 0 : (1 - k); el.style.transform = `scale(${.5 + .7 * cl(k)})`; }
+
+window.render = (t) => {
+  $('prog').style.width = (100 * t / D) + '%';
+  for (const [id, a, b] of S) {
+    const el = $(id);
+    const fin = id === 's1' ? 1 : cl((t - a) / .2), fout = id === 's7' ? 1 : cl((b - t) / .2);
+    el.style.opacity = t >= a - .001 && t <= b ? Math.min(fin, fout) : 0;
+    el.style.transform = id === 's1' ? '' : `translateY(${(1 - ease((t - a) / .45)) * 50}px)`;
+  }
+  // 1 : logo qui arrive, puis le message
+  $('logo1').style.transform = `scale(${.7 + .3 * back(t / .5)})`; $('logo1').style.opacity = cl(t / .2);
+  show($('t1'), t, .6); show($('t1b'), t, 1.3);
+  // 2 : appui sur Électricité puis sur Lancer la visio
+  tap($('tap2a'), t, 5.0); $('tileE').className = 'tile' + (t >= 5.15 ? ' sel' : '');
+  tap($('tap2b'), t, 6.9); $('btn2').style.transform = `scale(${t > 6.95 && t < 7.2 ? .95 : 1})`;
+  // 3 : l'artisan entoure le disjoncteur, puis il est remonté
+  $('ann3').style.strokeDashoffset = 510 * (1 - ease((t - 9.4) / .6));
+  show($('bub3'), t, 10.0, .3, 20);
+  $('lev3').style.top = (98 - 54 * ease((t - 11.8) / .25)) + 'px';
+  $('lev3').style.background = t > 11.9 ? '#22C55E' : '#EF4444';
+  // 4 : coche verte
+  $('ok4').style.transform = `scale(${back((t - 13.7) / .4)})`;
+  // 5 : comparaison
+  show($('old5'), t, 17.3); show($('new5'), t, 19.4); show($('foot5'), t, 19.8, .4, 0);
+  $('new5').style.transform += ` scale(${1 + .04 * Math.sin(Math.PI * cl((t - 21.2) / .5))})`;
+  // 6 : trois garanties
+  show($('p1'), t, 24.0); show($('p2'), t, 24.6); show($('p3'), t, 25.2);
+};
+
+if (location.search.includes('play')) { const t0 = performance.now(); const loop = () => { render(((performance.now() - t0) / 1000) % D); requestAnimationFrame(loop); }; loop(); }
+else render(0);
+</script>
+</body>
+</html>
