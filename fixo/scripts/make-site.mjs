@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { LEGAL_DOCS, LEGAL_VERSION, COMPANY } = await import(join(root, 'src/legal.ts'));
 const { PRICE_MIN, PRICE_MAX } = await import(join(root, 'src/data.ts'));
+const { articles } = await import(join(root, 'scripts/site-articles.mjs'));
 const draft = process.argv.includes('--draft');
 const out = join(root, 'site');
 
@@ -282,7 +283,15 @@ section.block{padding:96px 0}
 
 /* Pied de page */
 footer{background:var(--night);color:#94A3B8;margin-top:96px;padding:56px 0 36px;font-size:15px}
-footer .grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:32px}
+footer .grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:32px}
+.doc ul.list,.doc ol.list{color:var(--ink2);font-size:16.5px;margin:0 0 14px;padding-left:22px}
+.doc .list li{margin:0 0 8px}
+.doc .callout{display:flex;gap:16px;align-items:flex-start;background:var(--blueSoft);border:1px solid #C7D7FE;border-radius:var(--radius);padding:20px 22px;margin:26px 0}
+.doc .callout .ic{width:22px;height:22px;padding:10px;box-sizing:content-box;border-radius:12px;background:var(--primary);color:#fff;flex:none}
+.doc .callout b{display:block;margin-bottom:4px}.doc .callout p{margin:0}
+.doc .safety{margin:0 0 26px}
+.doc details{border-bottom:1px solid var(--line);padding:14px 0}.doc summary{font-weight:700;cursor:pointer}.doc details p{margin-top:10px}
+.related a{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:16px;margin:10px 0;text-decoration:none;font-weight:700;color:var(--ink)}
 footer .word{font-size:24px}
 footer .word b{color:#93C5FD}footer .word i{color:#FDBA74}
 footer h4{color:#fff;font-size:14px;margin:0 0 12px;letter-spacing:.04em;text-transform:uppercase}
@@ -330,10 +339,12 @@ footer .legal{border-top:1px solid rgba(255,255,255,.08);margin-top:36px;padding
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 `;
 
+const ARTICLES = articles({ B, icon, PRICE_MIN, PRICE_MAX });
+
 // ---------- Gabarit commun ----------
 const wordmark = '<span class="word"><b>dépan</b><i>live</i></span>';
 
-function layout(current, title, description, body) {
+function layout(current, title, description, body, jsonLd = null) {
   const isHome = current === 'index.html';
   const h = (a) => (isHome ? a : `index.html${a}`);
   return `<!doctype html>
@@ -345,7 +356,7 @@ function layout(current, title, description, body) {
 <meta name="description" content="${esc(description)}">
 <meta name="theme-color" content="#1D4ED8">
 <link rel="canonical" href="${SITE_URL}/${isHome ? '' : current}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="${jsonLd ? 'article' : 'website'}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${SITE_URL}/${isHome ? '' : current}">
@@ -353,7 +364,7 @@ function layout(current, title, description, body) {
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="fonts/jakarta-800.ttf" as="font" type="font/ttf" crossorigin>
-<style>${css}</style>
+<style>${css}</style>${jsonLd ? `\n<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -374,6 +385,7 @@ ${body}
 <div class="grid">
 <div>${wordmark}<p style="margin-top:14px;max-width:340px">Un pro vous guide en visio pour régler votre panne à la maison, sans attendre et sans frais de déplacement.</p></div>
 <div><h4>${B}</h4><a href="${h('#comment')}">Comment ça marche</a><a href="${h('#tarif')}">Tarif</a><a href="${h('#artisans')}">Devenir intervenant</a><a href="mailto:${mail}">Nous écrire</a></div>
+<div><h4>Conseils</h4>${ARTICLES.map((a) => `<a href="${a.file}">${esc(a.menu)}</a>`).join('')}</div>
 <div><h4>Informations</h4>${PAGES.filter((p) => p.file !== 'index.html').map((p) => `<a href="${p.file}">${p.label}</a>`).join('')}</div>
 </div>
 <p class="legal">© ${new Date().getFullYear()} ${esc(COMPANY.legalName)} · ${B} est un service édité par ${esc(COMPANY.legalName)}, ${esc(COMPANY.address)}.</p>
@@ -548,6 +560,39 @@ for (const p of PAGES.filter((p) => p.doc)) {
   html[p.file] = layout(p.file, `${doc.title} · ${COMPANY.brand}`, `${doc.title} de l’application ${COMPANY.brand}.`, docPage(doc));
 }
 
+const frDate = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+for (const a of ARTICLES) {
+  const others = ARTICLES.filter((o) => o !== a);
+  const body = `<section class="page-head"><div class="wrap"><span class="kicker">Conseils · ${esc(a.kicker)}</span><h1>${esc(a.title)}</h1><p>Publié le ${frDate(a.published)} · ${a.readMinutes} min de lecture · par l’équipe ${B}</p></div></section>
+<article class="doc">
+${a.body}
+<h2 id="faq">Questions fréquentes</h2>
+${a.faq.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join('\n')}
+${others.length ? `<h2>Autres conseils</h2><div class="related">${others.map((o) => `<a href="${o.file}">${esc(o.title)}</a>`).join('')}</div>` : ''}
+</article>`;
+  const url = `${SITE_URL}/${a.file}`;
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: a.title,
+      description: a.description,
+      datePublished: a.published,
+      inLanguage: 'fr-FR',
+      mainEntityOfPage: url,
+      image: `${SITE_URL}/icon.png`,
+      author: { '@type': 'Organization', name: COMPANY.brand, url: SITE_URL },
+      publisher: { '@type': 'Organization', name: COMPANY.legalName, logo: { '@type': 'ImageObject', url: `${SITE_URL}/icon.png` } },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: a.faq.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })),
+    },
+  ];
+  html[a.file] = layout(a.file, `${a.title} · ${COMPANY.brand}`, a.description, body, jsonLd);
+}
+
 const todo = Object.entries(html).filter(([, h]) => /À COMPLÉTER|À VÉRIFIER/.test(h));
 if (todo.length && !draft) {
   console.error('Textes incomplets ([À COMPLÉTER] / [À VÉRIFIER]) dans : ' + todo.map(([f]) => f).join(', '));
@@ -584,4 +629,12 @@ writeFileSync(
     '',
   ].join('\n'),
 );
+const today = new Date().toISOString().slice(0, 10);
+writeFileSync(
+  join(out, 'sitemap.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.keys(html)
+    .map((f) => `  <url><loc>${SITE_URL}/${f === 'index.html' ? '' : f}</loc><lastmod>${ARTICLES.find((a) => a.file === f)?.published ?? today}</lastmod></url>`)
+    .join('\n')}\n</urlset>\n`,
+);
+writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 console.log(`site/ : ${Object.keys(html).length} pages${todo.length ? ' (BROUILLON : textes incomplets)' : ''}`);
