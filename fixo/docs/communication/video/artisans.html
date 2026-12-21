@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vidéo TikTok · recrutement artisans</title>
+<!-- Vidéo verticale 1080 × 1920, 30 s, pour recruter des artisans. Rendue par render.cjs --src artisans.html.
+     N'affirme que ce que l'app fait : tarif libre 15–60 €, demande qualifiée (domaine, symptôme, photos, ville),
+     disponibilité en un geste, devis signé dans l'app (visio remboursée au client s'il signe), badge Pro vérifié.
+     Le montant du devis est un exemple. Rien sur la gratuité ni sur une commission (pas encore décidé). -->
+<link rel="stylesheet" href="video.css">
+<style>
+.notif{width:860px;border-radius:40px;background:rgba(255,255,255,.96);color:#0F172A;padding:30px 34px;display:flex;gap:24px;align-items:flex-start;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.notif .ico{width:84px;height:84px;border-radius:22px;background:#fff;border:3px solid #E2E8F0;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:34px;flex:none}
+.notif b{display:block;font-size:34px;font-weight:800}.notif span{display:block;font-size:30px;color:#475569;font-weight:700;margin-top:4px}
+.notif small{font-size:24px;color:#94A3B8;font-weight:700}
+.req{border-radius:24px;background:#F8FAFC;border:3px solid #E2E8F0;padding:20px 22px;margin-top:16px}
+.req .k{font-size:21px;color:#64748B;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.req .v{font-size:27px;font-weight:800;margin-top:4px}
+.thumbs{display:flex;gap:12px;margin-top:12px}.thumbs div{width:120px;height:120px;border-radius:18px;background:linear-gradient(135deg,#94A3B8,#475569)}
+.quote{border-radius:26px;border:4px solid #0A5BFF;padding:24px;margin-top:22px}
+.quote .amt{font-size:46px;font-weight:800;letter-spacing:-.02em;margin-top:6px}
+.signed{margin-top:22px;border-radius:22px;background:#F0FDF4;border:3px solid #86EFAC;color:#15803D;font-weight:800;font-size:30px;padding:20px;text-align:center;opacity:0}
+.chip{display:inline-block;padding:16px 30px;border-radius:999px;background:#F97316;color:#fff;font-weight:800;font-size:40px;margin-top:40px}
+.toggle{display:flex;align-items:center;justify-content:space-between;border-radius:24px;border:3px solid #E2E8F0;padding:20px 22px;margin-top:16px;font-weight:800;font-size:28px}
+.sw{width:96px;height:56px;border-radius:28px;background:#CBD5E1;position:relative}.sw i{position:absolute;top:6px;left:6px;width:44px;height:44px;border-radius:50%;background:#fff}
+</style>
+</head>
+<body>
+<div class="bar"><div id="prog"></div></div>
+
+<!-- 1. Accroche artisans -->
+<section class="scene" id="s1" style="background:radial-gradient(900px 800px at 50% 42%,#C2410C,#0B1220 72%)">
+  <div class="small" id="t1a" style="color:#FED7AA">Électriciens · plombiers · serruriers · dépanneurs</div>
+  <div class="big" id="t1" style="margin-top:36px;font-size:92px">Artisans&nbsp;: vos prochains clients sont sur</div>
+  <div class="word" id="logo1" style="font-size:150px;margin-top:30px"><b style="color:#3B82F6">dépan</b><i>live</i></div>
+</section>
+
+<!-- 2. Une demande arrive -->
+<section class="scene" id="s2">
+  <div class="mid"><span class="hl">1.</span> Une demande arrive</div>
+  <div class="notif" id="n2" style="margin-top:50px">
+    <div class="ico word"><b style="color:#0A5BFF">d</b><i>l</i></div>
+    <div style="flex:1"><small>DÉPANLIVE · maintenant</small><b>Nouvelle demande · Électricité</b><span>Mon disjoncteur saute · visio maintenant</span></div>
+  </div>
+  <div class="phone" id="ph2" style="margin-top:40px;transform:scale(.8);transform-origin:top center;margin-bottom:-208px">
+    <div class="notch"></div>
+    <div class="scr">
+      <h3>Demande</h3><p>Avant d’accepter, vous voyez&nbsp;:</p>
+      <div class="req"><div class="k">Domaine</div><div class="v">Électricité · Disjoncteur qui saute</div></div>
+      <div class="req"><div class="k">Client</div><div class="v">Karim B. · Rezé</div></div>
+      <div class="req"><div class="k">Photos</div><div class="thumbs"><div></div><div></div><div></div></div></div>
+      <div class="btnapp" id="acc2">Accepter et lancer la visio</div>
+    </div>
+    <div class="tap" id="tap2" style="left:210px;top:860px"></div>
+  </div>
+</section>
+
+<!-- 3. La visio, depuis le camion -->
+<section class="scene" id="s3">
+  <div class="mid"><span class="hl">2.</span> 15 min de visio,<br>depuis le camion</div>
+  <div class="phone" style="margin-top:44px;transform:scale(.8);transform-origin:top center;margin-bottom:-208px;background:#1E293B">
+    <div class="notch"></div>
+    <div class="cam"></div>
+    <div class="panel">
+      <div class="brk"><div class="slot"></div><div class="lev"></div></div>
+      <div class="brk"><div class="slot"></div><div class="lev" id="lev3" style="top:98px"></div></div>
+      <div class="brk"><div class="slot"></div><div class="lev"></div></div>
+    </div>
+    <svg viewBox="0 0 528 1008" style="position:absolute;inset:0"><circle cx="264" cy="430" r="80" fill="none" stroke="#F97316" stroke-width="10" stroke-dasharray="510" id="ann3"/></svg>
+    <div class="tag">● Karim B.<small>Client · Rezé</small></div>
+    <div class="ui"><span></span><span></span><span class="end"></span></div>
+  </div>
+  <div class="chip" id="chip3">Tu fixes ton tarif&nbsp;: 15 à 60 €</div>
+</section>
+
+<!-- 4. Le devis, le futur chantier -->
+<section class="scene" id="s4">
+  <div class="mid"><span class="hl">3.</span> Il faut intervenir&nbsp;?<br>Ton devis en 1 clic</div>
+  <div class="phone" style="margin-top:44px;transform:scale(.8);transform-origin:top center;margin-bottom:-208px">
+    <div class="notch"></div>
+    <div class="scr">
+      <h3>Compte rendu</h3><p>Diagnostic envoyé au client</p>
+      <div class="req"><div class="k">Diagnostic</div><div class="v" style="font-size:24px">Interrupteur différentiel défectueux, à remplacer.</div></div>
+      <div class="quote" id="q4"><div class="k" style="font-size:21px;color:#0A5BFF;font-weight:800">DEVIS · exemple</div><div class="v" style="font-size:26px;font-weight:800;margin-top:6px">Remplacement de l’interrupteur différentiel</div><div class="amt">240 € TTC</div></div>
+      <div class="signed" id="sg4">✓ Devis signé par le client</div>
+    </div>
+  </div>
+  <div class="chip" id="chip4" style="background:#22C55E">= un nouveau chantier</div>
+</section>
+
+<!-- 5. Les arguments -->
+<section class="scene" id="s5">
+  <div class="big" style="font-size:80px">Pourquoi rejoindre Dépanlive&nbsp;?</div>
+  <div class="perk" id="p1"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16V8h11v8M14 11h4l3 3v2h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/><path d="M2 2l20 20"/></svg><div><b>Fini les déplacements pour rien</b><span>un disjoncteur à remonter se règle en visio</span></div></div>
+  <div class="perk" id="p2"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h8l4 4v15H6z"/><path d="M14 2.5v4h4M9 12h6M9 16h6"/></svg><div><b>Des clients qualifiés</b><span>panne, photos et ville avant d’accepter</span></div></div>
+  <div class="perk" id="p3"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg><div><b>Tu choisis quand</b><span>disponible ou non en un geste</span></div></div>
+  <div class="perk" id="p4"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.4 7.5 10 4.3-1.6 7.5-5.4 7.5-10v-6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/></svg><div><b>Badge « Pro vérifié »</b><span>SIRET et assurance : les clients te font confiance</span></div></div>
+</section>
+
+<!-- 6. Fin -->
+<section class="scene" id="s6" style="background:radial-gradient(900px 800px at 50% 42%,#C2410C,#0B1220 72%)">
+  <div class="mid" style="font-size:72px">Dépanne à distance.<br>Décroche tes prochains chantiers.</div>
+  <div class="word" style="font-size:160px;margin-top:50px"><b style="color:#3B82F6">dépan</b><i>live</i></div>
+  <div style="margin-top:50px;padding:30px 56px;border-radius:999px;background:#fff;color:#0B1220;font-weight:800;font-size:50px">Inscris-toi&nbsp;: depanlive.fr</div>
+  <div class="small" style="margin-top:30px;color:#FED7AA">Rubrique « Artisans »</div>
+</section>
+
+<script>
+const D = 30;
+window.VIDEO = { duration: D, sounds: [] };
+const S = [['s1',0,3.4],['s2',3.4,9.2],['s3',9.2,14],['s4',14,20.4],['s5',20.4,26.4],['s6',26.4,30]];
+const $ = (id) => document.getElementById(id);
+const cl = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => 1 - Math.pow(1 - cl(x), 3);
+const back = (x) => { x = cl(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const show = (el, t, at, d = .35, dy = 40) => { el.style.opacity = cl((t - at) / d); el.style.transform = `translateY(${(1 - ease((t - at) / d)) * dy}px)`; };
+function tap(el, t, at) { const k = (t - at) / .5; el.style.opacity = k < 0 || k > 1 ? 0 : (1 - k); el.style.transform = `scale(${.5 + .7 * cl(k)})`; }
+
+window.render = (t) => {
+  $('prog').style.width = (100 * t / D) + '%';
+  for (const [id, a, b] of S) {
+    const el = $(id);
+    const fin = id === 's1' ? 1 : cl((t - a) / .2), fout = id === 's6' ? 1 : cl((b - t) / .2);
+    el.style.opacity = t >= a - .001 && t <= b ? Math.min(fin, fout) : 0;
+    el.style.transform = id === 's1' ? '' : `translateY(${(1 - ease((t - a) / .45)) * 50}px)`;
+  }
+  show($('t1a'), t, 0, .3); show($('t1'), t, .4);
+  $('logo1').style.opacity = cl((t - 1.2) / .2); $('logo1').style.transform = `scale(${.7 + .3 * back((t - 1.2) / .5)})`;
+  // 2 : la notification tombe, puis la fiche de la demande ; appui sur Accepter
+  const k2 = ease((t - 3.7) / .4); $('n2').style.transform = `translateY(${(1 - k2) * -160}px)`; $('n2').style.opacity = cl((t - 3.7) / .2);
+  show($('ph2'), t, 4.6, .4, 60); $('ph2').style.transform += ' scale(.8)';
+  tap($('tap2'), t, 8.2); $('acc2').style.transform = `scale(${t > 8.25 && t < 8.5 ? .95 : 1})`;
+  // 3 : l'artisan entoure, le client remonte la manette ; le tarif
+  $('ann3').style.strokeDashoffset = 510 * (1 - ease((t - 10.0) / .6));
+  $('lev3').style.top = (98 - 54 * ease((t - 11.4) / .25)) + 'px';
+  $('lev3').style.background = t > 11.5 ? '#22C55E' : '#EF4444';
+  $('chip3').style.opacity = cl((t - 12.0) / .25); $('chip3').style.transform = `scale(${.7 + .3 * back((t - 12.0) / .4)})`;
+  // 4 : devis puis signature
+  show($('q4'), t, 15.2, .4, 30);
+  show($('sg4'), t, 17.0, .35, 20);
+  $('chip4').style.opacity = cl((t - 17.8) / .25); $('chip4').style.transform = `scale(${.7 + .3 * back((t - 17.8) / .4)})`;
+  // 5 : quatre arguments
+  show($('p1'), t, 20.9); show($('p2'), t, 21.7); show($('p3'), t, 22.5); show($('p4'), t, 23.3);
+};
+
+if (location.search.includes('play')) { const t0 = performance.now(); const loop = () => { render(((performance.now() - t0) / 1000) % D); requestAnimationFrame(loop); }; loop(); }
+else render(0);
+</script>
+</body>
+</html>
