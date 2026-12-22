@@ -8,7 +8,6 @@ import {
   DETAILS,
   HOUSING,
   PREP_CHECKLIST,
-  REVIEW,
   Capture,
   Request,
   SYMPTOMS,
@@ -69,7 +68,7 @@ export function C1Home() {
         <Text style={st.heroKicker}>Dépannage en visio</Text>
         {/* Retour à la ligne explicite pour deux lignes équilibrées ; réduit si l'écran est étroit. */}
         <Text style={st.heroTitle} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
-          {'Un pro en visio\nen 10 minutes.'}
+          {'Un pro vous guide\nen visio.'}
         </Text>
         <Text style={st.heroSub}>Vous savez quoi faire, sans payer de déplacement inutile.</Text>
         <Gap h={16} />
@@ -101,14 +100,6 @@ export function C1Home() {
             </Text>
           </View>
         ))}
-      </Card>
-
-      <Card>
-        <Stars value={REVIEW.stars} />
-        <Text style={st.quote}>« {REVIEW.quote} »</Text>
-        <P muted>
-          — {REVIEW.author}, {REVIEW.city}
-        </P>
       </Card>
 
       {mine.length === 0 ? (
@@ -178,8 +169,7 @@ function TeamCard() {
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
                 <Ionicons name="star" size={14} color={C.accent} />
                 <Text style={{ color: C.accent, fontWeight: '700', marginLeft: 3 }}>{expert.rating != null ? expert.rating.toFixed(1) : 'Nouveau'}</Text>
-                <Text style={{ color: C.muted, marginLeft: 6 }}>· Répond en ~5 min</Text>
-              </View>
+                              </View>
               <View style={{ marginTop: 8 }}>
                 {expertAvailable ? (
                   <Badge label="Disponible maintenant" tone="ok" />
@@ -229,7 +219,7 @@ function TeamCard() {
           </>
         ) : null}
         <Text style={{ color: C.muted }}>
-          {verified > 0 ? `${verified} pro${verified > 1 ? 's' : ''} vérifié${verified > 1 ? 's' : ''} · ` : ''}Répond en ~5 min
+          {verified > 0 ? `${verified} pro${verified > 1 ? 's' : ''} vérifié${verified > 1 ? 's' : ''}` : 'Artisans et bricoleurs de confiance'}
         </Text>
       </View>
       <View style={{ marginTop: 8, flexDirection: 'row' }}>

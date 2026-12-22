@@ -97,13 +97,6 @@ export function priceRange(providers: { price: number; categories: CategoryId[];
 /** « 25 € » ou « 20 à 35 € ». */
 export const fmtRange = (r: { min: number; max: number }) => (r.min === r.max ? `${r.max} €` : `${r.min} à ${r.max} €`);
 
-export const REVIEW = {
-  stars: 5,
-  quote: 'Ma borne ne chargeait plus, réglé en 8 minutes sans déplacement.',
-  author: 'Sophie',
-  city: 'Lyon',
-};
-
 /** Précisions à cocher (plusieurs réponses possibles) sur l'écran de description. */
 export const DETAILS: Record<CategoryId, string[]> = {
   elec: ['Depuis aujourd’hui', 'Depuis plusieurs jours', 'Après un orage', 'Après des travaux', 'Un appareil était branché', 'Ça arrive par intermittence'],
