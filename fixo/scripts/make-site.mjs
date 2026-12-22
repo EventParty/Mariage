@@ -168,6 +168,7 @@ p{margin:0}
 .btn-orange{background:var(--orange2);color:#fff;box-shadow:0 8px 22px rgba(249,115,22,.35)}
 
 /* Hero */
+.launch{background:var(--night);color:#fff;font-size:14px}.launch .wrap{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center;padding-top:9px;padding-bottom:9px;text-align:center}.launch b{background:var(--orange2);border-radius:999px;padding:2px 10px;font-size:12px;letter-spacing:.2px}.launch a{color:#fff;font-weight:700;text-decoration:underline}
 .hero{position:relative;overflow:hidden;background:radial-gradient(900px 500px at 85% 10%,#DCE7FF 0,rgba(220,231,255,0) 70%),radial-gradient(700px 420px at 0% 100%,#FFE7D6 0,rgba(255,231,214,0) 70%),linear-gradient(#F8FAFF,#fff)}
 .hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding-top:64px;padding-bottom:72px}
 .pill{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px 7px 9px;font-size:14px;font-weight:700;color:var(--ink2);box-shadow:0 2px 10px rgba(15,23,42,.05)}
@@ -367,6 +368,7 @@ function layout(current, title, description, body, jsonLd = null) {
 <style>${css}</style>${jsonLd ? `\n<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body>
+<div class="launch" role="status"><div class="wrap"><b>Lancement très bientôt</b><span>L’application ${B} est en cours de finalisation et ouvre très prochainement sur iPhone et Android.</span><a href="${h('#telecharger')}">Être prévenu</a></div></div>
 <header class="top"><div class="wrap">
 <a class="brand" href="index.html" aria-label="${B}, accueil"><img src="icon.png" alt="" width="38" height="38">${wordmark}</a>
 <nav class="nav" aria-label="Menu">
@@ -419,7 +421,7 @@ const FAQ = [
 const home = `
 <section class="hero"><div class="wrap">
 <div>
-<span class="pill"><span class="dot"></span>Dépannage en visio, 7 domaines</span>
+<span class="pill"><span class="dot"></span>Bientôt disponible · dépannage en visio, 7 domaines</span>
 <h1>Une panne&nbsp;? Un pro vous guide <em>en visio</em>.</h1>
 <p class="lead">Montrez le problème avec votre téléphone : un intervenant vérifié vous dit quoi faire, en direct, en 15 minutes. Sans attendre un rendez-vous, sans frais de déplacement.</p>
 <div class="cta"><a class="btn btn-primary" href="#telecharger">Télécharger l’app ${icon('arrow')}</a><a class="btn btn-ghost" href="#comment">Comment ça marche</a></div>
@@ -518,7 +520,7 @@ ${FAQ.map(([q, a], i) => `<details${i === 0 ? ' open' : ''}><summary>${esc(q)}</
 <section class="block" id="telecharger" style="padding-bottom:0"><div class="wrap">
 <div class="final">
 <h2 class="title">La prochaine panne, réglez-la en visio</h2>
-<p class="sub">${B} arrive bientôt sur iPhone et Android.</p>
+<p class="sub">${B} est en cours de finalisation et ouvre très bientôt sur iPhone et Android. Le lancement ne devrait plus tarder.</p>
 ${stores}
 <p class="notify" style="color:#DBEAFE">Être prévenu du lancement : <a style="color:#fff" href="${esc(notifyHref)}">écrivez-nous</a></p>
 </div>
@@ -607,6 +609,7 @@ copyFileSync(join(root, 'assets/favicon.png'), join(out, 'favicon.png'));
 // Panel administrateur (script SQL 17) : page statique, données réservées au compte admin par Supabase.
 mkdirSync(join(out, 'admin'), { recursive: true });
 copyFileSync(join(root, 'admin/index.html'), join(out, 'admin/index.html'));
+writeFileSync(join(out, 'admin/.htaccess'), '<IfModule mod_headers.c>\nHeader set X-Robots-Tag "noindex, nofollow"\nHeader set X-Frame-Options "DENY"\n</IfModule>\n');
 copyFileSync(join(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), join(out, 'admin/supabase.js')); // même version que l'app, hébergée sur le site
 // Police de la marque hébergée sur le site (pas de Google Fonts : aucune donnée envoyée à un tiers).
 const fontDir = join(root, 'node_modules/@expo-google-fonts/plus-jakarta-sans');
@@ -625,12 +628,6 @@ writeFileSync(
     'RewriteCond %{HTTP_HOST} !^depanlive\\.fr$ [NC]',
     'RewriteRule ^ https://depanlive.fr%{REQUEST_URI} [L,R=301]',
     'ErrorDocument 404 /index.html',
-    '<IfModule mod_headers.c>',
-    '<If "%{REQUEST_URI} =~ m#^/admin#">',
-    'Header set X-Robots-Tag "noindex, nofollow"',
-    'Header set X-Frame-Options "DENY"',
-    '</If>',
-    '</IfModule>',
     '<IfModule mod_expires.c>',
     'ExpiresActive On',
     'ExpiresByType font/ttf "access plus 1 year"',
