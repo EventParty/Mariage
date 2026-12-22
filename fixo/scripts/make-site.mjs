@@ -345,7 +345,7 @@ const ARTICLES = articles({ B, icon, PRICE_MIN, PRICE_MAX });
 // ---------- Gabarit commun ----------
 const wordmark = '<span class="word"><b>dépan</b><i>live</i></span>';
 
-function layout(current, title, description, body, jsonLd = null) {
+function layout(current, title, description, body, jsonLd = null, { ogType = 'website', noindex = false } = {}) {
   const isHome = current === 'index.html';
   const h = (a) => (isHome ? a : `index.html${a}`);
   return `<!doctype html>
@@ -355,13 +355,18 @@ function layout(current, title, description, body, jsonLd = null) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-<meta name="theme-color" content="#1D4ED8">
+<meta name="theme-color" content="#1D4ED8">${noindex ? '\n<meta name="robots" content="noindex, follow">' : ''}
 <link rel="canonical" href="${SITE_URL}/${isHome ? '' : current}">
-<meta property="og:type" content="${jsonLd ? 'article' : 'website'}">
+<meta property="og:type" content="${ogType}">
+<meta property="og:site_name" content="${B}">
+<meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${SITE_URL}/${isHome ? '' : current}">
-<meta property="og:image" content="${SITE_URL}/icon.png">
+<meta property="og:image" content="${SITE_URL}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="fonts/jakarta-800.ttf" as="font" type="font/ttf" crossorigin>
@@ -551,14 +556,28 @@ const deletion = `<section class="page-head"><div class="wrap"><span class="kick
 <p>Détails : <a href="confidentialite.html">politique de confidentialité</a>.</p>
 </div>`;
 
-const DESC = `${COMPANY.brand} : une panne à la maison ? Un intervenant vérifié vous guide en visio, en 15 minutes, sans frais de déplacement.`;
+const DESC = `Panne d’électricité, fuite, chauffage, électroménager ? Un artisan vérifié vous guide en visio en 15 min, sans déplacement. Prix affiché d’avance.`;
+const HOME_LD = [
+  { '@context': 'https://schema.org', '@type': 'Organization', name: COMPANY.brand, legalName: COMPANY.legalName, url: SITE_URL, logo: `${SITE_URL}/icon.png`, email: COMPANY.email },
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: COMPANY.brand, url: `${SITE_URL}/`, inLanguage: 'fr-FR' },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: 'Dépannage à distance en visio',
+    serviceType: 'Assistance au dépannage à domicile par visioconférence',
+    provider: { '@type': 'Organization', name: COMPANY.brand, url: SITE_URL },
+    areaServed: { '@type': 'Country', name: 'France' },
+    offers: { '@type': 'AggregateOffer', priceCurrency: 'EUR', lowPrice: PRICE_MIN, highPrice: PRICE_MAX },
+  },
+  { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })) },
+];
 const html = {
-  'index.html': layout('index.html', `${COMPANY.brand} · Votre panne réglée en visio avec un pro`, DESC, home),
-  'suppression-compte.html': layout('suppression-compte.html', `Supprimer mon compte · ${COMPANY.brand}`, `Comment supprimer votre compte ${COMPANY.brand} et vos données.`, deletion),
+  'index.html': layout('index.html', `Dépannage à distance en visio avec un artisan · ${COMPANY.brand}`, DESC, home, HOME_LD),
+  'suppression-compte.html': layout('suppression-compte.html', `Supprimer mon compte · ${COMPANY.brand}`, `Comment supprimer votre compte ${COMPANY.brand} et vos données.`, deletion, null, { noindex: true }),
 };
 for (const p of PAGES.filter((p) => p.doc)) {
   const doc = LEGAL_DOCS[p.doc];
-  html[p.file] = layout(p.file, `${doc.title} · ${COMPANY.brand}`, `${doc.title} de l’application ${COMPANY.brand}.`, docPage(doc));
+  html[p.file] = layout(p.file, `${doc.title} · ${COMPANY.brand}`, `${doc.title} de l’application ${COMPANY.brand}.`, docPage(doc), null, { noindex: true });
 }
 
 const frDate = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -591,7 +610,7 @@ ${others.length ? `<h2>Autres conseils</h2><div class="related">${others.map((o)
       mainEntity: a.faq.map(([q, r]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: r } })),
     },
   ];
-  html[a.file] = layout(a.file, `${a.title} · ${COMPANY.brand}`, a.description, body, jsonLd);
+  html[a.file] = layout(a.file, `${a.title} · ${COMPANY.brand}`, a.description, body, jsonLd, { ogType: 'article' });
 }
 
 const todo = Object.entries(html).filter(([, h]) => /À COMPLÉTER|À VÉRIFIER/.test(h));
@@ -605,6 +624,7 @@ mkdirSync(join(out, 'fonts'), { recursive: true });
 for (const [file, h] of Object.entries(html)) writeFileSync(join(out, file), h);
 copyFileSync(join(root, 'assets/icon.png'), join(out, 'icon.png'));
 copyFileSync(join(root, 'assets/favicon.png'), join(out, 'favicon.png'));
+if (existsSync(join(root, 'assets/og.png'))) copyFileSync(join(root, 'assets/og.png'), join(out, 'og.png')); // image de partage (scripts/make-og.cjs)
 // Panel administrateur (script SQL 17) : page statique, données réservées au compte admin par Supabase.
 mkdirSync(join(out, 'admin'), { recursive: true });
 copyFileSync(join(root, 'admin/index.html'), join(out, 'admin/index.html'));
@@ -639,6 +659,7 @@ const today = new Date().toISOString().slice(0, 10);
 writeFileSync(
   join(out, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.keys(html)
+    .filter((f) => !html[f].includes('noindex'))
     .map((f) => `  <url><loc>${SITE_URL}/${f === 'index.html' ? '' : f}</loc><lastmod>${ARTICLES.find((a) => a.file === f)?.published ?? today}</lastmod></url>`)
     .join('\n')}\n</urlset>\n`,
 );
