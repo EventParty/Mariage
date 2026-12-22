@@ -36,6 +36,7 @@ Le schéma complet est dans `migrations/20261130000000_init.sql` :
    Puis le **15ᵉ script** : `migrations/20261221000000_invoices_claim.sql` (une facture n'est envoyée qu'une fois, même si deux synchronisations tournent en même temps).
    Puis le **16ᵉ script** : `migrations/20261222000000_provider_billing.sql` (informations de facturation des intervenants, mandat de facturation, relevé mensuel `my_statement`).
    Puis le **17ᵉ script** : `migrations/20261223000000_admin_panel.sql` (fonctions du panel administrateur web, `docs/ADMIN.md`).
+   Puis le **18ᵉ script** : `migrations/20261224000000_admin_push.sql` (notifications push à l'administrateur : nouvelle candidature, nouveau signalement).
 16. **Créer le compte expert** (pour un nouvel artisan, préférer la candidature dans l'app : Profil, « Vous êtes artisan ? », puis validation par l'administrateur)
    - Dans **Authentication**, puis **Users**, clique sur **Add user**.
    - Saisis l'e-mail d'Alex et un mot de passe, et coche « Auto Confirm User ».

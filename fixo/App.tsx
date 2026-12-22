@@ -67,19 +67,25 @@ function Router() {
 
   // Appui sur une notification : « X vous attend » ouvre la visio ; « Nouvelle demande » ouvre la demande.
   // App lancée par la notification : on attend que le compte soit chargé (sinon l'accueil du rôle passerait par-dessus).
-  const [pendingTap, setPendingTap] = useState<{ kind: 'ready' | 'new'; requestId: string }>();
+  const [pendingTap, setPendingTap] = useState<{ kind: 'ready' | 'new' | 'application' | 'issue'; requestId?: string }>();
   useEffect(
     () =>
       listenNotificationTaps({
         onExpertReady: (requestId) => setPendingTap({ kind: 'ready', requestId }),
         onNewRequest: (requestId) => setPendingTap({ kind: 'new', requestId }),
+        onAdmin: (kind) => setPendingTap({ kind }),
       }),
     [],
   );
   useEffect(() => {
     if (!pendingTap || booting || (session && !role)) return;
     setPendingTap(undefined);
-    if (pendingTap.kind === 'ready') {
+    if (pendingTap.kind === 'application' || pendingTap.kind === 'issue') {
+      // Notification administrateur : les écrans vérifient eux-mêmes le droit (RLS, is_admin).
+      if (session) push({ name: pendingTap.kind === 'issue' ? 'ADMIN_ISSUES' : 'ADMIN_VERIF' });
+    } else if (!pendingTap.requestId) {
+      return;
+    } else if (pendingTap.kind === 'ready') {
       setActiveId(pendingTap.requestId);
       reset({ name: 'C8' });
       push({ name: 'C9' });

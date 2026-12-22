@@ -106,13 +106,19 @@ export async function cancelNotification(id: string | null | undefined) {
  * Écoute les appuis sur les notifications (y compris celle qui a ouvert l'app) :
  * « X vous attend » → onExpertReady(requestId) ; « Nouvelle demande » → onNewRequest(requestId).
  */
-export function listenNotificationTaps(h: { onExpertReady: (requestId: string) => void; onNewRequest: (requestId: string) => void }): () => void {
+export function listenNotificationTaps(h: {
+  onExpertReady: (requestId: string) => void;
+  onNewRequest: (requestId: string) => void;
+  onAdmin?: (what: 'application' | 'issue') => void;
+}): () => void {
   if (Platform.OS === 'web') return () => undefined;
   const seen = new Set<string>();
   const handle = (r: Notifications.NotificationResponse | null) => {
     if (!r || seen.has(r.notification.request.identifier)) return;
     seen.add(r.notification.request.identifier);
     const data = r.notification.request.content.data as { type?: string; requestId?: string } | undefined;
+    if (data?.type === 'admin-application') return h.onAdmin?.('application');
+    if (data?.type === 'admin-issue') return h.onAdmin?.('issue');
     if (!data?.requestId) return;
     if (data.type === 'expert-ready') h.onExpertReady(data.requestId);
     else if (data.type === 'new-request') h.onNewRequest(data.requestId);

@@ -390,6 +390,20 @@ expect_err "un client n'a pas de relevé" as $A "select * from my_statement('$M'
 as $X "select save_billing_info(null,'2 rue B, 44000 Nantes','franchise','FR31934415621',null)" >/dev/null
 expect_eq  "franchise en base : pas de TVA, numéro effacé" "3500|0|" as $X "select amount_ht_cents||'|'||vat_cents||'|'||coalesce((select vat_number from provider_billing),'') from my_statement('$M') where invoice_id='$I1'"
 
+echo "--- Notifications administrateur (script 18)"
+TX='ExponentPushToken[alex-999]'
+as $X "select register_push_token('$TX','ios')" >/dev/null
+SR "select count(*) from claim_push_batch()" >/dev/null
+U=$(Q -c "select id from profiles where role='client' and id not in (select user_id from pro_applications where status='en_attente') and id<>'$X' limit 1")
+Q -c "insert into pro_applications(user_id,applicant_kind,kind,full_name,trade,categories) values('$U','particulier','inscription','Test','Bricoleur','{plomberie,bricolage}')" >/dev/null
+expect_eq  "nouvelle candidature : seul l'admin est notifié, sans nom" "$TX|Nouvelle candidature|Un particulier veut rejoindre Dépanlive · Plomberie, Bricolage / montage. Touchez pour la vérifier.|admin-application" SR "select string_agg(token||'|'||title||'|'||body||'|'||(data->>'type'), ',') from claim_push_batch()"
+RI=$(Q -c "select id from requests where status='terminee' and id not in (select request_id from request_issues where status='ouvert') limit 1")
+Q -c "insert into request_issues(request_id,client_id,reason,message) select id,client_id,'visio_coupee','La visio a coupé au milieu' from requests where id='$RI'" >/dev/null
+expect_eq  "nouveau signalement : l'admin est notifié (motif lisible)" "$TX|Motif : visio coupée. Touchez pour le traiter.|admin-issue" SR "select string_agg(token||'|'||body||'|'||(data->>'type'), ',') from claim_push_batch()"
+Q -c "insert into request_issues(request_id,client_id,reason,message) select r.id,r.client_id,'tarif','Trop cher pour ce que c est' from requests r where r.status='terminee' and r.id not in (select request_id from request_issues where status='ouvert') limit 1" >/dev/null
+Q -c "update request_issues set status='clos', resolution_note='déjà vu' where status='ouvert' and reason='tarif'" >/dev/null
+expect_eq  "signalement déjà traité avant l'envoi : pas de notification" 0 SR "select count(*) from claim_push_batch()"
+
 echo "--- Panel administrateur (script 17)"
 F="now()-interval '30 days'"; T="now()+interval '1 day'"
 expect_err "un client n'a pas le tableau de bord" as $A "select admin_dashboard($F,$T)"
