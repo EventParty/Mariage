@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Vidéo · lancement de Dépanlive</title>
+<!-- Vidéo verticale 1080 × 1920, 20 s, annonce du lancement (TikTok, Reels, Shorts). Rendue par
+     render.cjs --src lancement.html (version « bientôt ») ou --src "lancement.html?dispo" (jour J).
+     N'affirme que ce que l'app fait : 7 domaines, artisans vérifiés (SIRET + RC Pro), visio de 15 min,
+     prix fixé par l'artisan et affiché avant de payer, débit après l'appel, pas de déplacement.
+     Pas de « remboursé si pas réglé » (le remboursement passe par un signalement examiné). -->
+<link rel="stylesheet" href="video.css">
+<style>
+.dom{display:grid;grid-template-columns:1fr 1fr;gap:22px;width:900px;margin-top:60px}
+.dom div{display:flex;align-items:center;gap:20px;padding:26px 28px;border-radius:30px;background:#111C33;border:3px solid #1E3A8A;font-weight:800;font-size:38px;opacity:0}
+.dom svg{width:56px;height:56px;flex:none;color:#60A5FA}
+.dom div.wide{grid-column:1 / span 2;justify-content:center}
+.perk{display:flex;align-items:center;gap:30px;width:900px;padding:34px 40px;border-radius:38px;background:#111C33;border:3px solid #1E3A8A;margin-top:26px;opacity:0}
+.perk svg{width:78px;height:78px;flex:none;padding:16px;border-radius:24px;background:#0A5BFF;box-sizing:content-box}
+.perk b{font-weight:800;font-size:46px;display:block}.perk span{font-size:32px;color:#94A3B8;font-weight:700}
+.badge{display:inline-block;padding:18px 40px;border-radius:999px;background:#F97316;color:#fff;font-weight:800;font-size:46px;letter-spacing:.02em}
+.cta{margin-top:60px;padding:30px 60px;border-radius:999px;background:#fff;color:#0B1220;font-weight:800;font-size:52px}
+.confetti{position:absolute;inset:0;pointer-events:none;z-index:0}
+#s1>:not(.confetti){position:relative;z-index:1}
+.confetti i{position:absolute;width:22px;height:36px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="bar"><div id="prog"></div></div>
+
+<!-- 1. Annonce -->
+<section class="scene" id="s1" style="background:radial-gradient(900px 800px at 50% 42%,#1D4ED8,#0B1220 72%)">
+  <div class="confetti" id="conf"></div>
+  <div class="badge" id="b1">ÇA ARRIVE&nbsp;!</div>
+  <div class="word" id="logo1" style="font-size:170px;margin-top:50px"><b style="color:#3B82F6">dépan</b><i>live</i></div>
+  <div class="big" id="t1" style="margin-top:40px;font-size:80px">Le dépannage <span class="hl">en visio</span></div>
+</section>
+
+<!-- 2. Les pannes -->
+<section class="scene" id="s2">
+  <div class="big" style="font-size:88px">Une panne à la maison&nbsp;?</div>
+  <div class="dom">
+    <div id="d1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></svg>Électricité</div>
+    <div id="d2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3.5s6 6.4 6 10.6a6 6 0 0 1-12 0C6 9.9 12 3.5 12 3.5z"/></svg>Plomberie</div>
+    <div id="d3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3c2 3 5 4 5 9a5 5 0 0 1-10 0c0-3 2-4 2-6 2 1 3 3 3 3"/></svg>Chauffage</div>
+    <div id="d4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2.5" width="16" height="19" rx="3"/><circle cx="12" cy="13.5" r="4.5"/></svg>Électroménager</div>
+    <div id="d5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg>VMC</div>
+    <div id="d6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v5M16 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></svg>Borne</div>
+    <div id="d7" class="wide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg>Serrurerie · bricolage</div>
+  </div>
+</section>
+
+<!-- 3. La visio -->
+<section class="scene" id="s3">
+  <div class="mid">Un artisan vérifié te guide <span class="hl">en visio</span></div>
+  <div class="phone" style="margin-top:50px;transform:scale(.9);transform-origin:top center;margin-bottom:-104px;background:#1E293B">
+    <div class="notch"></div>
+    <div class="cam"></div>
+    <div class="panel">
+      <div class="brk"><div class="slot"></div><div class="lev"></div></div>
+      <div class="brk"><div class="slot"></div><div class="lev" id="lev3" style="top:98px"></div></div>
+      <div class="brk"><div class="slot"></div><div class="lev"></div></div>
+    </div>
+    <svg viewBox="0 0 528 1008" style="position:absolute;inset:0"><circle cx="264" cy="430" r="80" fill="none" stroke="#F97316" stroke-width="10" stroke-dasharray="510" id="ann3"/></svg>
+    <div class="tag">● Alex<small>Électricien · Pro vérifié</small></div>
+    <div class="mini"><div></div></div>
+    <div class="bubble" id="bub3"><small>Alex</small>Remonte celui que j’entoure 👆</div>
+    <div class="ui"><span></span><span></span><span class="end"></span></div>
+  </div>
+</section>
+
+<!-- 4. Promesses -->
+<section class="scene" id="s4">
+  <div class="big" style="font-size:84px">Simple et clair</div>
+  <div class="perk" id="p1"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 5.5v6c0 4.6 3.2 8.4 7.5 10 4.3-1.6 7.5-5.4 7.5-10v-6z"/><path d="m8.8 12 2.2 2.2 4.4-4.4"/></svg><div><b>Artisans vérifiés</b><span>SIRET et assurance contrôlés</span></div></div>
+  <div class="perk" id="p2"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16V8h11v8M14 11h4l3 3v2h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/><path d="M2 3l20 18"/></svg><div><b>Zéro déplacement</b><span>visio de 15 minutes</span></div></div>
+  <div class="perk" id="p3"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M17.5 6.5A7 7 0 1 0 17.5 17.5"/><path d="M4 10h9M4 14h9"/></svg><div><b>Prix affiché avant</b><span>payé après l’appel</span></div></div>
+</section>
+
+<!-- 5. Fin -->
+<section class="scene" id="s5" style="background:radial-gradient(900px 800px at 50% 40%,#1D4ED8,#0B1220 72%);">
+  <div class="word" style="font-size:170px"><b style="color:#3B82F6">dépan</b><i>live</i></div>
+  <div class="mid" style="margin-top:40px">Une panne&nbsp;? Un artisan en visio.</div>
+  <div class="cta" id="cta">Bientôt sur iPhone et Android</div>
+  <div class="small" style="margin-top:34px;color:#FDBA74;font-size:50px">depanlive.fr</div>
+  <div class="small" style="margin-top:50px;font-size:34px;color:#94A3B8">Artisan&nbsp;? Rejoins-nous dans l’app</div>
+</section>
+
+<script>
+const DISPO = location.search.includes('dispo');
+if (DISPO) { document.getElementById('cta').textContent = 'Disponible maintenant'; document.getElementById('b1').textContent = 'C’EST LANCÉ !'; }
+const D = 20;
+window.VIDEO = { duration: D, sounds: [], name: DISPO ? 'depanlive-lancement-dispo' : 'depanlive-lancement-bientot' };
+const S = [['s1',0,3.6],['s2',3.6,8],['s3',8,12.6],['s4',12.6,16.4],['s5',16.4,20]];
+const $ = (id) => document.getElementById(id);
+const cl = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => 1 - Math.pow(1 - cl(x), 3);
+const back = (x) => { x = cl(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const show = (el, t, at, d = .35, dy = 40) => { el.style.opacity = cl((t - at) / d); el.style.transform = `translateY(${(1 - ease((t - at) / d)) * dy}px)`; };
+
+// Confettis déterministes (même rendu à chaque image).
+const COLORS = ['#3B82F6', '#F97316', '#FDBA74', '#93C5FD', '#fff'];
+const conf = [];
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 46; i++) {
+  const el = document.createElement('i'); el.style.background = COLORS[i % 5]; $('conf').appendChild(el);
+  conf.push({ el, x: rnd() * 1080, vx: (rnd() - .5) * 500, vy: -900 - rnd() * 900, r: rnd() * 720, delay: rnd() * .3 });
+}
+
+window.render = (t) => {
+  $('prog').style.width = (100 * t / D) + '%';
+  for (const [id, a, b] of S) {
+    const el = $(id);
+    const fin = id === 's1' ? 1 : cl((t - a) / .2), fout = id === 's5' ? 1 : cl((b - t) / .2);
+    el.style.opacity = t >= a - .001 && t <= b ? Math.min(fin, fout) : 0;
+    el.style.transform = id === 's1' ? '' : `translateY(${(1 - ease((t - a) / .45)) * 50}px)`;
+  }
+  // 1 : badge, logo, confettis
+  $('b1').style.transform = `scale(${back(t / .45)})`; $('b1').style.opacity = cl(t / .15);
+  $('logo1').style.transform = `scale(${.7 + .3 * back((t - .35) / .5)})`; $('logo1').style.opacity = cl((t - .35) / .2);
+  show($('t1'), t, 1.1);
+  for (const c of conf) {
+    const k = Math.max(0, t - .35 - c.delay);
+    c.el.style.left = (c.x + c.vx * k) + 'px';
+    c.el.style.top = (1500 + c.vy * k + 900 * k * k) + 'px';
+    c.el.style.transform = `rotate(${c.r + 400 * k}deg)`;
+    c.el.style.opacity = t < .35 + c.delay ? 0 : cl((3.2 - t) / .4);
+  }
+  // 2 : domaines un par un
+  ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7'].forEach((d, i) => show($(d), t, 4.4 + i * .3, .3, 30));
+  // 3 : l'artisan entoure le disjoncteur, puis il est remonté
+  $('ann3').style.strokeDashoffset = 510 * (1 - ease((t - 9.0) / .6));
+  show($('bub3'), t, 9.6, .3, 20);
+  $('lev3').style.top = (98 - 54 * ease((t - 11.2) / .25)) + 'px';
+  $('lev3').style.background = t > 11.3 ? '#22C55E' : '#EF4444';
+  // 4 : trois promesses
+  show($('p1'), t, 13.2); show($('p2'), t, 13.9); show($('p3'), t, 14.6);
+  // 5 : bouton qui pulse
+  $('cta').style.transform = `scale(${1 + .05 * Math.sin(Math.PI * cl((t - 17.4) / .5))})`;
+};
+
+if (location.search.includes('play')) { const t0 = performance.now(); const loop = () => { render(((performance.now() - t0) / 1000) % D); requestAnimationFrame(loop); }; loop(); }
+else render(0);
+</script>
+</body>
+</html>

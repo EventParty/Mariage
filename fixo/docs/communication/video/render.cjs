@@ -10,18 +10,23 @@ const out = path.resolve(process.argv[2] || '.');
 const fi = process.argv.indexOf('--frames');
 const si = process.argv.indexOf('--src');
 const SRC = si > 0 ? process.argv[si + 1] : 'disjoncteur.html';
-const NAME = SRC === 'disjoncteur.html' ? 'depanlive-tiktok-disjoncteur' : 'depanlive-tiktok-' + SRC.replace(/\.html$/, '');
-const FPS = 30, DUR = 30;
+let NAME = SRC === 'disjoncteur.html' ? 'depanlive-tiktok-disjoncteur' : 'depanlive-tiktok-' + SRC.replace(/\.html.*$/, '');
+const FPS = 30;
+let DUR = 30;
 
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
-  await p.goto('file://' + path.join(__dirname, SRC));
+  const [file, query] = SRC.split('?');
+  await p.goto('file://' + path.join(__dirname, file) + (query !== undefined ? '?' + query : ''));
   await p.evaluate(() => document.fonts.ready);
+  const meta = await p.evaluate(() => window.VIDEO || {});
+  if (meta.duration) DUR = meta.duration;
+  if (meta.name) NAME = meta.name;
   if (fi > 0) {
     for (const t of process.argv[fi + 1].split(',').map(Number)) {
       await p.evaluate((t) => window.render(t), t);
-      await p.screenshot({ path: path.join(out, `frame-${t}.png`) });
+      await p.screenshot({ path: path.join(out, `${NAME}-frame-${t}.png`) });
     }
     await b.close();
     return;
