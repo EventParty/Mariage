@@ -86,7 +86,39 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .item .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .item textarea { width: 100%; min-height: 60px; margin-top: 8px; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 10px; display: none; z-index: 20; }
+nav button svg { display: none; }
 @media (max-width: 600px) { .hbar { grid-template-columns: 100px 1fr 32px; } .kpi .v { font-size: 22px; } }
+/* Téléphone : barre d'onglets en bas, tableaux en fiches */
+@media (max-width: 700px) {
+  .bar { padding: 8px 12px; gap: 8px; flex-wrap: nowrap; justify-content: space-between; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); justify-content: space-around;
+    gap: 0; padding: 4px 2px calc(4px + env(safe-area-inset-bottom)); z-index: 10; flex-wrap: nowrap; }
+  nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; padding: 6px 2px; border-radius: 10px; }
+  nav button svg { display: block; width: 22px; height: 22px; }
+  nav button.on { background: none; }
+  nav .dot { position: absolute; top: 2px; left: 55%; margin: 0; }
+  main { padding: 12px 12px calc(86px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 21px; margin: 4px 0 12px; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kpi { padding: 10px 12px; }
+  .card { padding: 12px; border-radius: 12px; }
+  .two { grid-template-columns: 1fr; }
+  .filters { flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px 12px; padding: 0 12px 2px; scrollbar-width: none; }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters .chip, .filters input, .filters .btn { flex: 0 0 auto; }
+  #sf { flex-wrap: wrap; } #sf input { flex: 1 1 100%; }
+  .cardlist { background: none; border: 0; padding: 0; overflow: visible; }
+  table.resp, table.resp tbody { display: block; }
+  table.resp tr:has(th) { display: none; }
+  table.resp tr { display: block; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: var(--card); }
+  table.resp td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border: 0; padding: 3px 0; text-align: right; }
+  table.resp td::before { content: attr(data-l); color: var(--muted); font-size: 12px; text-align: left; flex-shrink: 0; }
+  table.resp td.main { display: block; text-align: left; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+  table.resp td.main::before { content: none; }
+  table.resp td:empty { display: none; }
+  .item .row .btn { flex: 1; }
+  .hbar { grid-template-columns: 110px 1fr 32px; }
+}
 </style>
 </head>
 <body>
@@ -145,11 +177,15 @@ async function boot() {
 function shell() {
   const t = state.todo || {};
   const pending = (t.applications || 0) + (t.issues || 0) + (t.invoices_failed || 0) + (t.waiting || 0);
-  const tabs = [['dash', 'Tableau de bord'], ['todo', 'À traiter', pending], ['experts', 'Intervenants'], ['search', 'Recherche'], ['invoices', 'Factures']];
+  const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const tabs = [['dash', 'Tableau de bord', 0, I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), 'Stats'], ['todo', 'À traiter', pending, I('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'), 'À traiter'],
+    ['experts', 'Intervenants', 0, I('<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/>'), 'Pros'],
+    ['search', 'Recherche', 0, I('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'), 'Chercher'], ['invoices', 'Factures', 0, I('<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/>'), 'Factures']];
+  const mobile = matchMedia('(max-width: 700px)').matches;
   $('#app').innerHTML = `<header><div class="bar"><div class="logo">dépan<i>live</i><small>ADMIN</small></div>
-    <nav>${tabs.map(([k, l, n]) => `<button data-tab="${k}" class="${state.tab === k ? 'on' : ''}">${l}${n ? `<span class="dot">${n}</span>` : ''}</button>`).join('')}</nav>
+    <nav>${tabs.map(([k, l, n, ic, short]) => `<button data-tab="${k}" class="${state.tab === k ? 'on' : ''}" aria-label="${l}">${ic}<span>${mobile ? short : l}</span>${n ? `<span class="dot">${n}</span>` : ''}</button>`).join('')}</nav>
     <button class="btn ghost" id="out">Déconnexion</button></div></header><main id="main"><p class="muted">Chargement…</p></main>`;
-  document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; shell(); }));
+  document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; shell(); scrollTo(0, 0); }));
   $('#out').onclick = async () => { await sb.auth.signOut(); loginView(); };
   ({ dash, todo: todoView, experts, search, invoices })[state.tab]().catch((e) => ($('#main').innerHTML = `<div class="card err">${esc(e.message)}</div>`));
 }
@@ -179,13 +215,13 @@ function periodBar(onChange) {
 
 /* ---------- Graphique en barres (une série, survol = info-bulle) ---------- */
 function barChart(id, rows, key, fmt) {
-  const W = 640, H = 200, L = 44, B = 24, T = 8;
+  const small = innerWidth < 700, W = small ? 360 : 640, H = small ? 180 : 200, L = small ? 34 : 44, B = 24, T = 8;
   const max = Math.max(1, ...rows.map((r) => r[key]));
   const nice = (() => { const p = Math.pow(10, Math.floor(Math.log10(max))); return Math.ceil(max / p) * p; })();
   const n = rows.length, gap = 2, bw = Math.max(1, (W - L) / n - gap);
   const y = (v) => T + (H - T - B) * (1 - v / nice);
   const ticks = [0, nice / 2, nice];
-  const step = Math.ceil(n / 8);
+  const step = Math.ceil(n / (small ? 4 : 8));
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(id)}">`;
   ticks.forEach((t) => { s += `<line class="gridline" x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}"/><text class="axis" x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${fmt(t, true)}</text>`; });
   rows.forEach((r, i) => {
@@ -201,7 +237,7 @@ function barChart(id, rows, key, fmt) {
     const box = document.getElementById(id); if (!box) return;
     const tip = box.querySelector('.tip');
     box.querySelectorAll('.hit').forEach((h) => {
-      h.onmousemove = (e) => {
+      h.onmousemove = h.onclick = (e) => {
         const r = rows[h.dataset.i]; const rect = box.getBoundingClientRect();
         tip.innerHTML = `${new Date(r.day).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} : <b>${fmt(r[key])}</b>`;
         tip.style.left = e.clientX - rect.left + 'px'; tip.style.top = e.clientY - rect.top + 'px'; tip.style.display = 'block';
@@ -248,9 +284,9 @@ async function dash() {
     <div class="card"><h2>Villes</h2>${hbars(d.by_city, (r) => r.city)}</div>
   </div>
   <div class="card"><h2>Couverture des domaines</h2><p class="muted small">Où recruter : domaines sans intervenant, ou sans personne disponible en ce moment. ${nb(t.experts_available)} intervenant(s) disponible(s) maintenant, ${nb(t.in_visio)} visio(s) en cours.</p>
-    <div class="scroll"><table><tr><th>Domaine</th><th class="num">Intervenants</th><th class="num">Pro vérifiés</th><th class="num">Disponibles</th><th></th></tr>
-    ${cov.map((c) => `<tr><td>${esc(CAT[c.category] || c.category)}</td><td class="num">${c.experts}</td><td class="num">${c.verified}</td><td class="num">${c.available}</td>
-      <td>${c.experts === 0 ? '<span class="tag t-danger">Personne</span>' : c.available === 0 ? '<span class="tag t-warn">Personne en ligne</span>' : '<span class="tag t-ok">Couvert</span>'}</td></tr>`).join('')}</table></div></div>`;
+    <div class="scroll"><table class="resp"><tr><th>Domaine</th><th class="num">Intervenants</th><th class="num">Pro vérifiés</th><th class="num">Disponibles</th><th></th></tr>
+    ${cov.map((c) => `<tr><td class="main"><b>${esc(CAT[c.category] || c.category)}</b></td><td class="num" data-l="Intervenants">${c.experts}</td><td class="num" data-l="Pro vérifiés">${c.verified}</td><td class="num" data-l="Disponibles">${c.available}</td>
+      <td data-l="État">${c.experts === 0 ? '<span class="tag t-danger">Personne</span>' : c.available === 0 ? '<span class="tag t-warn">Personne en ligne</span>' : '<span class="tag t-ok">Couvert</span>'}</td></tr>`).join('')}</table></div></div>`;
 }
 
 /* ---------- À traiter ---------- */
@@ -321,14 +357,14 @@ function issueItem(i) {
 async function experts() {
   const list = await rpc('admin_experts');
   const soon = (d) => d && new Date(d) - Date.now() < 30 * 86400000;
-  $('#main').innerHTML = `<h1>Intervenants (${list.length})</h1><div class="card scroll"><table>
+  $('#main').innerHTML = `<h1>Intervenants (${list.length})</h1><div class="card scroll cardlist"><table class="resp">
     <tr><th>Nom</th><th>Statut</th><th>Domaines</th><th class="num">Tarif</th><th class="num">Visios</th><th class="num">Note</th><th class="num">CA TTC</th><th>Dernière demande</th></tr>
-    ${list.map((e) => `<tr><td><b>${esc(e.name || '—')}</b>${e.is_admin ? ' <span class="tag t-muted">admin</span>' : ''}<div class="small muted">${esc(e.company || '')} ${esc(e.email || '')} ${esc(e.phone || '')}</div><div class="small muted">${esc(e.zone || '')}</div></td>
-      <td>${e.available ? '<span class="tag t-ok">Disponible</span>' : '<span class="tag t-muted">Hors ligne</span>'}<br>
-        ${e.kind === 'particulier' ? '<span class="tag t-muted">Particulier</span>' : e.verified ? `<span class="tag ${soon(e.rc_pro_expires_on) ? 't-warn' : 't-ok'}">Pro vérifié → ${day(e.rc_pro_expires_on)}</span>` : '<span class="tag t-warn">Sans badge</span>'}</td>
-      <td class="small">${(e.categories || []).map((c) => CAT[c] || c).join(', ')}</td>
-      <td class="num">${eur(e.price)}</td><td class="num">${nb(e.visios)}</td>
-      <td class="num">${e.rating ? `${String(e.rating).replace('.', ',')} (${e.reviews})` : '—'}</td><td class="num">${eur(e.revenue)}</td><td>${day(e.last_request)}</td></tr>`).join('')}
+    ${list.map((e) => `<tr><td class="main"><b>${esc(e.name || '—')}</b>${e.is_admin ? ' <span class="tag t-muted">admin</span>' : ''}<div class="small muted">${esc(e.company || '')} ${esc(e.email || '')} ${esc(e.phone || '')}</div><div class="small muted">${esc(e.zone || '')}</div></td>
+      <td data-l="Statut"><span>${e.available ? '<span class="tag t-ok">Disponible</span>' : '<span class="tag t-muted">Hors ligne</span>'}<br>
+        ${e.kind === 'particulier' ? '<span class="tag t-muted">Particulier</span>' : e.verified ? `<span class="tag ${soon(e.rc_pro_expires_on) ? 't-warn' : 't-ok'}">Pro vérifié → ${day(e.rc_pro_expires_on)}</span>` : '<span class="tag t-warn">Sans badge</span>'}</span></td>
+      <td class="small" data-l="Domaines">${(e.categories || []).map((c) => CAT[c] || c).join(', ')}</td>
+      <td class="num" data-l="Tarif">${eur(e.price)}</td><td class="num" data-l="Visios">${nb(e.visios)}</td>
+      <td class="num" data-l="Note">${e.rating ? `${String(e.rating).replace('.', ',')} (${e.reviews})` : '—'}</td><td class="num" data-l="CA TTC">${eur(e.revenue)}</td><td data-l="Dernière demande">${day(e.last_request)}</td></tr>`).join('')}
   </table></div>`;
 }
 
@@ -336,15 +372,15 @@ async function experts() {
 async function search() {
   $('#main').innerHTML = `<h1>Recherche</h1><div class="card"><form id="sf" class="filters" style="margin:0">
     <input id="q" placeholder="Nom, e-mail, téléphone, ville, intervenant, n° de facture…" style="flex:1;min-width:240px" value="${esc(state.q || '')}">
-    <button class="btn">Chercher</button></form><p class="small muted" style="margin:8px 0 0">Astuce : « en_attente » n’est pas cherchable ; utilisez le nom ou la ville du client.</p></div><div id="res"></div>`;
+    <button class="btn">Chercher</button></form></div><div id="res"></div>`;
   $('#sf').onsubmit = (e) => { e.preventDefault(); state.q = $('#q').value; run(); };
   async function run() {
     const rows = await rpc('admin_search', { q: state.q || '' });
-    $('#res').innerHTML = `<div class="card scroll">${rows.length ? `<table><tr><th>Date</th><th>Client</th><th>Demande</th><th>Intervenant</th><th>Statut</th><th>Paiement</th><th>Factures</th><th></th></tr>
-      ${rows.map((r) => `<tr><td>${dt(r.created_at)}</td><td><b>${esc(r.client_name || r.client_label || '—')}</b><div class="small muted">${esc(r.client_email || '')} ${esc(r.client_phone || '')}</div></td>
-        <td class="small">${esc(CAT[r.category] || r.category)}<br>${esc(r.symptom_label)}</td><td>${esc(r.expert_name || '—')}</td>
-        <td><span class="tag t-muted">${esc(STATUS[r.status] || r.status)}</span></td><td>${esc(PAY[r.payment] || '—')}${r.price_cents ? `<div class="small muted">${eur(r.price_cents)}</div>` : ''}</td>
-        <td class="small">${esc(r.invoices || '—')}</td>
+    $('#res').innerHTML = `<div class="card scroll ${rows.length ? 'cardlist' : ''}">${rows.length ? `<table class="resp"><tr><th>Date</th><th>Client</th><th>Demande</th><th>Intervenant</th><th>Statut</th><th>Paiement</th><th>Factures</th><th></th></tr>
+      ${rows.map((r) => `<tr><td data-l="Date">${dt(r.created_at)}</td><td class="main"><b>${esc(r.client_name || r.client_label || '—')}</b><div class="small muted">${esc(r.client_email || '')} ${r.client_phone ? `<a href="tel:${esc(r.client_phone)}">${esc(r.client_phone)}</a>` : ''}</div></td>
+        <td class="small" data-l="Demande"><span>${esc(CAT[r.category] || r.category)}<br>${esc(r.symptom_label)}</span></td><td data-l="Intervenant">${esc(r.expert_name || '—')}</td>
+        <td data-l="Statut"><span class="tag t-muted">${esc(STATUS[r.status] || r.status)}</span></td><td data-l="Paiement"><span>${esc(PAY[r.payment] || '—')}${r.price_cents ? ` · ${eur(r.price_cents)}` : ''}</span></td>
+        <td class="small" data-l="Factures">${esc(r.invoices || '—')}</td>
         <td>${['annulee', 'remboursee', 'brouillon'].includes(r.status) ? '' : `<button class="btn ghost" data-refund="${r.id}">Rembourser</button>`}</td></tr>`).join('')}</table>`
       : `<p class="muted small">${(state.q || '').trim().length < 2 ? 'Tapez au moins 2 caractères.' : 'Aucun résultat.'}</p>`}</div>`;
     document.querySelectorAll('[data-refund]').forEach((b) => (b.onclick = async () => {
@@ -368,10 +404,10 @@ async function invoices() {
       <div class="kpi"><div class="l">Total HT</div><div class="v">${eur(tot.ht)}</div></div>
       <div class="kpi"><div class="l">TVA collectée</div><div class="v">${eur(tot.tva)}</div></div>
       <div class="kpi"><div class="l">Pièces</div><div class="v">${rows.length}</div><div class="s"><button class="btn sec" id="csv" ${rows.length ? '' : 'disabled'}>Exporter CSV (comptable)</button></div></div></div>
-    <div class="card scroll">${rows.length ? `<table><tr><th>Date</th><th>Numéro</th><th>Client</th><th>Prestation</th><th class="num">TTC</th><th class="num">HT</th><th class="num">TVA</th><th>Envoi</th><th></th></tr>
-    ${rows.map((i) => `<tr><td>${day(i.issued_at)}</td><td><b>${esc(i.number)}</b></td><td>${esc(i.client_name)}<div class="small muted">${esc(i.client_email || '')}</div></td>
-      <td class="small">${esc(i.description)}</td><td class="num">${eur(sign(i) * i.amount_ttc_cents)}</td><td class="num">${eur(sign(i) * i.amount_ht_cents)}</td><td class="num">${eur(sign(i) * i.vat_cents)}</td>
-      <td>${i.emailed_at ? `<span class="tag t-ok">Envoyée ${day(i.emailed_at)}</span>` : i.email_attempts >= 5 ? `<span class="tag t-danger" title="${esc(i.email_error || '')}">Échec</span>` : '<span class="tag t-warn">En attente</span>'}</td>
+    <div class="card scroll ${rows.length ? 'cardlist' : ''}">${rows.length ? `<table class="resp"><tr><th>Date</th><th>Numéro · client</th><th>Prestation</th><th class="num">TTC</th><th class="num">HT</th><th class="num">TVA</th><th>Envoi</th><th></th></tr>
+    ${rows.map((i) => `<tr><td data-l="Date">${day(i.issued_at)}</td><td class="main"><b>${esc(i.number)}</b> · ${esc(i.client_name)}<div class="small muted">${esc(i.client_email || '')}</div></td>
+      <td class="small" data-l="Prestation">${esc(i.description)}</td><td class="num" data-l="TTC"><b>${eur(sign(i) * i.amount_ttc_cents)}</b></td><td class="num" data-l="HT">${eur(sign(i) * i.amount_ht_cents)}</td><td class="num" data-l="TVA">${eur(sign(i) * i.vat_cents)}</td>
+      <td data-l="Envoi">${i.emailed_at ? `<span class="tag t-ok">Envoyée ${day(i.emailed_at)}</span>` : i.email_attempts >= 5 ? `<span class="tag t-danger" title="${esc(i.email_error || '')}">Échec</span>` : '<span class="tag t-warn">En attente</span>'}</td>
       <td style="white-space:nowrap">${i.pdf_path ? `<button class="btn ghost" data-pdf="${esc(i.pdf_path)}">PDF</button>` : ''}<button class="btn ghost" data-resend="${i.id}">Renvoyer</button></td></tr>`).join('')}</table>`
       : '<p class="muted small">Aucune facture sur la période.</p>'}</div>`;
   document.querySelectorAll('[data-pdf]').forEach((b) => (b.onclick = async () => {
