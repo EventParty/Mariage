@@ -10,6 +10,8 @@ import { attempt, useStore } from '../store';
 import { Badge, Btn, C, Card, Chip, Gap, H1, H2, P, Screen, VerifiedBadge } from '../ui';
 import { GuestCard } from './client';
 
+const ADMIN_PANEL_URL = 'https://depanlive.fr/admin/';
+
 /* ---------- Dates ---------- */
 
 /** « 31/12/2027 » → « 2027-12-31 » (ou null si la date n'existe pas). */
@@ -584,6 +586,7 @@ export function ProStatusCard() {
         </Card>
         {pro.isAdmin ? <AdminEntry count={pendingCount} /> : null}
         {pro.isAdmin ? <AdminEntry count={issuesCount} issues /> : null}
+        {pro.isAdmin ? <AdminWebEntry /> : null}
       </>
     );
   const tone = !pro.verified ? 'danger' : left != null && left <= 30 ? 'warn' : 'ok';
@@ -609,6 +612,7 @@ export function ProStatusCard() {
       </Card>
       {pro.isAdmin ? <AdminEntry count={pendingCount} /> : null}
       {pro.isAdmin ? <AdminEntry count={issuesCount} issues /> : null}
+      {pro.isAdmin ? <AdminWebEntry /> : null}
     </>
   );
 }
@@ -641,6 +645,17 @@ export function ProDashboardAlerts() {
       {pro.isAdmin && pendingCount > 0 ? <AdminEntry count={pendingCount} /> : null}
       {pro.isAdmin && issuesCount > 0 ? <AdminEntry count={issuesCount} issues /> : null}
     </>
+  );
+}
+
+/** Lien vers le panel administrateur web (Safari), dans « Mon espace » seulement. */
+function AdminWebEntry() {
+  return (
+    <Pressable onPress={() => Linking.openURL(ADMIN_PANEL_URL)} style={({ pressed }) => [st.adminRow, pressed && { opacity: 0.8 }]} accessibilityRole="link" accessibilityHint="Ouvre le panel dans Safari">
+      <Ionicons name="bar-chart-outline" size={20} color={C.primary} />
+      <Text style={st.adminText}>Panel admin</Text>
+      <Ionicons name="open-outline" size={18} color={C.muted} style={{ marginLeft: 6 }} />
+    </Pressable>
   );
 }
 
