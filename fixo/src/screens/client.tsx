@@ -82,7 +82,7 @@ export function C1Home() {
             push({ name: 'C2' });
           }}
         />
-        <Text style={st.heroPrice}>{fmtRange(range)} la visio · remboursée si le problème n’est pas réglé</Text>
+        <Text style={st.heroPrice}>{fmtRange(range)} la visio · débitée après l’appel</Text>
       </View>
       <Gap />
 
@@ -764,8 +764,9 @@ export function C7Payment() {
         </View>
       </Card>
       <View style={st.refundCard}>
-        <RefundLine text="Remboursée si le problème n’est pas réglé ou s’il faut un déplacement" />
-        <RefundLine text="Remboursée aussi si vous signez le devis" />
+        <RefundLine text="Remboursée si vous signez le devis de l’intervenant" />
+        <RefundLine text="Rien n’est débité si aucun intervenant ne prend votre demande" />
+        <RefundLine text="Problème pas réglé ? Signalez-le, remboursement possible" />
       </View>
       {fixed ? (
         <P muted>Empreinte bancaire seulement : vous n’êtes débité qu’après l’appel. Si personne ne vous répond, rien n’est débité.</P>

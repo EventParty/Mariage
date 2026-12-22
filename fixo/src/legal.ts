@@ -3,7 +3,7 @@
 // Toute modification de fond des CGU ou de la politique : changer LEGAL_VERSION (les utilisateurs
 // acceptent une version datée, enregistrée dans profiles.terms_version).
 
-export const LEGAL_VERSION = '2026-12-19';
+export const LEGAL_VERSION = '2026-12-22';
 
 // Limites du tarif d'une visio : mêmes valeurs que PRICE_MIN / PRICE_MAX (src/data.ts) et que la contrainte
 // SQL profiles_visio_price_cents_check (script 13). Recopiées ici : ce fichier est aussi lu par le générateur du site.
@@ -235,7 +235,7 @@ export const LEGAL_DOCS: Record<LegalDocId, LegalDoc> = {
         title: 'Prix et paiement',
         body: [
           `Chaque intervenant fixe le prix de sa visio, entre ${PRICE_MIN} et ${PRICE_MAX} € TTC. Avant le paiement, le client voit le prix, ou la fourchette des prix des intervenants qui peuvent prendre sa demande. Le paiement est traité par Stripe (carte bancaire, Apple Pay, Google Pay) : une empreinte bancaire du prix le plus élevé de cette fourchette est réalisée avant l’appel ; après l’appel, seul le prix de l’intervenant qui a réalisé la visio est débité et le reste de l’empreinte est libéré. Si la visio n’a pas lieu (demande annulée, aucun intervenant disponible), l’empreinte est libérée sans débit.`,
-          'La visio est remboursée si le problème n’est pas réglé, s’il faut un déplacement, si le client signe le devis proposé, ou si aucun intervenant n’a pu la réaliser.',
+          'La visio est remboursée automatiquement si le client signe le devis proposé par l’intervenant. Si le problème n’est pas réglé, le client peut le signaler dans l’application dans les 7 jours suivant la visio : Dépanlive étudie chaque signalement et peut décider d’un remboursement, avec une réponse motivée.',
         ],
       },
       {

@@ -409,7 +409,7 @@ const CATS = [
 ];
 
 const FAQ = [
-  ['Combien coûte une visio ?', `Chaque intervenant fixe son prix, entre ${PRICE_MIN} et ${PRICE_MAX} € TTC la visio de 15 minutes. Le prix est affiché avant de payer et vous ne payez que celui de l’intervenant qui prend votre demande, après l’appel. La visio est remboursée si le problème n’est pas réglé, s’il faut un déplacement, si vous signez le devis proposé, ou si aucun intervenant n’a pu la réaliser.`],
+  ['Combien coûte une visio ?', `Chaque intervenant fixe son prix, entre ${PRICE_MIN} et ${PRICE_MAX} € TTC la visio de 15 minutes. Le prix est affiché avant de payer et vous ne payez que celui de l’intervenant qui prend votre demande, après l’appel. La visio est remboursée si vous signez le devis proposé, et rien n’est débité si aucun intervenant ne la réalise. Si le problème n’est pas réglé, signalez-le dans l’app : chaque cas est étudié et un remboursement est possible.`],
   ['Qui sont les intervenants ?', 'Des artisans vérifiés (SIRET contrôlé et assurance responsabilité civile professionnelle à jour, badge « Pro vérifié ») et des particuliers bricoleurs, clairement signalés. L’électricité, la VMC et les bornes de recharge sont réservées aux artisans vérifiés.'],
   ['Quand puis-je être aidé ?', 'Tout de suite si un intervenant est disponible, ou au créneau de votre choix. Si personne ne répond rapidement, vous pouvez choisir un créneau sans repayer, ou annuler sans frais.'],
   ['Faut-il un compte ?', 'Vous décrivez votre panne sans compte. La connexion (Apple, Google ou e-mail) n’est demandée qu’au moment du paiement, pour suivre votre demande.'],
@@ -429,7 +429,7 @@ const home = `
 <div class="visual">
 ${phone}
 <div class="chip c1">${icon('shield')}<span>Pro vérifié<small>SIRET + RC Pro contrôlés</small></span></div>
-<div class="chip c2">${icon('euro')}<span>Prix affiché d’avance<small>remboursé si pas réglé</small></span></div>
+<div class="chip c2">${icon('euro')}<span>Prix affiché d’avance<small>débité après l’appel</small></span></div>
 <div class="chip c3">${icon('pin')}<span>Sans déplacement<small>depuis chez vous</small></span></div>
 </div>
 </div></section>
@@ -466,8 +466,8 @@ ${CATS.map((c) => `<div class="cat">${icon(c.i)}<h3>${c.t}</h3><p>${c.d}</p>${c.
 <div class="split">
 <div>
 <span class="kicker">Tarif</span>
-<h2 class="title">Un prix clair, et remboursé si ça ne sert pas</h2>
-<p class="sub">Vous payez la visio, pas le déplacement. Et si elle ne règle rien, elle ne vous coûte rien.</p>
+<h2 class="title">Un prix clair, sans mauvaise surprise</h2>
+<p class="sub">Vous payez la visio, pas le déplacement. Et si elle ne règle rien, dites-le-nous : chaque cas est étudié.</p>
 <div class="perks">
 <div class="perk">${icon('clock')}<div><h3>Plus besoin d’attendre</h3><p>Pour un disjoncteur à réarmer ou un code d’erreur, quelques minutes de visio évitent souvent des jours d’attente.</p></div></div>
 <div class="perk">${icon('calendar')}<div><h3>Maintenant ou plus tard</h3><p>Visio immédiate si un intervenant est libre, ou créneau de votre choix.</p></div></div>
@@ -479,10 +479,9 @@ ${CATS.map((c) => `<div class="cat">${icon(c.i)}<h3>${c.t}</h3><p>${c.d}</p>${c.
 <div class="amount"><b>${PRICE_MIN}–${PRICE_MAX} €</b><span>TTC</span></div>
 <p style="color:var(--muted)">Chaque intervenant fixe son prix, affiché avant de payer. Débité seulement après l’appel, sans abonnement.</p>
 <ul>
-<li>${icon('check')}<span>Remboursée si le problème n’est pas réglé</span></li>
-<li>${icon('check')}<span>Remboursée s’il faut un déplacement</span></li>
 <li>${icon('check')}<span>Remboursée si vous signez le devis proposé</span></li>
-<li>${icon('check')}<span>Remboursée si aucun intervenant n’a pu la réaliser</span></li>
+<li>${icon('check')}<span>Rien n’est débité si aucun intervenant ne la réalise</span></li>
+<li>${icon('check')}<span>Problème pas réglé ? Signalez-le, remboursement possible</span></li>
 <li>${icon('check')}<span>Compte rendu écrit, téléchargeable en PDF</span></li>
 </ul>
 <a class="btn btn-primary" style="width:100%;margin-top:28px" href="#telecharger">Télécharger l’app</a>
@@ -552,7 +551,7 @@ const deletion = `<section class="page-head"><div class="wrap"><span class="kick
 <p>Détails : <a href="confidentialite.html">politique de confidentialité</a>.</p>
 </div>`;
 
-const DESC = `${COMPANY.brand} : une panne à la maison ? Un intervenant vérifié vous guide en visio, en 15 minutes, remboursé si ce n’est pas réglé.`;
+const DESC = `${COMPANY.brand} : une panne à la maison ? Un intervenant vérifié vous guide en visio, en 15 minutes, sans frais de déplacement.`;
 const html = {
   'index.html': layout('index.html', `${COMPANY.brand} · Votre panne réglée en visio avec un pro`, DESC, home),
   'suppression-compte.html': layout('suppression-compte.html', `Supprimer mon compte · ${COMPANY.brand}`, `Comment supprimer votre compte ${COMPANY.brand} et vos données.`, deletion),

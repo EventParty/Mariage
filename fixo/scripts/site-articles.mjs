@@ -70,7 +70,7 @@ export function articles({ B, icon, PRICE_MIN, PRICE_MAX }) {
 <ul class="list">
 <li>Visio de 15 minutes, tout de suite si un électricien est disponible, ou sur créneau.</li>
 <li>Entre ${PRICE_MIN} et ${PRICE_MAX} € TTC selon l’intervenant, prix affiché avant de payer.</li>
-<li>Remboursée si le problème n’est pas réglé ou s’il faut un déplacement. Dans ce cas, l’artisan peut vous proposer un devis.</li>
+<li>S’il faut un déplacement, l’artisan peut vous proposer un devis ; si vous le signez, la visio vous est remboursée.</li>
 </ul>
 <p>L’électricien ne vous fera faire que des gestes simples et sans risque, comme ceux de cette page.</p>
 <div class="cta" style="margin-top:22px"><a class="btn btn-primary" href="index.html#telecharger">Télécharger ${B} ${icon('arrow')}</a><a class="btn btn-ghost" href="index.html#comment">Comment ça marche</a></div>

@@ -25,7 +25,7 @@ Vidéo associée : `depanlive-tiktok-artisans.mp4` (30 s, source `video/artisans
 | « Je vais me faire piquer mes clients. » | C'est l'inverse : ce sont des clients en plus, qui ne t'auraient pas trouvé autrement. Le devis et le chantier restent à toi. |
 | « Le client va tout faire lui-même et ne m'appellera plus. » | En visio, on ne fait faire que des gestes simples et sans risque. Pour tout le reste, c'est ton devis. Et un client bien dépanné revient vers celui qui l'a aidé. |
 | « Je ne suis pas à l'aise devant une caméra. » | Ce n'est pas toi qu'on filme : c'est le client qui montre son tableau, sa chaudière ou sa borne. Tu guides, et tu peux entourer ou fléchir directement sur son écran. |
-| « Et si ce n'est pas réglé ? » | Le client est remboursé, ce qui le rassure et le fait essayer. Toi, tu repars avec un client qui a besoin d'une intervention, donc d'un devis. |
+| « Et si ce n'est pas réglé ? » | Le client peut le signaler et Dépanlive étudie chaque cas ; s'il signe ton devis, sa visio lui est remboursée, ce qui le rassure et le fait essayer. Toi, tu repars avec un client qui a besoin d'une intervention, donc d'un devis. |
 | « Combien ça coûte ? » | *À compléter quand le modèle sera décidé (gratuit au lancement, commission ou abonnement). Ne rien promettre avant.* |
 
 ## Message type (SMS, WhatsApp, Messenger, LinkedIn)

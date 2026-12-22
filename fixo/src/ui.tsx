@@ -42,7 +42,7 @@ export function Screen({
   footer?: React.ReactNode;
   scroll?: boolean;
   hideBack?: boolean;
-  /** Bandeau « Visio 25 € · remboursée si non réglé » sous le header (parcours client). */
+  /** Bandeau « Visio 20 à 35 € · débitée après l’appel » sous le header (parcours client). */
   priceBanner?: boolean;
   /** Élément à droite du header (ex. accès au profil). */
   right?: React.ReactNode;
@@ -218,7 +218,7 @@ export function PriceBanner() {
   return (
     <View style={s.priceBanner}>
       <Ionicons name="shield-checkmark-outline" size={14} color={C.primary} />
-      <Text style={s.priceBannerText}>Visio {fmtRange(range)} · remboursée si non réglé</Text>
+      <Text style={s.priceBannerText}>Visio {fmtRange(range)} · débitée après l’appel</Text>
     </View>
   );
 }
