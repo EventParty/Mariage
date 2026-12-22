@@ -51,6 +51,7 @@ Dans **SQL Editor**, cliquer sur **New query**, coller le fichier, puis cliquer 
 | 14 | `20261220000000_invoices.sql` | Factures et avoirs automatiques envoyés par e-mail. Guide : `docs/FACTURES.md`. | oui |
 | 15 | `20261221000000_invoices_claim.sql` | Une facture n'est envoyée qu'une fois (deux synchronisations simultanées). | oui |
 | 16 | `20261222000000_provider_billing.sql` | Facturation des intervenants (statut TVA, adresse, mandat) et relevé mensuel. | oui |
+| 17 | `20261223000000_admin_panel.sql` | Panel administrateur web (statistiques, à traiter, recherche, export). | oui |
 
 ### 3b. Réglages d'authentification
 

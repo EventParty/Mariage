@@ -604,6 +604,10 @@ mkdirSync(join(out, 'fonts'), { recursive: true });
 for (const [file, h] of Object.entries(html)) writeFileSync(join(out, file), h);
 copyFileSync(join(root, 'assets/icon.png'), join(out, 'icon.png'));
 copyFileSync(join(root, 'assets/favicon.png'), join(out, 'favicon.png'));
+// Panel administrateur (script SQL 17) : page statique, données réservées au compte admin par Supabase.
+mkdirSync(join(out, 'admin'), { recursive: true });
+copyFileSync(join(root, 'admin/index.html'), join(out, 'admin/index.html'));
+copyFileSync(join(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'), join(out, 'admin/supabase.js')); // même version que l'app, hébergée sur le site
 // Police de la marque hébergée sur le site (pas de Google Fonts : aucune donnée envoyée à un tiers).
 const fontDir = join(root, 'node_modules/@expo-google-fonts/plus-jakarta-sans');
 for (const [w, name] of [['400', '400Regular'], ['700', '700Bold'], ['800', '800ExtraBold']]) {
@@ -621,6 +625,12 @@ writeFileSync(
     'RewriteCond %{HTTP_HOST} !^depanlive\\.fr$ [NC]',
     'RewriteRule ^ https://depanlive.fr%{REQUEST_URI} [L,R=301]',
     'ErrorDocument 404 /index.html',
+    '<IfModule mod_headers.c>',
+    '<If "%{REQUEST_URI} =~ m#^/admin#">',
+    'Header set X-Robots-Tag "noindex, nofollow"',
+    'Header set X-Frame-Options "DENY"',
+    '</If>',
+    '</IfModule>',
     '<IfModule mod_expires.c>',
     'ExpiresActive On',
     'ExpiresByType font/ttf "access plus 1 year"',
@@ -636,5 +646,5 @@ writeFileSync(
     .map((f) => `  <url><loc>${SITE_URL}/${f === 'index.html' ? '' : f}</loc><lastmod>${ARTICLES.find((a) => a.file === f)?.published ?? today}</lastmod></url>`)
     .join('\n')}\n</urlset>\n`,
 );
-writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 console.log(`site/ : ${Object.keys(html).length} pages${todo.length ? ' (BROUILLON : textes incomplets)' : ''}`);
